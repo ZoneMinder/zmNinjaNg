@@ -40,7 +40,7 @@ The General section
 |---------|-------------|
 | **Language** | Interface language (English, German, Spanish, Persian, French, Italian, Chinese, Russian). |
 | **Theme** | Light, Cream, Dark, Slate, Amber, or System (follows the device setting). This is the same choice as the theme button in the sidebar, so changing one changes the other. See {doc}`getting-started`. |
-| **Start Screen** | Which screen the app opens on: Last used, Dashboard, Monitors, Montage, Live Activity, Events, or Timeline. Last used is the default and reopens the page you left, down to a specific monitor or event. Each server and each group remembers its own choice. |
+| **Start Screen** | Which screen the app opens on: Last used, Dashboard, Monitors, Montage, Live Activity, Events, or Timeline. Last used is the default and reopens the page you left, down to a specific monitor or event. On iOS and Android, a picked screen also opens when you come back to the app after more than 5 minutes in the background. Each server and each group remembers its own choice. |
 | **Date Format** | How dates are displayed throughout the app. Pick a preset or Custom to type your own pattern. |
 | **Time Format** | 12-hour or 24-hour clock, or Custom. |
 | **Previews** | Which screens show an enlarged live or event preview on hover (long-press on mobile), and how fast event previews play. Folded by default. See [Previews](#previews). |
