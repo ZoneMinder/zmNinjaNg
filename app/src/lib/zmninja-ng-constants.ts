@@ -542,6 +542,11 @@ export const ZMS_PLAYBACK_OPTIONS_OPEN_STORAGE_KEY = 'zmninja-zms-playback-optio
 export const RELATIVE_TIME_LIST_WINDOW_DAYS = 7;
 export const RELATIVE_TIME_JUST_NOW_MS = 60_000;
 
+/** How long the mobile app must sit in the background before coming back
+ *  counts as a fresh start and opens the picked start screen. A shorter trip
+ *  away (answering a message) returns to the page you left. */
+export const START_SCREEN_RESUME_AFTER_MS = 5 * 60_000;
+
 /**
  * Development Proxy Server Configuration
  *

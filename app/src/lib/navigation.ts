@@ -192,6 +192,27 @@ export function resolveStartRoute(
 }
 
 /**
+ * Where a return from a long stay in the background should go, or null to
+ * stay put. A backgrounded app never remounts the `/` redirect, so without
+ * this a picked start screen only applied on a cold launch.
+ *
+ * Only a picked screen moves the app: last-used already means "stay". It also
+ * stays on a page a notification tap just opened, inside a locked kiosk, and
+ * on a profile form that may hold unsaved input.
+ */
+export function resolveResumeRoute(
+  startScreen: string | undefined,
+  pathname: string,
+  fromNotification: boolean,
+  kioskLocked: boolean
+): string | null {
+  const picked = START_SCREENS.some((screen) => screen.path === startScreen);
+  if (!picked || pathname === startScreen || fromNotification || kioskLocked) return null;
+  if (pathname.startsWith('/profiles/')) return null;
+  return startScreen as string;
+}
+
+/**
  * Where to navigate after switching to a profile or group, given the page that
  * profile last had open (its own `lastRoute` bucket).
  *

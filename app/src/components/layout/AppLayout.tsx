@@ -6,7 +6,7 @@
  * It also handles the sidebar resizing logic and mobile drawer state.
  */
 
-import { Outlet, useLocation, Navigate } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate, Navigate } from 'react-router-dom';
 import logoUrl from '../../../assets/logo.png';
 import { useCurrentProfile } from '../../hooks/useCurrentProfile';
 import { useProfileScope } from '../../hooks/useProfileScope';
@@ -14,7 +14,10 @@ import { useProfileStore } from '../../stores/profile';
 import { useSettingsStore } from '../../stores/settings';
 import { Button } from '../ui/button';
 import { log, LogLevel } from '../../lib/logger';
-import { viewNameForPath, resolveLastRouteSaveTarget, layoutShowsMoreBelowCue } from '../../lib/navigation';
+import { viewNameForPath, resolveLastRouteSaveTarget, layoutShowsMoreBelowCue, resolveResumeRoute } from '../../lib/navigation';
+import { useVisibilityResume } from '../../hooks/useVisibilityResume';
+import { Platform } from '../../lib/platform';
+import { START_SCREEN_RESUME_AFTER_MS } from '../../lib/zmninja-ng-constants';
 import { MoreBelowCue } from '../ui/more-below-cue';
 import { useInsomnia } from '../../hooks/useInsomnia';
 import {
@@ -147,6 +150,20 @@ export default function AppLayout() {
       isLocked: state.isLocked,
       previousInsomniaState: state.previousInsomniaState,
     }))
+  );
+
+  // A backgrounded mobile app keeps its page and never remounts the `/`
+  // redirect, so a long stay away opens the picked start screen here instead.
+  const navigate = useNavigate();
+  useVisibilityResume(
+    () => {
+      const fromNotification = (location.state as Record<string, unknown>)?.fromNotification === true;
+      const target = resolveResumeRoute(settings.startScreen, location.pathname, fromNotification, isLocked);
+      if (!target) return;
+      log.app('Resumed after a long time away, opening start screen', LogLevel.INFO, { target });
+      navigate(target, { replace: true });
+    },
+    { enabled: Platform.isNative, minHiddenMs: START_SCREEN_RESUME_AFTER_MS }
   );
 
   useEffect(() => {
