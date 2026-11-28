@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   layoutShowsMoreBelowCue,
   resolveLastRouteSaveTarget,
+  resolveResumeRoute,
   resolveStartRoute,
   resolveSwitchDestination,
   START_SCREENS,
@@ -129,6 +130,34 @@ describe('resolveStartRoute', () => {
   it('offers only section views, never an entity or kiosk route', () => {
     const paths = START_SCREENS.map((screen) => screen.path);
     expect(paths).toEqual(['/dashboard', '/monitors', '/montage', '/live-activity', '/events', '/timeline']);
+  });
+});
+
+describe('resolveResumeRoute', () => {
+  it('sends a long-away resume to the picked start screen', () => {
+    expect(resolveResumeRoute('/timeline', '/monitors/3', false, false)).toBe('/timeline');
+  });
+
+  // Last-used means "stay where you were", which is what a resume already does.
+  it('stays put when the setting is last-used or not a picker screen', () => {
+    expect(resolveResumeRoute(START_SCREEN_LAST_USED, '/events', false, false)).toBeNull();
+    expect(resolveResumeRoute('/settings', '/events', false, false)).toBeNull();
+    expect(resolveResumeRoute(undefined, '/events', false, false)).toBeNull();
+  });
+
+  it('stays put when already on the start screen', () => {
+    expect(resolveResumeRoute('/montage', '/montage', false, false)).toBeNull();
+  });
+
+  // A notification tap is what woke the app, so its event page wins.
+  it('stays on a page a notification opened', () => {
+    expect(resolveResumeRoute('/montage', '/events/42', true, false)).toBeNull();
+  });
+
+  it('never leaves a locked kiosk or a half-filled profile form', () => {
+    expect(resolveResumeRoute('/montage', '/monitors', false, true)).toBeNull();
+    expect(resolveResumeRoute('/montage', '/profiles/new', false, false)).toBeNull();
+    expect(resolveResumeRoute('/montage', '/profiles/p1/edit', false, false)).toBeNull();
   });
 });
 
