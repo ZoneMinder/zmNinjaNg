@@ -1,5 +1,26 @@
 # Changelog
 
+## [zmNinjaNg-2.10.0](https://github.com/ZoneMinder/zmNinjaNg/tree/zmNinjaNg-2.10.0) (2026-11-29)
+
+[Full Changelog](https://github.com/ZoneMinder/zmNinjaNg/compare/zmNinjaNg-2.9.0...zmNinjaNg-2.10.0)
+
+**Implemented enhancements:**
+
+- Make the hover preview delay a setting [\#611](https://github.com/ZoneMinder/zmNinjaNg/issues/611)
+- Add hover previews to Montage tiles [\#607](https://github.com/ZoneMinder/zmNinjaNg/issues/607)
+- Show when the live view stream path fails [\#603](https://github.com/ZoneMinder/zmNinjaNg/issues/603)
+
+**Fixed bugs:**
+
+- fix\(events\): filters from other views overwrite the saved Events filter [\#619](https://github.com/ZoneMinder/zmNinjaNg/issues/619)
+- Start screen is not applied when the mobile app resumes from background [\#617](https://github.com/ZoneMinder/zmNinjaNg/issues/617)
+- Notifications showing old events and opening old events. [\#615](https://github.com/ZoneMinder/zmNinjaNg/issues/615)
+- Check the streaming URL during setup, and let a failing profile be saved [\#613](https://github.com/ZoneMinder/zmNinjaNg/issues/613)
+- Montage tiles sometimes stay blank after a profile switch [\#609](https://github.com/ZoneMinder/zmNinjaNg/issues/609)
+- fix: zms event playback restarts from the first frame when the access token is refreshed [\#601](https://github.com/ZoneMinder/zmNinjaNg/issues/601)
+- fix: event MP4 playback restarts from the beginning when the access token is refreshed [\#599](https://github.com/ZoneMinder/zmNinjaNg/issues/599)
+- fix: event poller builds snapshot URLs from the selected profile's server map [\#597](https://github.com/ZoneMinder/zmNinjaNg/issues/597)
+
 ## [zmNinjaNg-2.9.0](https://github.com/ZoneMinder/zmNinjaNg/tree/zmNinjaNg-2.9.0) (2026-11-24)
 
 [Full Changelog](https://github.com/ZoneMinder/zmNinjaNg/compare/zmNinjaNg-2.8.0...zmNinjaNg-2.9.0)
