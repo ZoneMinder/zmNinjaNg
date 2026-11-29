@@ -1466,22 +1466,37 @@ useEventFilters (``hooks/useEventFilters.ts``)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Holds the Events page's filter state and persists it as the user changes it,
-with no Apply button in the persistence path.
+with no Apply button in the persistence path. The user's own filter lives
+only in the settings store and never goes into the URL.
 
 - Local state (``selectedMonitorIds``, ``selectedTagIds``, and so on) drives
   both the UI and the ``filters`` object the API query consumes.
+- Filter params in the URL (``monitorId``, ``tagIds``, ``startDateTime``,
+  ``endDateTime``, ``favorites``, ``archived``) come from a link in another
+  view: a monitor card or montage tile, **All Events** on monitor or event
+  detail, a dashboard Timeline bar. ``isLinked`` is true while they are there.
+  The hook shows that filter (fields the URL does not carry are off) and does
+  not save it, so the user's saved filter survives the visit (refs #619).
 - Wrapped setters (``setSelectedTagIds``) update local state and call
-  ``saveFilterField()`` to write to the settings store.
-- The restore effect reads settings on mount and on profile change using the
-  raw ``_set*`` functions, bypassing the save wrappers so restore does not
-  immediately re-save what it just read.
+  ``commit()``, which saves the whole filter on screen, kept in ``shownRef``
+  so several setters in one handler build on each other. On a linked list the
+  first ``commit()`` also drops the link params and the loaded preset's name,
+  which makes the linked filter the user's own. ``keepLinkedFilter()`` does
+  the same with no change; preset save calls it.
+- One effect follows the URL and the settings while the page stays mounted,
+  using the raw ``_set*`` functions so showing a filter does not re-save it.
+  A new link replaces the whole filter. Params that disappear (the sidebar's
+  Events link on a linked list keeps the page mounted) bring back the saved
+  filter, with a quick range re-anchored to now.
 - Persistence keys off ``currentProfileId``, so while aggregating, filters
   live in the aggregate's own bucket, following the same two-tier rule as
   ``useViewPrefs`` above.
 - In All mode the persisted ``monitorIds`` are composite
   ``profileId:monitorId`` tokens, the same form ``EventsFilterPopover``
   builds and ``resolveOwnMonitorIds`` splits, since raw ZoneMinder ids
-  collide across servers. Single mode stores bare ids, unchanged.
+  collide across servers. A link's bare ``monitorId`` is composed with its
+  ``profileId`` param into that form when the page reads it. Single mode
+  stores bare ids, unchanged.
 - ``ALL_TAGS_FILTER_ID`` (``'__all_tags__'``) means "any tag" and is mutually
   exclusive with individual tag selections.
 - ``onlyDetectedObjects`` adds ``notesRegexp: 'detected:'`` to the API filter,
@@ -1497,15 +1512,9 @@ with no Apply button in the persistence path.
   the date filter keeps seconds. A monitor card's Events link sets a
   second-precise ``startDateTime``, and without seconds it would round to the
   minute and miss or double the events the badge counted.
-- ``applyFilters()`` takes an optional date-range override. A handler that
-  sets the date state and calls ``applyFilters()`` in the same pass (the
-  quick-range chips) must pass the new range: the callback still closes over
-  the pre-update state, so without the override it writes the previous range
-  to the URL, and the URL-readback effect reflects that stale range back into
-  state.
 - ``loadFilters(saved)`` replaces every field with a saved
   ``eventsPageFilters`` snapshot through the wrapped setters, so the snapshot
-  persists, and rewrites the URL filter params in the same pass. A saved quick
+  persists. A saved quick
   range is recomputed from the current time with ``quickRangeDates()``
   (``lib/time.ts``), the same helper the quick-range chips use.
 
@@ -1520,10 +1529,14 @@ Saves, loads and deletes named copies of the Events filter (refs #544).
   ``filters`` is a copy of ``eventsPageFilters``. ``activeEventFilterPreset``
   holds the name of the preset last loaded or saved, or ``''``. Both keys live
   in the current selection's settings bucket, next to ``eventsPageFilters``.
-- ``save(name)`` copies the persisted ``eventsPageFilters``, replacing a preset
-  of the same name in place, and marks it loaded.
+- ``save(name)`` calls ``keepLinkedFilter()`` first, then copies the
+  persisted ``eventsPageFilters``, replacing a preset of the same name in
+  place, and marks it loaded.
 - ``load(name)`` hands the preset's snapshot to ``useEventFilters``'s
-  ``loadFilters``, which the caller passes in.
+  ``loadFilters``. The caller passes in ``loadFilters``, ``isLinked`` and
+  ``keepLinkedFilter`` from that hook.
+- ``activeName`` is empty while ``isLinked``: the loaded preset does not
+  describe a linked list.
 - ``remove()`` deletes the loaded preset. ``clearActive()`` forgets which one
   is loaded; the Events page calls it from the filter panel's Clear button.
 
@@ -1539,8 +1552,8 @@ and deletes after an ``AlertDialog`` confirmation.
 
 The store has to match the screen for a save to be accurate. The Events page
 sets ``activeQuickRange`` from either set of quick-range chips and clears it
-when a typed date is applied, and a deep link stores the whole filter it
-produces, including the fields the URL does not carry, which it resets.
+when a typed date is applied, and a linked filter, which is never stored on
+its own, is stored by ``keepLinkedFilter()`` before the copy.
 
 **Used by:** the Events page.
 

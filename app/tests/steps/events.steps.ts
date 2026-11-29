@@ -406,28 +406,29 @@ When('I set auto-refresh to {int} seconds', async ({ page }, seconds: number) =>
   await input.blur();
 });
 
+// The quick range lives in the page, not the URL (refs #619), so read the end
+// field the filter panel shows; it is keyed by the page's value.
 Then('the quick range end time should move forward on its own', async ({ page }) => {
-  await expect.poll(() => hashSearchParams(page.url()).get('endDateTime'), {
-    timeout: testConfig.timeouts.transition,
-  }).toBeTruthy();
-  const first = hashSearchParams(page.url()).get('endDateTime')!;
+  const filterButton = page.getByTestId('events-filter-button');
+  const panel = page.getByTestId('events-filter-panel');
+  if (!(await panel.isVisible().catch(() => false))) await filterButton.click();
+  const end = page.getByTestId('events-end-date');
+  await expect(end).not.toHaveValue('', { timeout: testConfig.timeouts.transition });
+  const first = await end.inputValue();
   // One 10 s tick plus slack for the fetch; nothing is pressed in between.
-  await expect.poll(() => hashSearchParams(page.url()).get('endDateTime')! > first, { timeout: 25_000 }).toBe(true);
+  await expect.poll(async () => (await end.inputValue()) > first, { timeout: 25_000 }).toBe(true);
 });
 
-Then('the date filter should be gone from the URL but the monitor filter should remain', async ({ page }) => {
-  await expect.poll(() => hashSearchParams(page.url()).has('startDateTime'), {
-    timeout: testConfig.timeouts.transition,
-  }).toBe(false);
+let linkedMonitorId: string | null = null;
 
-  const params = hashSearchParams(page.url());
-  expect(params.has('endDateTime')).toBe(false);
-  expect(params.get('monitorId'), 'expected monitorId to survive clearing the date range (refs #194)').toBeTruthy();
+When('I note the monitor in the events link', async ({ page }) => {
+  linkedMonitorId = hashSearchParams(page.url()).get('monitorId');
+  expect(linkedMonitorId, 'expected the monitor card link to carry a monitorId').toBeTruthy();
 });
 
 Then('the events list should only show events for that monitor', async ({ page }) => {
-  const monitorId = hashSearchParams(page.url()).get('monitorId');
-  expect(monitorId, 'expected a monitorId in the URL to compare event cards against').toBeTruthy();
+  const monitorId = linkedMonitorId;
+  expect(monitorId, 'expected a noted monitorId to compare event cards against').toBeTruthy();
 
   const cards = page.getByTestId('event-card');
   await expect(cards.first()).toBeVisible({ timeout: testConfig.timeouts.pageLoad });

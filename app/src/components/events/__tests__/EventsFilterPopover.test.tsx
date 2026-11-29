@@ -62,7 +62,6 @@ function baseProps() {
     endDateInput: '',
     onEndDateChange: vi.fn(),
     onQuickRangeSelect: vi.fn(),
-    onApplyFilters: vi.fn(),
     onClearFilters: vi.fn(),
     linkedFilter: 'all' as const,
     onLinkedFilterChange: vi.fn(),
@@ -155,10 +154,9 @@ describe('EventsFilterPopover date editing (refs #495)', () => {
     expect(onEndDateChange).not.toHaveBeenCalled();
   });
 
-  it('reports both dates when Apply is pressed, and applies that range', async () => {
+  it('reports only the changed date when Apply is pressed', async () => {
     const onStartDateChange = vi.fn();
     const onEndDateChange = vi.fn();
-    const onApplyFilters = vi.fn();
     render(
       <EventsFilterPopover
         {...baseProps()}
@@ -166,7 +164,6 @@ describe('EventsFilterPopover date editing (refs #495)', () => {
         endDateInput="2026-09-13T09:35:40"
         onStartDateChange={onStartDateChange}
         onEndDateChange={onEndDateChange}
-        onApplyFilters={onApplyFilters}
       />
     );
 
@@ -178,21 +175,15 @@ describe('EventsFilterPopover date editing (refs #495)', () => {
 
     expect(onStartDateChange).toHaveBeenCalledWith(expect.stringContaining('2026-12-12'));
     expect(onEndDateChange).not.toHaveBeenCalled();
-    expect(onApplyFilters).toHaveBeenCalledWith({
-      startDateTime: expect.stringContaining('2026-12-12'),
-      endDateTime: expect.stringContaining('2026-09-13'),
-    });
   });
 
   it('reports the date when Enter is pressed in the field', async () => {
     const onStartDateChange = vi.fn();
-    const onApplyFilters = vi.fn();
     render(
       <EventsFilterPopover
         {...baseProps()}
         startDateInput="2026-09-12T09:35:40"
         onStartDateChange={onStartDateChange}
-        onApplyFilters={onApplyFilters}
       />
     );
 
@@ -202,7 +193,6 @@ describe('EventsFilterPopover date editing (refs #495)', () => {
     await user.type(start, '2026-12-12T09:35:40{Enter}');
 
     expect(onStartDateChange).toHaveBeenCalledWith(expect.stringContaining('2026-12-12'));
-    expect(onApplyFilters).toHaveBeenCalled();
   });
 
   it('shows a date the page sets while the field is not being edited', () => {
@@ -218,16 +208,14 @@ describe('EventsFilterPopover date editing (refs #495)', () => {
 // A preset saves what the panel shows, so a date typed but not yet applied
 // must reach the page before the save reads it (refs #544).
 describe('EventsFilterPopover preset actions (refs #544)', () => {
-  it('saving a preset first reports a typed date and applies it', async () => {
+  it('saving a preset first reports a typed date', async () => {
     const calls: string[] = [];
     const onStartDateChange = vi.fn(() => calls.push('date'));
-    const onApplyFilters = vi.fn();
     const onSave = vi.fn(() => calls.push('save'));
     render(
       <EventsFilterPopover
         {...baseProps()}
         onStartDateChange={onStartDateChange}
-        onApplyFilters={onApplyFilters}
         presets={{ names: [], activeName: '', onSave, onLoad: vi.fn(), onDelete: vi.fn() }}
       />
     );
@@ -240,9 +228,6 @@ describe('EventsFilterPopover preset actions (refs #544)', () => {
     await user.click(screen.getByTestId('events-filter-preset-save-confirm'));
 
     expect(onStartDateChange).toHaveBeenCalledWith(expect.stringContaining('2024-01-01T00:00'));
-    expect(onApplyFilters).toHaveBeenCalledWith(expect.objectContaining({
-      startDateTime: expect.stringContaining('2024-01-01T00:00'),
-    }));
     expect(onSave).toHaveBeenCalledWith('Dates');
     expect(calls).toEqual(['date', 'save']);
   });

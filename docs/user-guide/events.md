@@ -64,6 +64,8 @@ Filter events using the controls at the top:
 - **Tags** - Show only events carrying the tags you pick (if your server supports tags). Select several tags to see events with any of them, or "All" for events with any tag. Like favorites, this covers tagged events older than the first page. In a {doc}`profiles` group the list offers each tag name once, however many servers in it define it, and picking one matches that name on every server. A server that has no tag by that name contributes no events, so filtering by a tag only one of your servers uses shows you only that server's events.
 - **Archived only** - Restrict the list to archived events. To archive an event, open it in the event detail screen and use the archive action.
 
+The filter you set is remembered for the profile, and opening Events from the sidebar or a keyboard shortcut shows it. Some screens open Events with a filter of their own. These are a monitor's events button on the Monitors page or in Montage, **All Events** on a monitor or an event, and a bar in the dashboard's Timeline widget. That filter only applies to the list it opens, and your own filter comes back the next time you open Events. If you change anything while it is showing, the whole filter on screen becomes your filter.
+
 ### Saved filters
 
 ```{figure} ../_static/img/screens/events/saved-filters.jpg
@@ -80,7 +82,7 @@ The buttons next to the **Filters** heading in the filter panel save the current
 - **Load** lists your saved filters. Picking one replaces the whole current filter, and its name appears in small text beside the buttons. A filter saved with a quick range such as "past 4 hours" covers the past 4 hours from the moment you load it. A filter saved with typed dates keeps those dates. Typing a date after picking a quick range turns the quick range off, so the typed dates are what gets saved.
 - **Delete** appears only while a saved filter is loaded, and removes that filter after you confirm. The filter in the panel stays as it is.
 
-**Clear** empties the filter, including dates you typed but did not apply, and the name and delete button go away until you load a saved filter again. They also go away when another screen opens Events with its own filter, such as **All Events** on a monitor, since that filter replaces the saved one. Saved filters belong to the profile, or to the profile group when one is selected.
+**Clear** empties the filter, including dates you typed but did not apply, and the name and delete button go away until you load a saved filter again. They are also hidden while another screen's filter is showing, such as the one **All Events** on a monitor opens, since the loaded filter does not describe that list. Saving a filter at that point saves the list on screen and makes it your filter. Saved filters belong to the profile, or to the profile group when one is selected.
 
 ```{figure} ../_static/img/screens/events/toolbar.jpg
 :align: center

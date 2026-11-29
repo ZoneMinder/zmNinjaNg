@@ -49,7 +49,6 @@ vi.mock('../../hooks/useScopedMonitors', () => ({
 // allScope() below) - useCurrentProfile's isAllMode and useProfileScope's
 // mode agree because both derive from the same real currentProfileId.
 
-const applyFilters = vi.fn();
 const setStartDateInput = vi.fn();
 const setEndDateInput = vi.fn();
 const clearFilters = vi.fn();
@@ -88,7 +87,8 @@ vi.mock('../../hooks/useEventFilters', () => ({
     setEndDateInput,
     setFavoritesOnly: vi.fn(),
     setActiveQuickRange,
-    applyFilters,
+    isLinked: false,
+    keepLinkedFilter: vi.fn(),
     clearFilters,
     clearDateRange,
     activeFilterCount: 0,
@@ -228,7 +228,6 @@ describe('Events Page', () => {
     useScopedMonitorsMock.mockReturnValue({ monitors: [], errors: [], isLoading: false, refetchProfile: vi.fn() });
     singleScope();
     scopedEvents();
-    applyFilters.mockClear();
     setStartDateInput.mockClear();
     setEndDateInput.mockClear();
     clearFilters.mockClear();
@@ -315,15 +314,13 @@ describe('Events Page', () => {
     expect(screen.getByTestId('event-card-item')).toHaveTextContent('100-Front Door');
   });
 
-  it('applies and clears filters from the filter panel', async () => {
+  it('clears filters from the filter panel', async () => {
     render(<Events />);
 
     expect(screen.getByTestId('events-filter-panel')).toHaveTextContent('common.filter');
     const user = userEvent.setup();
-    await user.click(screen.getByTestId('events-apply-filters'));
     await user.click(screen.getByTestId('events-clear-filters'));
 
-    expect(applyFilters).toHaveBeenCalled();
     expect(clearFilters).toHaveBeenCalled();
   });
 
