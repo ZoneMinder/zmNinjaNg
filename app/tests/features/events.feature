@@ -93,9 +93,24 @@ Feature: Event Browsing and Management
     And I record which monitors show a new-event badge
     And I open the events of the first badged monitor
     Then the quick time filter clear button should be visible
-    When I clear the quick time filter
-    Then the date filter should be gone from the URL but the monitor filter should remain
+    When I note the monitor in the events link
+    And I clear the quick time filter
+    Then the quick time filter clear button should be gone
     And the events list should only show events for that monitor
+
+  # A link from another view shows its own filter for that visit only; the
+  # saved filter comes back from the sidebar (refs #619).
+  @all
+  Scenario: Opening a monitor's events keeps the saved event filter
+    When I open the events filter panel
+    And I enable favorites only filter
+    And I navigate to the "Monitors" page
+    And I open the events of the first monitor
+    And I open the events filter panel
+    Then the favorites only filter should be off
+    When I navigate to the "Events" page
+    And I open the events filter panel
+    Then the favorites only filter should be on
 
   @all
   Scenario: Save, load and delete an event filter preset (refs #544)

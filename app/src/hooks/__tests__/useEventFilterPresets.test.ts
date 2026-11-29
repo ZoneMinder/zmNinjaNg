@@ -6,8 +6,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 
-const mockSearchParams = new URLSearchParams();
-const mockSetSearchParams = vi.fn();
+let mockSearchParams = new URLSearchParams();
+const mockSetSearchParams = vi.fn((next: URLSearchParams | ((prev: URLSearchParams) => URLSearchParams)) => {
+  mockSearchParams = new URLSearchParams(typeof next === 'function' ? next(mockSearchParams) : next);
+});
 const mockLocation = { state: null, pathname: '/events', search: '', hash: '', key: 'default' };
 
 vi.mock('react-router-dom', () => ({
@@ -26,7 +28,7 @@ import { useSettingsStore } from '../../stores/settings';
 function renderPresets() {
   return renderHook(() => {
     const filters = useEventFilters();
-    const presets = useEventFilterPresets(filters.loadFilters);
+    const presets = useEventFilterPresets(filters);
     return { filters, presets };
   });
 }
@@ -35,7 +37,7 @@ const stored = () => useSettingsStore.getState().getProfileSettings('profile-1')
 
 describe('useEventFilterPresets', () => {
   beforeEach(() => {
-    Array.from(mockSearchParams.keys()).forEach((key) => mockSearchParams.delete(key));
+    mockSearchParams = new URLSearchParams();
     mockSetSearchParams.mockClear();
     seedProfiles(['profile-1'], { current: 'profile-1' });
   });
@@ -70,7 +72,7 @@ describe('useEventFilterPresets', () => {
     expect(stored().eventFilterPresets[0].filters.monitorIds).toEqual(['4']);
   });
 
-  it('loading a preset replaces the current filter, persists it and writes the URL', () => {
+  it('loading a preset replaces the current filter and persists it', () => {
     const { result } = renderPresets();
     act(() => result.current.filters.setSelectedMonitorIds(['3']));
     act(() => result.current.filters.setOnlyDetectedObjects(true));
@@ -85,8 +87,7 @@ describe('useEventFilterPresets', () => {
     expect(result.current.filters.onlyDetectedObjects).toBe(true);
     expect(stored().eventsPageFilters.monitorIds).toEqual(['3']);
     expect(result.current.presets.activeName).toBe('Driveway');
-    const params = mockSetSearchParams.mock.calls.at(-1)?.[0] as URLSearchParams;
-    expect(params.get('monitorId')).toBe('3');
+    expect(mockSetSearchParams).not.toHaveBeenCalled();
   });
 
   it('loads a quick range relative to now, not to when it was saved', () => {
@@ -121,5 +122,27 @@ describe('useEventFilterPresets', () => {
 
     expect(stored().eventFilterPresets.map((p) => p.name)).toEqual(['Driveway']);
     expect(result.current.presets.activeName).toBe('');
+  });
+
+  // A link from another view shows its own filter without saving it (refs #619).
+  // Saving a preset there has to save what is on screen, not the filter behind it.
+  it('saves the linked filter on screen and hides the old preset name until then', () => {
+    seedProfiles(['profile-1'], {
+      current: 'profile-1',
+      settings: { 'profile-1': { activeEventFilterPreset: 'Night' } },
+    });
+    mockSearchParams = new URLSearchParams({ monitorId: '7' });
+    const { result, rerender } = renderPresets();
+    expect(result.current.presets.activeName).toBe('');
+
+    act(() => result.current.presets.save('Gate'));
+    rerender();
+
+    expect(stored().eventFilterPresets).toEqual([
+      { name: 'Gate', filters: expect.objectContaining({ monitorIds: ['7'] }) },
+    ]);
+    expect(stored().eventsPageFilters.monitorIds).toEqual(['7']);
+    expect(result.current.presets.activeName).toBe('Gate');
+    expect(mockSearchParams.has('monitorId')).toBe(false);
   });
 });

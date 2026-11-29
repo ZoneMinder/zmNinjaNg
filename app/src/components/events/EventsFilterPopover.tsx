@@ -40,10 +40,6 @@ interface EventsFilterPopoverProps {
   onEndDateChange: (value: string) => void;
   /** `hours` is the chip's range, 0 for "Today". */
   onQuickRangeSelect: (range: { start: Date; end: Date; hours: number }) => void;
-  /** The dates are passed explicitly: applying reads them out of the fields,
-   *  and the page's own applyFilters still closes over its pre-commit state
-   *  (refs #193). */
-  onApplyFilters: (overrides?: { startDateTime?: string; endDateTime?: string }) => void;
   onClearFilters: () => void;
   // Tags filter props
   tagsSupported?: boolean;
@@ -88,7 +84,6 @@ export function EventsFilterPopover({
   endDateInput,
   onEndDateChange,
   onQuickRangeSelect,
-  onApplyFilters,
   onClearFilters,
   tagsSupported = false,
   availableTags = [],
@@ -133,7 +128,6 @@ export function EventsFilterPopover({
     const end = endRef.current?.value ?? endDateInput;
     if (dateChanged(start, startDateInput)) onStartDateChange(start);
     if (dateChanged(end, endDateInput)) onEndDateChange(end);
-    onApplyFilters({ startDateTime: start || undefined, endDateTime: end || undefined });
   };
 
   // The fields are uncontrolled and keyed by the page's value, so a typed date
