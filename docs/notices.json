@@ -1,5 +1,14 @@
 [
   {
+    "id": "release-2.10.0",
+    "title": "Montage hover previews and playback fixes",
+    "body": "- Montage tiles now show a preview when you hover over them\n- The hover preview delay can now be changed in Settings\n- Live view now tells you when the stream fails to load\n- Profile setup now checks the streaming address, and you can still save a profile when that check fails\n- Filters set from other screens no longer replace your saved Events filter\n- Your chosen start screen now opens when the mobile app comes back from the background\n- Notifications no longer show old events or open the wrong event\n- Montage tiles no longer stay blank after switching profiles\n- Event playback no longer jumps back to the start when your login is refreshed\n- Event snapshots in notifications now load from the right server\n\n[Full changelog](https://github.com/ZoneMinder/zmNinjaNg/releases/tag/zmNinjaNg-2.10.0)",
+    "publishedAt": "2026-11-29T22:13:40.566Z",
+    "severity": "info",
+    "link": "https://github.com/ZoneMinder/zmNinjaNg/releases/tag/zmNinjaNg-2.10.0",
+    "minAppVersion": "2.10.0"
+  },
+  {
     "id": "release-2.9.0",
     "title": "zmNinjaNg 2.8.2: fixes for v3 servers and multi-server setups",
     "body": "- The Nearby Events Replay grid now responds when you hover over it\n- Pages taller than the screen now show a cue that there is more content below\n- Added a Star on GitHub button to the Developer Notice page\n- Dialogs now stay inside the screen's safe area, so the frame viewer's close button is no longer hidden in landscape\n- Fixed crashes on iPhone Duo\n- With multiple servers, alarm checks and live streams now go to the server each monitor belongs to\n- Fixed clicking events in the list view when the iOS app runs on an Apple Silicon Mac\n- Fixed v3 server profiles that failed every request after login\n- Setup can now find zm-api (v3) servers\n- Live tiles on v3 servers now follow Snapshot mode and pause\n- On desktop, opening a second copy of the app no longer erases saved settings\n- The Server page no longer shows the same figures twice in its tiles and cards\n\n[Full changelog](https://github.com/ZoneMinder/zmNinjaNg/releases/tag/zmNinjaNg-2.9.0)",
