@@ -26,9 +26,9 @@ import { Badge } from '../ui/badge';
 import { ProfileChip } from '../ui/profile-chip';
 import { LiveMonitorPlayer } from './LiveMonitorPlayer';
 import { MonitorHoverPreview } from './MonitorHoverPreview';
-import { Clock, ChartGantt, Download, Volume2, VolumeX, Pin, MoreVertical, Info, Video } from 'lucide-react';
+import { Clock, ChartGantt, Download, Volume2, VolumeX, Pin, MoreVertical, Info, Video, GripVertical } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { downloadSnapshotFromElement } from '../../services/download';
+import { downloadSnapshotFromElement, captureElementFrameToCanvas } from '../../services/download';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -140,12 +140,19 @@ interface MontageMonitorProps {
    */
   forceViewMode?: 'streaming' | 'snapshot';
   
-    /**
+  /**
    * DRAFT: present only in template slots. Opens the camera picker to
    * replace this tile's monitor, without clearing the slot first. Absent
    * outside templates, where the tile's monitor is chosen by the grid.
    */
   onChangeCamera?: () => void;
+  
+  /**
+   * DRAFT: props to spread on the drag handle inside the tile header.
+   * Present only inside a template slot in edit mode, where the user can
+   * drag a camera onto another slot to swap them. Absent everywhere else.
+   */
+  dragHandleProps?: React.HTMLAttributes<HTMLDivElement>;
 
 }
 
@@ -175,6 +182,7 @@ function MontageMonitorComponent({
   paused = false,
   forceViewMode,
   onChangeCamera,
+  dragHandleProps,
 }: MontageMonitorProps) {
   const { t } = useTranslation();
   const zmVersion = useAuthSlice(currentProfile?.id ?? null).version;
@@ -294,6 +302,27 @@ function MontageMonitorComponent({
 
         {/* Monitor status and name */}
         <div className="flex items-center gap-2 overflow-hidden flex-1 min-w-0">
+        {dragHandleProps && (
+            <div
+              {...dragHandleProps}
+              className="cursor-grab active:cursor-grabbing shrink-0 touch-none"
+              data-testid="montage-drag-handle"
+              onDragStart={(e) => {
+                dragHandleProps.onDragStart?.(e);
+                const canvas = captureElementFrameToCanvas(mediaRef.current);
+                if (canvas) {
+                  e.dataTransfer.setDragImage(canvas, canvas.width / 2, canvas.height / 2);
+                  const cleanup = () => {
+                    canvas.remove();
+                    window.removeEventListener('dragend', cleanup);
+                  };
+                  window.addEventListener('dragend', cleanup, { once: true });
+                }
+              }}
+            >
+              <GripVertical className="h-3 w-3 text-muted-foreground" />
+            </div>
+          )}
           <Badge
             variant="default"
             className={cn(
