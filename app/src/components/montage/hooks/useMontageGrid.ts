@@ -206,6 +206,17 @@ export function useMontageGrid({
     setDisplayCols(bucketGridCols);
   }, [profileId, groupKey, bucketGridCols]);
 
+ 
+  // Reset the "we have a width" flag when the group (profile) changes, so the
+  // template effect below waits for a fresh width measurement before building
+  // the layout. Without this, switching profiles reuses the previous profile's
+  // container width and the grid ends up at the wrong scale.
+  useEffect(() => {
+    setHasWidth(false);
+    lastCalcWidthRef.current = 0;
+    currentWidthRef.current = 0;
+  }, [groupKey]);
+
   // DRAFT: when a template is active, build its layout with placeholder ids.
   // MontageGridSections renders matching placeholder children for these ids.
   useEffect(() => {

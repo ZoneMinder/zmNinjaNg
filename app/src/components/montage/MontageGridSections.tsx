@@ -188,7 +188,23 @@ export function MontageGridSections({
             monitorId: cacheKey.slice(idx + 1),
           };
     });
-  
+
+  const handleSwapSlots = (fromSlotId: string, toSlotId: string) => {
+    const fromKey = templateSlots?.[fromSlotId];
+    const toKey = templateSlots?.[toSlotId];
+    const next = { ...(templateSlots ?? {}) };
+    if (toKey) {
+      next[fromSlotId] = toKey;
+    } else {
+      delete next[fromSlotId];
+    }
+    if (fromKey) {
+      next[toSlotId] = fromKey;
+    } else {
+      delete next[toSlotId];
+    }
+    onTemplateSlotsChange?.(next);
+  };  
   
   const handlePick = (pick: MonitorRef | null) => {
     if (!pickingSlotId) return;
@@ -341,6 +357,15 @@ export function MontageGridSections({
                       paused={paused}
                       forceViewMode={forceViewMode}
                       onChangeCamera={() => setPickingSlotId(slotId)}
+                      dragHandleProps={
+                        isEditMode ? {
+                          draggable: true,
+                          onDragStart: (e) => {
+                            e.dataTransfer.setData('text/slot-id', slotId);
+                            e.dataTransfer.effectAllowed = 'move';
+                          },
+                        } : undefined
+                      }
                     />
                   );
                 }
@@ -365,12 +390,22 @@ export function MontageGridSections({
                     paused={paused}
                     forceViewMode={forceViewMode}
                     onChangeCamera={() => setPickingSlotId(slotId)}
+                    dragHandleProps={
+                      isEditMode ? {
+                        draggable: true,
+                        onDragStart: (e) => {
+                          e.dataTransfer.setData('text/slot-id', slotId);
+                          e.dataTransfer.effectAllowed = 'move';
+                        },
+                      } : undefined
+                    }
                   />
                 );
               }}
               onSlotContextMenu={(_slotId) => {
                 // TODO: open camera picker on right-click
               }}
+              onSwapSlots={handleSwapSlots}
             />
           </div>
         ) : (
