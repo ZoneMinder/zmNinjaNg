@@ -666,7 +666,7 @@ export default function Montage() {
         </div>
       </div>
 
-      {showScrollPad && !isFullscreen && <ScrollPad targetRef={scrollContainerRef} />}
+      {showScrollPad && !isFullscreen && !activeTemplate && <ScrollPad targetRef={scrollContainerRef} />}
     </div>
   );
 }
