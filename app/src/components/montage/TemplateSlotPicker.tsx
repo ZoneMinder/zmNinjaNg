@@ -24,6 +24,7 @@ interface TemplateSlotPickerProps {
   currentPick: MonitorRef | null;
   otherPicks: MonitorRef[];
   onPick: (pick: MonitorRef | null) => void;
+  hiddenMonitorIds?: string[];
 }
 
 export function TemplateSlotPicker({
@@ -33,6 +34,7 @@ export function TemplateSlotPicker({
   currentPick,
   otherPicks,
   onPick,
+  hiddenMonitorIds = [],
 }: TemplateSlotPickerProps) {
   const { t } = useTranslation();
   const scope = useProfileScope();
@@ -40,10 +42,14 @@ export function TemplateSlotPicker({
   const { monitors } = useScopedMonitors({ poll: false });
 
   const sections = useMemo(
-    () => groupByOwningProfile(monitors.map((m) => ({ ...m, profileChip: m.profileName }))),
-    [monitors],
-  );
-
+    () =>
+      groupByOwningProfile(
+        monitors
+          .filter((m) => !hiddenMonitorIds.includes(m.item.Monitor.Id))
+          .map((m) => ({ ...m, profileChip: m.profileName })),
+      ),
+    [monitors, hiddenMonitorIds],
+  );  
   const currentKey = currentPick
     ? monitorCacheKey(currentPick.profileId, currentPick.monitorId)
     : null;

@@ -78,6 +78,7 @@ interface MontageGridSectionsProps {
   groupedSections: MontageGroupedSections | null;
   scopeId: ProfileId | null;
   allMonitors?: Array<{ profileId?: ProfileId; item: MontageTileMonitorData }>;
+  hiddenMonitorIds?: string[];
   activeTemplate?: string | null;
   templateSlots?: Record<string, string>;
   onTemplateSlotsChange?: (next: Record<string, string>) => void;
@@ -141,6 +142,7 @@ export function MontageGridSections({
   registerTile,
   forceViewMode,
   allMonitors,
+  hiddenMonitorIds = [],
 }: MontageGridSectionsProps) {
   const { t } = useTranslation();
 
@@ -187,8 +189,9 @@ export function MontageGridSections({
             profileId: cacheKey.slice(0, idx) as MonitorRef['profileId'],
             monitorId: cacheKey.slice(idx + 1),
           };
-    });
-
+    })
+    .filter((ref) => !hiddenMonitorIds.includes(ref.monitorId));
+    
   const handleSwapSlots = (fromSlotId: string, toSlotId: string) => {
     const fromKey = templateSlots?.[fromSlotId];
     const toKey = templateSlots?.[toSlotId];
@@ -335,6 +338,7 @@ export function MontageGridSections({
               templateSlots={liveSlots}
               onPickSlot={(slotId) => setPickingSlotId(slotId)}
               renderSlot={(slotId, cacheKey) => {
+                if (hiddenMonitorIds.includes(cacheKey)) return null;
                 const tile = cappedMonitors.find((m) => String(m.Monitor.Id) === cacheKey);
                 if (!tile) {
                   const full = allMonitors?.find((m) => String(m.item.Monitor.Id) === cacheKey);
@@ -428,6 +432,7 @@ export function MontageGridSections({
         currentPick={currentPick}
         otherPicks={otherPicks}
         onPick={handlePick}
+        hiddenMonitorIds={hiddenMonitorIds}
       />
     </>
   );

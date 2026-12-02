@@ -632,6 +632,7 @@ export default function Montage() {
           <MontageGridSections
             cappedMonitors={cappedMonitors}
             allMonitors={scopedMonitors}
+            hiddenMonitorIds={bucket.hiddenMonitorIds}
             groupedSections={groupedSections}
             scopeId={currentProfileId}
             activeTemplate={activeTemplate}
