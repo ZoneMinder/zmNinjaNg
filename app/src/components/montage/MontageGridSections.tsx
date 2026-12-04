@@ -364,6 +364,16 @@ export function MontageGridSections({
                       showOverlay={showMonitorLabels}
                       reduceStream={reduceStream}
                       paused={paused}
+                      onMediaActivate={
+                        isEditMode
+                          ? undefined
+                          : () => navigate(
+                              full.profileId
+                                ? `/all/monitors/${full.profileId}/${full.item.Monitor.Id}`
+                                : `/monitors/${full.item.Monitor.Id}`,
+                              { state: { from: '/montage' } }
+                            )
+                      }
                       forceViewMode={forceViewMode}
                       onChangeCamera={() => setPickingSlotId(slotId)}
                       dragHandleProps={
@@ -397,6 +407,16 @@ export function MontageGridSections({
                     newestEventAt={resolveNewestEventAt(tile)}
                     reduceStream={reduceStream}
                     paused={paused}
+                    onMediaActivate={
+                      isEditMode
+                        ? undefined
+                        : () => navigate(
+                            tile.profileId
+                              ? `/all/monitors/${tile.profileId}/${tile.Monitor.Id}`
+                              : `/monitors/${tile.Monitor.Id}`,
+                            { state: { from: '/montage' } }
+                          )
+                    }
                     forceViewMode={forceViewMode}
                     onChangeCamera={() => setPickingSlotId(slotId)}
                     dragHandleProps={

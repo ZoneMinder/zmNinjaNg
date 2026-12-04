@@ -96,7 +96,12 @@ export function TemplateGrid({
                 {rendered}
               </div>
             ) : (
-               <div className="w-full h-full flex items-center justify-center">
+
+               <div
+                 className="w-full h-full flex items-center justify-center cursor-pointer"
+                 onClick={() => onPickSlot?.(slotId)}
+                 data-testid={`montage-template-slot-empty-${slotId}`}
+               >
                 <span
                   className={cn(
                     'text-xs text-center leading-tight px-6',
