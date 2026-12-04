@@ -135,6 +135,8 @@ export function GeneralSection({
             onChange={(next) => update('hoverPreview', next)}
             playbackRate={settings.hoverPreviewPlaybackRate}
             onPlaybackRateChange={(rate) => update('hoverPreviewPlaybackRate', rate)}
+            delayMs={settings.hoverPreviewDelayMs}
+            onDelayChange={(ms) => update('hoverPreviewDelayMs', ms)}
           />
 
           {/* Same key and bucket as the sidebar's Insomnia toggle. */}
@@ -165,6 +167,15 @@ export function GeneralSection({
               checked={settings.tvMode}
               onCheckedChange={(checked) => update('tvMode', checked)}
               data-testid="settings-tv-mode"
+            />
+          </SettingsRow>
+
+          <SettingsRow>
+            <RowLabel label={t('settings.appearance.more_below_cue')} desc={t('settings.appearance.more_below_cue_desc')} />
+            <Switch
+              checked={settings.showMoreBelowCue}
+              onCheckedChange={(checked) => update('showMoreBelowCue', checked)}
+              data-testid="settings-more-below-cue"
             />
           </SettingsRow>
 

@@ -166,7 +166,8 @@
     "no_monitor_permission": "Ce compte n'a aucune permission sur les moniteurs.",
     "page_previous": "Page précédente",
     "page_next": "Page suivante",
-    "page_position": "{{page}} / {{pages}}"
+    "page_position": "{{page}} / {{pages}}",
+    "zms_probe_failed": "La vue en direct ne peut pas jouer : le chemin du flux {{path}} a répondu {{status}}. Vérifiez «URL de diffusion» dans le profil."
   },
   "events": {
     "thumbnail_labels": "Libellés sur les vignettes",
@@ -659,6 +660,8 @@
       "twenty_four_hour": "24 heures",
       "tv_mode": "Mode TV",
       "tv_mode_desc": "Navigation D-pad et affichage",
+      "more_below_cue": "Indice de défilement",
+      "more_below_cue_desc": "Afficher une flèche quand la page continue plus bas",
       "event_context": {
         "title": "Événements à proximité",
         "desc": "Fenêtre et caméras par défaut pour les événements à proximité.",
@@ -690,7 +693,12 @@
         "playback_speed": "Vitesse",
         "playback_speed_desc": "Vitesse des aperçus d'événement.",
         "live_activity": "Tuiles d'activité en direct",
-        "event_context": "Événements à proximité"
+        "montage": "Tuiles de montage",
+        "event_context": "Événements à proximité",
+        "replay": "Rejouer",
+        "hover_delay": "Délai de survol",
+        "hover_delay_desc": "Durée pendant laquelle la souris reste sur une miniature avant l'ouverture de l'aperçu. Au moins 300.",
+        "delay_unit": "ms"
       }
     },
     "monitors_per_page": "Moniteurs par page",
@@ -698,7 +706,12 @@
     "search": {
       "placeholder": "Rechercher dans les réglages",
       "no_results": "Aucun réglage ne correspond"
-    }
+    },
+    "zms_probe_label": "Chemin du flux",
+    "zms_probe_ok": "{{url}} répond",
+    "zms_probe_failed": "Échec du flux ({{status}}) : {{url}}",
+    "zms_probe_unknown": "Impossible de vérifier {{url}}",
+    "zms_probe_checking": "Vérification de {{url}}…"
   },
   "ssl": {
     "trust_dialog_title": "Certificat non fiable",
@@ -1116,6 +1129,12 @@
     "no_credentials": "Pas d'identifiants",
     "add_creds_hint": "Les identifiants sont facultatifs pour les serveurs publics. Ajoutez-les si nécessaire.",
     "manual_override_hint": "Remplacement manuel disponible en mode édition",
+    "cgi_url_guessed": "Cette URL de streaming n'a pas été confirmée à l'enregistrement du profil. Si la vue en direct reste vide, vérifiez-la.",
+    "health_ok": "Portail, API et flux répondent",
+    "health_partial": "Certaines adresses échouent ; ouvrez Détails",
+    "health_failed": "Aucune adresse ne répond ; ouvrez Détails",
+    "check_ok": "Répond",
+    "check_failed": "Échec : {{status}}",
     "switch_profile": "Changer de profil",
     "switching": "Changement...",
     "switched_to": "Basculé vers {{name}}",
@@ -1206,7 +1225,10 @@
     "profile_name_placeholder": "Mon ZoneMinder",
     "api_url_hint": "https://serveur.com/zm/api",
     "cgi_url_hint": "https://serveur.com/zm/cgi-bin",
-    "protocol_mismatch": "Conflit de protocole ! Le portail utilise {{portalProtocol}}:// mais l'API utilise {{apiProtocol}}://. Les deux doivent utiliser le même protocole (HTTP ou HTTPS)."
+    "protocol_mismatch": "Conflit de protocole ! Le portail utilise {{portalProtocol}}:// mais l'API utilise {{apiProtocol}}://. Les deux doivent utiliser le même protocole (HTTP ou HTTPS).",
+    "cgi_url_guessed": "Le serveur n'a pas indiqué son chemin de flux, donc {{cgiUrl}} est une supposition. Si la vue en direct reste vide, vérifiez «URL de diffusion» dans le profil.",
+    "cgi_url_unverified": "{{cgiUrl}} n'a renvoyé aucune image pendant la configuration. Si la vue en direct reste vide, vérifiez l'« URL de streaming » du profil.",
+    "save_anyway": "Enregistrer quand même"
   },
   "live_activity": {
     "title": "Activité en direct",
@@ -1273,6 +1295,7 @@
     "live_activity": "Activité en direct"
   },
   "developer_notice": {
+    "star_github": "Mettre une étoile sur GitHub",
     "page_title": "Avis du développeur",
     "page_subtitle": "Annonces du développeur. Cliquez sur un avis pour le marquer comme lu.",
     "unread": "Non lu",
@@ -1308,12 +1331,9 @@
     "load_desc": "Charge moyenne du système",
     "swap": "Swap",
     "used_of_total": "{{used}} sur {{total}}",
-    "used_by_events": "{{size}} utilisés par les événements",
     "status": "État du serveur",
     "hostname": "Nom d'hôte",
     "no_server_info": "Aucune information de serveur disponible",
-    "details": "Détails du serveur",
-    "details_desc": "Informations détaillées du serveur",
     "server_name": "Nom du serveur",
     "free_total_memory": "Mémoire libre/totale",
     "free_total_swap": "Swap libre/total",

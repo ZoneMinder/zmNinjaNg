@@ -20,6 +20,7 @@ Question                                        Section
 Build any ZoneMinder URL                        URL builder (``lib/zm/url-builder.ts``)
 Route a monitor to the server that records it   Server resolver (``lib/zm/server-resolver.ts``)
 Close a ZMS stream without leaving a zombie     Delayed CMD_QUIT (``lib/zm/zms-quit.ts``)
+Tell a wrong CGI path from an offline monitor   Stream path probe (``lib/zm/zms-probe.ts``)
 Store a password or a PIN                       Secure storage, Crypto utilities
 Give a monitor its own streaming port           Multi-port resolution (``lib/monitor/multiport.ts``)
 Show a query error to the user                  Query error resolution (``lib/query/query-error.ts``)
@@ -263,8 +264,12 @@ and derives ``portalUrl``, ``apiUrl``, and ``cgiUrl`` from wherever it finds
 one. It tries HTTPS before HTTP for a scheme-less input, probes ``/zm/api``
 then ``/api``, and skips the remaining probes on a connection error rather
 than a 404, since a refused connection means the host is wrong, not the path.
-Given credentials it also authenticates once, so it can read the real
-``ZM_PATH_ZMS`` from the server config instead of guessing the CGI path.
+It reads ``ZM_PATH_ZMS`` from the server config, logging in once first when
+given credentials (a server with auth off answers without a token), and reads
+the monitor list. It then asks the server-reported path for one frame of the
+first capturing monitor through ``firstAnsweringStreamUrl`` in
+``lib/zm/zms-probe.ts``, then ``<portal>/cgi-bin/nph-zms`` if that returns no
+image, and keeps the first that does. One request at a time, in that order.
 
 .. code:: typescript
 
@@ -275,7 +280,7 @@ Given credentials it also authenticates once, so it can read the real
      signal: abortController.signal,
      onClientCreated: (client) => { profileClient = client; },
    });
-   // { portalUrl, apiUrl, cgiUrl }
+   // { portalUrl, apiUrl, cgiUrl, cgiUrlSource, cgiUrlVerified? }
 
 ``discoverUrls`` wraps the lower-level ``discoverZoneminder`` with the iOS
 retry logic and abort handling, so neither ``ProfileForm`` nor ``Profiles``
@@ -283,6 +288,20 @@ duplicates it. Failures throw a ``DiscoveryError`` whose ``code`` is
 ``API_NOT_FOUND``, ``PORTAL_UNREACHABLE``, ``CANCELLED``, or ``UNKNOWN``.
 ``CANCELLED`` is the one to swallow: it means the user typed another
 character and the previous probe was aborted.
+
+``cgiUrlSource`` is ``'server'`` when ``cgiUrl`` came from ``ZM_PATH_ZMS`` and
+``'default'`` when it is ``<portal>/cgi-bin/nph-zms``. ``cgiUrlVerified`` says
+whether ``cgiUrl`` returned a frame; it is absent when there was no monitor to
+ask. When neither candidate answers, ``cgiUrl`` is the first candidate and
+``cgiUrlVerified`` is ``false``. ``streamUrlUnconfirmed(result)`` is true for
+that case and for an unchecked fallback, and both callers store it as the
+profile's ``cgiUrlGuessed``. ``ProfileForm`` shows a warning toast for it after
+it saves the profile, because the CGI field is hidden while discovery runs and
+the form leaves the page on success.
+
+When the connect fails, ``ProfileForm`` offers Save anyway. It saves the URLs
+the attempt worked out before failing (kept in a ref), or ones derived from
+what was typed, with no tokens and ``cgiUrlGuessed`` set.
 
 **Used by:** ``pages/ProfileForm.tsx``, ``pages/Profiles.tsx``.
 
@@ -373,7 +392,7 @@ branch.
 
    import { buildServerMap, setServerMap, resolveMonitorUrls } from '../lib/zm/server-resolver';
 
-   const serverMap = buildServerMap(servers);   // from /servers.json
+   const serverMap = buildServerMap(servers, profile.apiUrl);   // from /servers.json
    setServerMap(serverMap);                     // during bootstrap
 
    const urls = resolveMonitorUrls(monitor.ServerId, serverMap, {
@@ -467,6 +486,84 @@ connection may already be gone by the time the timer runs.
 
 **Used by:** ``components/events/ZmsEventPlayer.tsx``,
 ``components/events/EventThumbnailHoverPreview.tsx``.
+
+Stream path probe (``lib/zm/zms-probe.ts``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A live feed is an ``<img>`` pointed at ``nph-zms``, and an ``<img>`` fires the
+same ``error`` event for a 404, a 403, and a dropped connection. So a profile
+with the wrong CGI path shows a row of feeds that look offline, with nothing to
+say why. ``probeZms(recordingUrl, monitorId, token)`` asks ``nph-zms`` for one
+``mode=single`` frame through ``lib/http.ts`` and reads the answer:
+
+* ``ok``: a 2xx with an ``image/*`` content type.
+* ``failed`` with the status and the URL path (never the query string, which
+  holds the token): any other status, or a 2xx that isn't an image, such as an
+  Apache that serves the CGI binary as a download.
+* ``unknown``: no status at all (network error, timeout, CORS). The UI never
+  shows this as red.
+
+A pass proves the path and the token work, not that a given monitor is
+capturing: ``nph-zms`` answers a "Not connected" JPEG for a monitor id that
+doesn't exist. The probe builds its URL with ``getMonitorStreamUrl`` from the
+URL builder rather than ``getStreamUrl`` in ``api/monitors.ts``, because
+``httpGet`` adds the dev proxy itself and ``getStreamUrl``'s image proxy would
+wrap it a second time.
+
+``pickProbeTargets`` picks which URLs to probe: one per distinct
+``recordingUrl``, through the first monitor on it whose ``Capturing`` isn't
+``None``. A multi-server profile gets one target per server.
+
+``useZmsProbes(profileIds)`` (``hooks/useZmsProbes.ts``) is the React side. It
+reads each profile's monitors from the same ``queryKeys.monitors`` cache the
+pages use, resolves each monitor's URL through that profile's own server map,
+and runs one query per target under ``queryKeys.zmsProbe(profileId,
+recordingUrl)``. The token comes from ``getFreshAccessToken``, so an expired
+token doesn't read as a 403. There is no refetch interval:
+``ZMS_PROBE.staleTimeMs`` (five minutes) keeps it to one request per URL, and
+editing the CGI path changes the key, so the next screen probes the new path.
+
+.. code:: typescript
+
+   import { useZmsProbes } from '../hooks/useZmsProbes';
+
+   const probes = useZmsProbes([profile.id]);
+   // [{ profileId, profileName, recordingUrl, result: { state: 'failed', status: 404, path } }]
+
+**Used by:** ``components/settings/ZmsProbeRow.tsx`` (one line per URL in
+Settings > Live Streaming) and ``components/monitors/ZmsProbeBanner.tsx`` (an
+``ErrorBanner`` on Monitors, Montage, and Monitor detail when a probe fails).
+
+``useProfileChecks(profile)`` (``hooks/useProfileChecks.ts``) adds the other
+two addresses for the Profiles screen. Checking a profile that isn't current
+builds its session and logs in to its server, so the screen checks the current
+profile, and any other one only when the user opens its Details. The portal check is
+``probePortal(portalUrl)`` in ``lib/zm/zms-probe.ts``: one GET of the portal
+page, cached under ``queryKeys.portalProbe`` for ``ZMS_PROBE.staleTimeMs``,
+where any status below 400 counts as answering (ZoneMinder serves its login
+page or a redirect). Both probes accept any status, so the HTTP layer logs
+their answer at DEBUG; a failed check adds its own WARN line under ``HTTP``
+with the host, path and status. The API check reads the profile's ``queryKeys.monitors``
+query: data means it answers, and an error carrying ``status`` means it
+failed. The stream check is the profile's ``useZmsProbes`` results: failed
+when any URL fails, ok when any answers, since a multi-server install can list
+a server the app can't reach, which gives no status at all. Each check
+is ``{ state: 'ok' }``, ``{ state: 'failed', status }``, or ``undefined``
+while running or when there is no status to go on; a disabled profile gets
+none.
+
+All three queries use ``refetchOnMount: 'always'`` (``useZmsProbes(ids, {
+fresh: true })`` for the stream), so the Profiles screen checks again on every
+visit. The live pages' ``ZmsProbeBanner`` calls ``useZmsProbes`` without
+``fresh`` and keeps the ``ZMS_PROBE.staleTimeMs`` cache, so moving between
+pages doesn't probe each time.
+
+**Used by:** ``components/profiles/ProfileHealthIcon.tsx`` (one summary icon
+by the current profile's name),
+``components/profiles/ProfileUrlDetails.tsx`` (an icon on each row of a card's
+Details, mounted only while Details is open) and the edit dialog in ``pages/Profiles.tsx``, which
+drops a field's icon once its value differs from the saved one. Both draw
+through ``components/profiles/ProfileCheckIcon.tsx``.
 
 Multi-port resolution (``lib/monitor/multiport.ts``)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1273,6 +1370,31 @@ profile's SSL-trust setting can flip before the old self-signed server's
 ``nph-zms`` process is orphaned. A central quit keyed only by monitor ID could
 not do this either, having no record of which server each stream used.
 
+Not every tile unmounts on a switch. Single-server tiles are keyed by bare
+monitor ID, so a tile stays mounted when the new server has a monitor with the
+same ID. ``LiveMonitorPlayer`` is keyed on its ``profile`` id, so such a
+player remounts and drops what it learned about the old server's stream (the
+MJPEG error latch, a cached go2rtc failure, frame state). The hook also treats
+a ``profileId`` change like a scale change and mints a fresh key, for callers
+that use it without the player, but sends no ``CMD_QUIT``: the switch already
+quit the old key on the old server, and the new server never had it
+(refs #609).
+
+The switch also changes a mounted stream's token and host after it opens.
+Tiles mount with the stored token, then the switch's login mints a new one, and
+on a multi-server profile the server map arrives later and can move a monitor
+to another host. ZoneMinder will not serve one connkey under a second token or
+on a second host, so the hook mints a fresh key on either change (with a
+``CMD_QUIT`` for a token change on the same host). Until that key exists,
+``useMonitorStream`` builds no URL, so the old key never pairs with the new
+token or host.
+
+An ``<img>`` that leaves the page keeps downloading its MJPEG response, which
+never ends. Chromium serializes GETs for the same URL behind its cache lock, so
+a new tile on that URL waited about 20 seconds. ``LiveMonitorPlayer``'s img ref
+cleanup removes ``src`` once the element is detached, which cancels the
+request.
+
 **Used by:** ``hooks/useMonitorStream.ts``,
 ``components/monitors/MonitorHoverPreview.tsx``.
 
@@ -1344,22 +1466,37 @@ useEventFilters (``hooks/useEventFilters.ts``)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Holds the Events page's filter state and persists it as the user changes it,
-with no Apply button in the persistence path.
+with no Apply button in the persistence path. The user's own filter lives
+only in the settings store and never goes into the URL.
 
 - Local state (``selectedMonitorIds``, ``selectedTagIds``, and so on) drives
   both the UI and the ``filters`` object the API query consumes.
+- Filter params in the URL (``monitorId``, ``tagIds``, ``startDateTime``,
+  ``endDateTime``, ``favorites``, ``archived``) come from a link in another
+  view: a monitor card or montage tile, **All Events** on monitor or event
+  detail, a dashboard Timeline bar. ``isLinked`` is true while they are there.
+  The hook shows that filter (fields the URL does not carry are off) and does
+  not save it, so the user's saved filter survives the visit (refs #619).
 - Wrapped setters (``setSelectedTagIds``) update local state and call
-  ``saveFilterField()`` to write to the settings store.
-- The restore effect reads settings on mount and on profile change using the
-  raw ``_set*`` functions, bypassing the save wrappers so restore does not
-  immediately re-save what it just read.
+  ``commit()``, which saves the whole filter on screen, kept in ``shownRef``
+  so several setters in one handler build on each other. On a linked list the
+  first ``commit()`` also drops the link params and the loaded preset's name,
+  which makes the linked filter the user's own. ``keepLinkedFilter()`` does
+  the same with no change; preset save calls it.
+- One effect follows the URL and the settings while the page stays mounted,
+  using the raw ``_set*`` functions so showing a filter does not re-save it.
+  A new link replaces the whole filter. Params that disappear (the sidebar's
+  Events link on a linked list keeps the page mounted) bring back the saved
+  filter, with a quick range re-anchored to now.
 - Persistence keys off ``currentProfileId``, so while aggregating, filters
   live in the aggregate's own bucket, following the same two-tier rule as
   ``useViewPrefs`` above.
 - In All mode the persisted ``monitorIds`` are composite
   ``profileId:monitorId`` tokens, the same form ``EventsFilterPopover``
   builds and ``resolveOwnMonitorIds`` splits, since raw ZoneMinder ids
-  collide across servers. Single mode stores bare ids, unchanged.
+  collide across servers. A link's bare ``monitorId`` is composed with its
+  ``profileId`` param into that form when the page reads it. Single mode
+  stores bare ids, unchanged.
 - ``ALL_TAGS_FILTER_ID`` (``'__all_tags__'``) means "any tag" and is mutually
   exclusive with individual tag selections.
 - ``onlyDetectedObjects`` adds ``notesRegexp: 'detected:'`` to the API filter,
@@ -1375,15 +1512,9 @@ with no Apply button in the persistence path.
   the date filter keeps seconds. A monitor card's Events link sets a
   second-precise ``startDateTime``, and without seconds it would round to the
   minute and miss or double the events the badge counted.
-- ``applyFilters()`` takes an optional date-range override. A handler that
-  sets the date state and calls ``applyFilters()`` in the same pass (the
-  quick-range chips) must pass the new range: the callback still closes over
-  the pre-update state, so without the override it writes the previous range
-  to the URL, and the URL-readback effect reflects that stale range back into
-  state.
 - ``loadFilters(saved)`` replaces every field with a saved
   ``eventsPageFilters`` snapshot through the wrapped setters, so the snapshot
-  persists, and rewrites the URL filter params in the same pass. A saved quick
+  persists. A saved quick
   range is recomputed from the current time with ``quickRangeDates()``
   (``lib/time.ts``), the same helper the quick-range chips use.
 
@@ -1398,10 +1529,14 @@ Saves, loads and deletes named copies of the Events filter (refs #544).
   ``filters`` is a copy of ``eventsPageFilters``. ``activeEventFilterPreset``
   holds the name of the preset last loaded or saved, or ``''``. Both keys live
   in the current selection's settings bucket, next to ``eventsPageFilters``.
-- ``save(name)`` copies the persisted ``eventsPageFilters``, replacing a preset
-  of the same name in place, and marks it loaded.
+- ``save(name)`` calls ``keepLinkedFilter()`` first, then copies the
+  persisted ``eventsPageFilters``, replacing a preset of the same name in
+  place, and marks it loaded.
 - ``load(name)`` hands the preset's snapshot to ``useEventFilters``'s
-  ``loadFilters``, which the caller passes in.
+  ``loadFilters``. The caller passes in ``loadFilters``, ``isLinked`` and
+  ``keepLinkedFilter`` from that hook.
+- ``activeName`` is empty while ``isLinked``: the loaded preset does not
+  describe a linked list.
 - ``remove()`` deletes the loaded preset. ``clearActive()`` forgets which one
   is loaded; the Events page calls it from the filter panel's Clear button.
 
@@ -1417,8 +1552,8 @@ and deletes after an ``AlertDialog`` confirmation.
 
 The store has to match the screen for a save to be accurate. The Events page
 sets ``activeQuickRange`` from either set of quick-range chips and clears it
-when a typed date is applied, and a deep link stores the whole filter it
-produces, including the fields the URL does not carry, which it resets.
+when a typed date is applied, and a linked filter, which is never stored on
+its own, is stored by ``keepLinkedFilter()`` before the copy.
 
 **Used by:** the Events page.
 
@@ -1789,10 +1924,14 @@ long-press the same tile on a phone and you get the same preview.
      renderPreview: () => ReactNode;
      children: ReactNode;
      previewWidth?: number;   // default UI_INTERACTIONS.previewWidthPx (400)
-     hoverDelayMs?: number;   // default UI_INTERACTIONS.hoverDelayMs (700)
+     hoverDelayMs?: number;   // default: the hoverPreviewDelayMs setting (700)
      testId?: string;
      className?: string;
    }
+
+Callers don't pass ``hoverDelayMs`` (only tests do). Without it the component
+reads ``hoverPreviewDelayMs`` from ``useCurrentProfile()`` settings, so every
+surface follows the Hover delay picker under Settings > Previews.
 
 ``children`` is the trigger. ``renderPreview`` is a function, not a node, and
 runs only while the preview is open. That is what lets ``MonitorHoverPreview``

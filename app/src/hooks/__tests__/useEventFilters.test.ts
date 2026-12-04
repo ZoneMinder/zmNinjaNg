@@ -11,8 +11,11 @@ import { resolveOwnMonitorIds } from '../useScopedEvents';
 import { asProfileId, ALL_PROFILES_ID } from '../../api/types';
 
 // Mock react-router-dom
-const mockSearchParams = new URLSearchParams();
-const mockSetSearchParams = vi.fn();
+// setSearchParams replaces the params the next render reads, like the router.
+let mockSearchParams = new URLSearchParams();
+const mockSetSearchParams = vi.fn((next: URLSearchParams | ((prev: URLSearchParams) => URLSearchParams)) => {
+  mockSearchParams = new URLSearchParams(typeof next === 'function' ? next(mockSearchParams) : next);
+});
 const mockLocation = { state: null, pathname: '/events', search: '', hash: '', key: 'default' };
 
 vi.mock('react-router-dom', () => ({
@@ -113,40 +116,127 @@ describe('useEventFilters first-render hydration (refs #197)', () => {
     expect(result.current.activeQuickRange).toBeNull();
   });
 
-  // The stored filter is what a preset saves, so it has to match the screen:
-  // a deep link resets the fields the URL does not carry, and the store must
-  // follow (refs #544).
-  it('stores the whole filter a deep link shows, including the fields the URL does not carry', () => {
+});
+
+// A link from another view (monitor card, event detail, timeline widget) shows
+// its own filter for that visit only. The filter the user set stays saved until
+// they change something on the linked list (refs #619).
+describe('useEventFilters filter from a link (refs #619)', () => {
+  const saved = () => useSettingsStore.getState().getProfileSettings('profile-1');
+  const ownFilter = { monitorIds: ['3'], onlyDetectedObjects: true, linkedFilter: 'hide' as const, activeQuickRange: null };
+
+  beforeEach(() => {
+    mockSearchParams = new URLSearchParams();
+    mockSetSearchParams.mockClear();
+  });
+
+  afterEach(() => {
+    resetProfileFixture();
+    resetFakeStoreGates();
+  });
+
+  it('shows the link filter and leaves the saved filter and preset name alone', () => {
     mockSearchParams.set('monitorId', '1');
-    setupMocks({ onlyDetectedObjects: true, linkedFilter: 'hide', activeQuickRange: 4, tagIds: ['9'] });
+    setupMocks(ownFilter);
+    useSettingsStore.getState().updateProfileSettings('profile-1', { activeEventFilterPreset: 'Night' });
+    const before = saved().eventsPageFilters;
 
-    const { result } = renderCapturingFilters();
+    const { result } = renderHook(() => useEventFilters());
 
+    expect(result.current.selectedMonitorIds).toEqual(['1']);
     expect(result.current.onlyDetectedObjects).toBe(false);
-    expect(useSettingsStore.getState().getProfileSettings('profile-1').eventsPageFilters).toEqual({
+    expect(result.current.isLinked).toBe(true);
+    expect(saved().eventsPageFilters).toEqual(before);
+    expect(saved().activeEventFilterPreset).toBe('Night');
+  });
+
+  it('saves the whole filter on screen and drops the link params on the first change', () => {
+    mockSearchParams.set('monitorId', '1');
+    mockSearchParams.set('startDateTime', '2026-07-10T08:49:38');
+    mockSearchParams.set('view', 'montage');
+    setupMocks(ownFilter);
+    useSettingsStore.getState().updateProfileSettings('profile-1', { activeEventFilterPreset: 'Night' });
+    const { result, rerender } = renderHook(() => useEventFilters());
+
+    act(() => result.current.setFavoritesOnly(true));
+    rerender();
+
+    expect(saved().eventsPageFilters).toEqual({
       ...DEFAULT_SETTINGS.eventsPageFilters,
       monitorIds: ['1'],
+      startDateTime: '2026-07-10T08:49:38',
+      favoritesOnly: true,
+    });
+    expect(saved().activeEventFilterPreset).toBe('');
+    expect(mockSearchParams.has('monitorId')).toBe(false);
+    expect(mockSearchParams.has('startDateTime')).toBe(false);
+    expect(mockSearchParams.get('view')).toBe('montage');
+    expect(result.current.isLinked).toBe(false);
+    expect(result.current.selectedMonitorIds).toEqual(['1']);
+    expect(result.current.favoritesOnly).toBe(true);
+  });
+
+  it('keeps every change in one handler when the first one drops the link', () => {
+    mockSearchParams.set('monitorId', '1');
+    setupMocks(ownFilter);
+    const { result } = renderHook(() => useEventFilters());
+
+    act(() => {
+      result.current.setStartDateInput('2026-07-10T08:00:00');
+      result.current.setEndDateInput('2026-07-10T12:00:00');
+      result.current.setActiveQuickRange(4);
+    });
+
+    expect(saved().eventsPageFilters).toMatchObject({
+      monitorIds: ['1'],
+      startDateTime: '2026-07-10T08:00:00',
+      endDateTime: '2026-07-10T12:00:00',
+      activeQuickRange: 4,
+      onlyDetectedObjects: false,
     });
   });
 
-  // Refs #546: the loaded preset no longer describes the filter on screen.
-  it('drops the loaded preset name when a deep link replaces the filter', () => {
-    mockSearchParams.set('monitorId', '1');
+  it('never writes the user filter into the URL', () => {
     setupMocks();
-    useSettingsStore.getState().updateProfileSettings('profile-1', { activeEventFilterPreset: 'Night' });
+    const { result } = renderHook(() => useEventFilters());
 
-    renderCapturingFilters();
+    act(() => {
+      result.current.setSelectedMonitorIds(['3']);
+      result.current.setStartDateInput('2026-07-10T08:00:00');
+      result.current.setOnlyDetectedObjects(true);
+    });
+    act(() => result.current.clearDateRange());
+    act(() => result.current.clearFilters());
 
-    expect(useSettingsStore.getState().getProfileSettings('profile-1').activeEventFilterPreset).toBe('');
+    expect(mockSetSearchParams).not.toHaveBeenCalled();
   });
 
-  it('keeps the loaded preset name when Events opens without URL filters', () => {
-    setupMocks();
-    useSettingsStore.getState().updateProfileSettings('profile-1', { activeEventFilterPreset: 'Night' });
+  it('switches to the saved filter when the link params go away while mounted', () => {
+    mockSearchParams.set('monitorId', '1');
+    setupMocks(ownFilter);
+    const { result, rerender } = renderHook(() => useEventFilters());
+    expect(result.current.selectedMonitorIds).toEqual(['1']);
 
-    renderCapturingFilters();
+    // The sidebar's Events link while the linked list is open.
+    mockSearchParams = new URLSearchParams();
+    rerender();
 
-    expect(useSettingsStore.getState().getProfileSettings('profile-1').activeEventFilterPreset).toBe('Night');
+    expect(result.current.isLinked).toBe(false);
+    expect(result.current.selectedMonitorIds).toEqual(['3']);
+    expect(result.current.onlyDetectedObjects).toBe(true);
+    expect(result.current.linkedFilter).toBe('hide');
+  });
+
+  it('takes the whole filter from a link that arrives while mounted', () => {
+    setupMocks(ownFilter);
+    const { result, rerender } = renderHook(() => useEventFilters());
+
+    mockSearchParams = new URLSearchParams({ monitorId: '7' });
+    rerender();
+
+    expect(result.current.selectedMonitorIds).toEqual(['7']);
+    expect(result.current.onlyDetectedObjects).toBe(false);
+    expect(result.current.linkedFilter).toBe('all');
   });
 });
 
@@ -363,18 +453,12 @@ describe('useEventFilters', () => {
       expect(result.current.activeFilterCount).toBe(0);
     });
 
-    it('reflects archivedOnly in the archived URL param', () => {
+    it('reads archivedOnly from a link', () => {
+      mockSearchParams.set('archived', 'true');
       const { result } = renderHook(() => useEventFilters());
 
-      act(() => {
-        result.current.setArchivedOnly(true);
-      });
-      act(() => {
-        result.current.applyFilters();
-      });
-
-      const [newParams] = mockSetSearchParams.mock.calls[mockSetSearchParams.mock.calls.length - 1];
-      expect(newParams.get('archived')).toBe('true');
+      expect(result.current.archivedOnly).toBe(true);
+      expect(result.current.filters.archived).toBe(true);
     });
 
     it('sets filters.archived to true when archivedOnly is enabled', () => {
@@ -491,97 +575,6 @@ describe('useEventFilters', () => {
       expect(result.current.onlyDetectedObjects).toBe(false);
       expect(result.current.activeFilterCount).toBe(0);
     });
-
-    it('calls setSearchParams on clear to remove URL params', () => {
-      const { result } = renderHook(() => useEventFilters());
-
-      act(() => {
-        result.current.clearFilters();
-      });
-
-      expect(mockSetSearchParams).toHaveBeenCalled();
-    });
-  });
-
-  describe('applyFilters', () => {
-    it('calls setSearchParams with current filter state', () => {
-      const { result } = renderHook(() => useEventFilters());
-
-      act(() => {
-        result.current.setSelectedMonitorIds(['3']);
-      });
-      act(() => {
-        result.current.applyFilters();
-      });
-
-      expect(mockSetSearchParams).toHaveBeenCalled();
-      const [newParams] = mockSetSearchParams.mock.calls[mockSetSearchParams.mock.calls.length - 1];
-      expect(newParams.get('monitorId')).toBe('3');
-    });
-
-    it('sets default sort and direction params if absent', () => {
-      const { result } = renderHook(() => useEventFilters());
-
-      act(() => {
-        result.current.applyFilters();
-      });
-
-      const [newParams] = mockSetSearchParams.mock.calls[mockSetSearchParams.mock.calls.length - 1];
-      expect(newParams.get('sort')).toBe('StartDateTime');
-      expect(newParams.get('direction')).toBe('desc');
-    });
-
-    it('removes monitorId from URL when monitor list is cleared', () => {
-      const { result } = renderHook(() => useEventFilters());
-
-      act(() => {
-        result.current.setSelectedMonitorIds([]);
-        result.current.applyFilters();
-      });
-
-      const [newParams] = mockSetSearchParams.mock.calls[mockSetSearchParams.mock.calls.length - 1];
-      expect(newParams.get('monitorId')).toBeNull();
-    });
-  });
-
-  describe('applyFilters with date overrides (refs #193)', () => {
-    it('writes override dates to URL instead of current state values', () => {
-      const { result } = renderHook(() => useEventFilters());
-
-      // Simulate the stale state: a previously selected range is in state...
-      act(() => {
-        result.current.setStartDateInput('2024-01-01T00:00');
-        result.current.setEndDateInput('2024-01-02T00:00');
-      });
-
-      // ...but the quick-range handler passes the freshly computed range as overrides.
-      act(() => {
-        result.current.applyFilters({
-          startDateTime: '2024-06-01T06:00',
-          endDateTime: '2024-06-01T10:00',
-        });
-      });
-
-      const [newParams] = mockSetSearchParams.mock.calls[mockSetSearchParams.mock.calls.length - 1];
-      expect(newParams.get('startDateTime')).toBe('2024-06-01T06:00');
-      expect(newParams.get('endDateTime')).toBe('2024-06-01T10:00');
-    });
-
-    it('falls back to current date state when no overrides are passed', () => {
-      const { result } = renderHook(() => useEventFilters());
-
-      act(() => {
-        result.current.setStartDateInput('2024-03-03T03:00');
-        result.current.setEndDateInput('2024-03-04T04:00');
-      });
-      act(() => {
-        result.current.applyFilters();
-      });
-
-      const [newParams] = mockSetSearchParams.mock.calls[mockSetSearchParams.mock.calls.length - 1];
-      expect(newParams.get('startDateTime')).toBe('2024-03-03T03:00');
-      expect(newParams.get('endDateTime')).toBe('2024-03-04T04:00');
-    });
   });
 
   describe('clearDateRange (refs #194)', () => {
@@ -604,20 +597,6 @@ describe('useEventFilters', () => {
       expect(result.current.activeQuickRange).toBeNull();
       // Monitor scope must survive clearing the time filter.
       expect(result.current.selectedMonitorIds).toEqual(['5']);
-    });
-
-    it('removes only the date params from the URL, preserving monitorId', () => {
-      mockSearchParams.set('monitorId', '5');
-      const { result } = renderHook(() => useEventFilters());
-
-      act(() => {
-        result.current.clearDateRange();
-      });
-
-      const [newParams] = mockSetSearchParams.mock.calls[mockSetSearchParams.mock.calls.length - 1];
-      expect(newParams.get('monitorId')).toBe('5');
-      expect(newParams.get('startDateTime')).toBeNull();
-      expect(newParams.get('endDateTime')).toBeNull();
     });
   });
 
@@ -735,6 +714,22 @@ describe('useEventFilters in All Servers mode', () => {
     expect(resolveOwnMonitorIds(restored, asProfileId('profile-a'))).toBe('3');
     expect(resolveOwnMonitorIds(restored, asProfileId('profile-b'))).toBeUndefined();
     expect(second.result.current.selectedMonitorIds).toEqual(['profile-a:3']);
+  });
+
+  // A monitor card in All mode links with a bare monitor id plus the owning
+  // profile. Saved bare, that id would match the same number on every server.
+  it('turns a linked monitor and its profile into a composite token (refs #619)', () => {
+    mockSearchParams = new URLSearchParams({ monitorId: '3', profileId: 'profile-a' });
+    setupAllMode();
+    const { result } = renderHook(() => useEventFilters());
+
+    expect(result.current.selectedMonitorIds).toEqual(['profile-a:3']);
+
+    act(() => result.current.setFavoritesOnly(true));
+
+    expect(useSettingsStore.getState().getProfileSettings(ALL_PROFILES_ID).eventsPageFilters.monitorIds)
+      .toEqual(['profile-a:3']);
+    expect(mockSearchParams.has('profileId')).toBe(false);
   });
 
   it('keeps the ALL bucket filter out of a single profile bucket', () => {
@@ -877,7 +872,6 @@ describe('useEventFilters persisted quick range (refs #556)', () => {
     expect(moved).toBe(true);
     expect(result.current.filters.startDateTime).toBe('2026-10-10T09:00:00');
     expect(result.current.filters.endDateTime).toBe('2026-10-10T13:00:00');
-    expect(mockSetSearchParams.mock.lastCall?.[0].get('endDateTime')).toBe('2026-10-10T13:00:00');
   });
 
   it('leaves an explicit range alone on refresh so the caller refetches it', () => {

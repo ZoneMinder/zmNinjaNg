@@ -40,15 +40,16 @@ The General section
 |---------|-------------|
 | **Language** | Interface language (English, German, Spanish, Persian, French, Italian, Chinese, Russian). |
 | **Theme** | Light, Cream, Dark, Slate, Amber, or System (follows the device setting). This is the same choice as the theme button in the sidebar, so changing one changes the other. See {doc}`getting-started`. |
-| **Start Screen** | Which screen the app opens on: Last used, Dashboard, Monitors, Montage, Live Activity, Events, or Timeline. Last used is the default and reopens the page you left, down to a specific monitor or event. Each server and each group remembers its own choice. |
+| **Start Screen** | Which screen the app opens on: Last used, Dashboard, Monitors, Montage, Live Activity, Events, or Timeline. Last used is the default and reopens the page you left, down to a specific monitor or event. On iOS and Android, a picked screen also opens when you come back to the app after more than 5 minutes in the background. Each server and each group remembers its own choice. |
 | **Date Format** | How dates are displayed throughout the app. Pick a preset or Custom to type your own pattern. |
 | **Time Format** | 12-hour or 24-hour clock, or Custom. |
 | **Previews** | Which screens show an enlarged live or event preview on hover (long-press on mobile), and how fast event previews play. Folded by default. See [Previews](#previews). |
 | **Insomnia** | Keeps the screen awake while viewing. This is the same setting as the Insomnia toggle in the sidebar. |
 | **Fullscreen when turned sideways** | Phones and tablets only. On by default. See [Fullscreen when turned sideways](#fullscreen-when-turned-sideways). |
 | **TV mode** | Larger touch targets and D-pad/remote navigation for TV and set-top devices. See [TV mode](#tv-mode). |
+| **Scroll hint** | Shows a small down arrow in the bottom-right corner when a page has more content below the screen, so a page that looks finished but isn't still says so. It goes away as soon as you scroll. On by default. Montage never shows it, since it has its own scroll controls. |
 | **Kiosk PIN** | Set, change, or clear the PIN that locks kiosk mode. See [Kiosk PIN](#kiosk-pin). |
-| **Show developer notices** | Shows maintainer announcements in the app. Each notice shows its date, and a release notice also shows the app version it covers. |
+| **Show developer notices** | Shows maintainer announcements in the app. Each notice shows its date, and a release notice also shows the app version it covers. The notices page also has a **Star on GitHub** button that opens the app's GitHub repo. |
 | **Log level** | DEBUG, INFO, WARN, or ERROR. The lowest level of entry the app records. Changing it also clears every component level below it. This is the same setting as the level picker on the Logs page. See {doc}`logs`. |
 | **Component Logs** | Folded by default. Its summary shows the log level and how many components are set differently. Open it to give one component its own level (DEBUG, INFO, WARN, ERROR, or NONE). **Reset** puts every component back on the log level. |
 | **Disable Log Redaction** | Shows passwords and tokens in logs instead of scrubbing them. An orange warning shows while it is on. Turn it off when you are done. See [What gets redacted](logs.md#what-gets-redacted). |
@@ -68,7 +69,7 @@ The server rows under General hold **Hidden Monitors**. See [Hidden Monitors](#h
 ```{figure} ../_static/img/screens/settings/previews.jpg
 :align: center
 :width: 360px
-:alt: Previews folded open, with a checkbox for each screen and a Playback speed picker
+:alt: Previews folded open, with a checkbox for each screen and a Hover delay box and a Playback speed picker
 
 Previews folded open
 ```
@@ -82,7 +83,11 @@ Previews enlarge a feed or event in place when you hover over it on desktop, or 
 - Notifications
 - Assistant cards (the event cards under a Ninjii answer)
 - Live Activity tiles (off by default: the tile already streams that camera, so the preview opens a second connection for a larger copy)
+- Montage tiles (off by default, for the same reason; no preview while you're editing the layout)
 - Nearby events
+- Replay (tiles in the nearby events Replay grid; the preview copies the tile's own picture, so it opens no second connection)
+
+On desktop and in a browser, **Hover delay** sets how long, in milliseconds, the mouse has to rest on a thumbnail before its preview opens. It starts at 700, and anything under 300 is saved as 300. The iOS and Android apps don't show it, because a preview there opens on a long press.
 
 The **Playback speed** control (0.5x, 1x, 1.5x, 2x, 4x) sets how fast an event preview plays. Live monitor previews open a fresh stream while the preview is on screen and close it when you move away.
 
@@ -148,6 +153,7 @@ The server rows under Live Streaming set how that server sends live video:
 | **Refresh Interval** | Shown only in Snapshot mode. How often to refresh the still image (1 to 30 seconds, default 3; presets 1/3/5). |
 | **Stream FPS** | Maximum frame rate for live MJPEG streams (1 to 30 fps, default 10; presets 5/10/15/30). Lower values reduce bandwidth and CPU. |
 | **Stream Scale** | Server-side scaling applied to MJPEG frames before they are sent (10 to 100%, default 50; presets 25/50/75/100). Lower values reduce bandwidth. |
+| **Stream path** | Whether this server's live stream address answers. See [Stream path check](#stream-path-check). |
 | **Advanced streaming** | Folded by default. Holds the five rows below. |
 | **Enable WebRTC/HLS/MSE** | When on, the app tries WebRTC, MSE, and HLS through go2rtc for each monitor and falls back to MJPEG. When off, all monitors on this server use MJPEG. |
 | **Streaming Protocols** | WebRTC, MSE, and HLS, tried in parallel when go2rtc is configured. The first protocol to produce video wins. |
@@ -164,6 +170,18 @@ Advanced streaming folded open
 ```
 
 With one profile selected, switching **Bandwidth Mode** (under Network) resets Stream FPS, Stream Scale, and Refresh Interval to that mode's defaults.
+
+### Stream path check
+
+Live feeds come from ZoneMinder's `nph-zms`, at the profile's **Streaming URL**. If that address is wrong, or the server refuses the login token, every feed just looks offline. So the app asks `nph-zms` for one still frame, once per address, and the **Stream path** row reports what came back:
+
+- Green with a check mark: the server sent a picture, so the address and the login both work.
+- Red, with the HTTP status and the address: the server refused. A 404 usually means the Streaming URL points at the wrong place (some installs use `/cgi-bin-zm/nph-zms` instead of `/cgi-bin/nph-zms`). A 403 means the server turned the login away.
+- Grey: still checking, or the app couldn't reach the server at all. Grey is never treated as a failure.
+
+A profile with several ZoneMinder servers (multi-server) gets one line per server. A pass doesn't mean every camera is recording, only that live video can get through. The result is kept for five minutes. After you change the Streaming URL in the profile, the next screen checks the new address.
+
+When the check fails, Monitors, Montage, and the monitor detail page also show a red banner naming the status and the path, and in a group, the server.
 
 ### Streaming Protocols
 

@@ -6,6 +6,7 @@
  * Shows welcome messaging when this is the user's first profile.
  */
 
+import { ZMS_PROBE } from '../lib/zmninja-ng-constants';
 import { useState, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, HintButton } from '../components/ui/button';
@@ -17,7 +18,7 @@ import type { ApiClient } from '../api/client';
 import type { LoginResponse } from '../api/types';
 import { createStoreApiClient } from '../api/store-gates';
 import { asProfileId } from '../api/types';
-import { discoverUrls, DiscoveryError } from '../services/discovery';
+import { streamUrlUnconfirmed, discoverUrls, DiscoveryError } from '../services/discovery';
 import { Switch } from '../components/ui/switch';
 import { Video, Server, ShieldCheck, ArrowRight, Loader2, Eye, EyeOff, ArrowLeft, QrCode, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -91,6 +92,9 @@ export default function ProfileForm() {
   // Abort controller for cancelling discovery
   const abortControllerRef = useRef<AbortController | null>(null);
 
+  // The URLs the last attempt worked out before it failed, for Save anyway (refs #613).
+  const attemptUrlsRef = useRef<{ portalUrl: string; apiUrl: string; cgiUrl: string } | null>(null);
+
   // Handle QR code scan result
   const handleQRScan = (data: string) => {
     const result = parseQRProfile(data);
@@ -131,6 +135,37 @@ export default function ProfileForm() {
     setError('');
   };
 
+  const nameFor = (portal: string) =>
+    profileName.trim() || (portal.includes('demo.zoneminder.com') ? 'Demo Server' : 'My ZoneMinder');
+
+  // Saves what the failed attempt got to, or what was typed, without a login
+  // (refs #613). The Profiles page then shows what fails.
+  const handleSaveAnyway = async () => {
+    const typed = (/^https?:\/\//.test(portalUrl) ? portalUrl : `https://${portalUrl}`).replace(/\/+$/, '');
+    const urls = attemptUrlsRef.current ?? (showManualUrls && manualApiUrl && manualCgiUrl
+      ? { portalUrl: typed, apiUrl: manualApiUrl, cgiUrl: manualCgiUrl }
+      : { portalUrl: typed, apiUrl: `${typed}/api`, cgiUrl: `${typed}/cgi-bin/nph-zms` });
+    try {
+      const id = asProfileId(crypto.randomUUID());
+      await addProfile({
+        name: nameFor(urls.portalUrl),
+        ...urls,
+        username: username.trim() || undefined,
+        password: password || undefined,
+        isDefault: isFirstProfile,
+        cgiUrlGuessed: true,
+      }, id);
+      if (allowSelfSignedCerts) {
+        const { useSettingsStore } = await import('../stores/settings');
+        useSettingsStore.getState().updateProfileSettings(id, { allowSelfSignedCerts: true, trustedCertFingerprint: null });
+      }
+      log.profileForm('Profile saved without a working connection', LogLevel.INFO, { profileId: id });
+      navigate(isFirstProfile ? returnTo : '/profiles');
+    } catch (err: unknown) {
+      setError((err as Error).message || t('setup.connection_failed'));
+    }
+  };
+
   const handleTestConnection = async () => {
     setError('');
     setSuccess(false);
@@ -142,6 +177,7 @@ export default function ProfileForm() {
     // addProfile saves at the end of this flow, share the same id instead of
     // the test session being orphaned under a scratch id. Refs #337.
     const profileId = asProfileId(crypto.randomUUID());
+    attemptUrlsRef.current = null;
 
     // Create abort controller for this connection attempt
     abortControllerRef.current = new AbortController();
@@ -178,6 +214,9 @@ export default function ProfileForm() {
       // Discovery logs in to read ZM_PATH_ZMS; reuse that instead of paying
       // ZoneMinder's ~0.6s password hash a second time.
       let discoveredLogin: LoginResponse | undefined;
+      // No frame confirmed the stream path (refs #603, #613).
+      let cgiUrlGuessed = false;
+      let cgiUrlUnverified = false;
 
       if (showManualUrls) {
         // Manual URL entry mode
@@ -232,8 +271,12 @@ export default function ProfileForm() {
         apiUrl = discovered.apiUrl;
         cgiUrl = discovered.cgiUrl;
         discoveredLogin = discovered.loginResponse;
+        cgiUrlGuessed = streamUrlUnconfirmed(discovered);
+        cgiUrlUnverified = discovered.cgiUrlVerified === false;
         log.profileForm('URLs discovered', LogLevel.INFO, { portalUrl: confirmedPortalUrl, apiUrl, cgiUrl });
       }
+
+      attemptUrlsRef.current = { portalUrl: confirmedPortalUrl, apiUrl, cgiUrl };
 
       // TOFU: after discovery succeeds, fetch the server cert and ask user to trust it
       if (allowSelfSignedCerts && Platform.isNative) {
@@ -302,9 +345,7 @@ export default function ProfileForm() {
       setError('');
 
       // Generate profile name if not provided
-      const finalProfileName = profileName.trim() || (
-        confirmedPortalUrl.includes('demo.zoneminder.com') ? 'Demo Server' : 'My ZoneMinder'
-      );
+      const finalProfileName = nameFor(confirmedPortalUrl);
 
       log.profileForm('Adding new profile', LogLevel.INFO, { profileName: finalProfileName });
       await addProfile({
@@ -316,6 +357,7 @@ export default function ProfileForm() {
         password: password || undefined,
         isDefault: isFirstProfile,
         go2rtcUrl: go2rtcPath || undefined,
+        ...(cgiUrlGuessed ? { cgiUrlGuessed: true } : {}),
       }, profileId);
       log.profileForm('Profile created', LogLevel.INFO, { profileName: finalProfileName, profileId });
 
@@ -340,6 +382,12 @@ export default function ProfileForm() {
 
       // The destination page is the confirmation; a fixed pause before it
       // was one more second on every first connect.
+      // A toast, not a hint by the CGI field: that field is hidden while
+      // discovery runs and the form navigates away on success.
+      if (cgiUrlGuessed) {
+        const key = cgiUrlUnverified ? 'setup.cgi_url_unverified' : 'setup.cgi_url_guessed';
+        toast.warning(t(key, { cgiUrl }), { duration: ZMS_PROBE.guessedToastMs, closeButton: true });
+      }
       navigate(returnTo);
     } catch (err: unknown) {
       // The failed/cancelled attempt may have landed real tokens under this
@@ -367,11 +415,13 @@ export default function ProfileForm() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-background relative overflow-y-auto p-4" data-tv-region="setup-screen">
-      {/* Background Effects */}
-      <div className="absolute inset-0 bg-grid-white/[0.02] bg-[size:20px_20px]" />
-      <div className="absolute -top-40 -right-40 w-96 h-96 bg-primary/20 rounded-full blur-3xl opacity-50 animate-pulse" />
-      <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-secondary/20 rounded-full blur-3xl opacity-50" />
+    <div className="h-dvh flex flex-col bg-background relative overflow-y-auto p-4" data-tv-region="setup-screen">
+      {/* Background Effects - clipped so the glows past the edge don't make the page scroll sideways (refs #587) */}
+      <div className="absolute inset-0 overflow-hidden" data-testid="setup-background">
+        <div className="absolute inset-0 bg-grid-white/[0.02] bg-[size:20px_20px]" />
+        <div className="absolute -top-40 -right-40 w-96 h-96 bg-primary/20 rounded-full blur-3xl opacity-50 animate-pulse" />
+        <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-secondary/20 rounded-full blur-3xl opacity-50" />
+      </div>
 
       <Card className="w-full max-w-md mx-auto my-auto border-border/50 shadow-2xl backdrop-blur-xl bg-card/80 z-10">
         <CardHeader className="text-center pb-8">
@@ -598,6 +648,17 @@ export default function ProfileForm() {
             >
               {isFirstProfile ? t('setup.connect') : t('profiles.add')}
               <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
+          )}
+
+          {error && !testing && (
+            <Button
+              variant="outline"
+              onClick={handleSaveAnyway}
+              className="w-full"
+              data-testid="setup-save-anyway"
+            >
+              {t('setup.save_anyway')}
             </Button>
           )}
 

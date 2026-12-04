@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
+  layoutShowsMoreBelowCue,
   resolveLastRouteSaveTarget,
+  resolveResumeRoute,
   resolveStartRoute,
   resolveSwitchDestination,
   START_SCREENS,
@@ -128,5 +130,67 @@ describe('resolveStartRoute', () => {
   it('offers only section views, never an entity or kiosk route', () => {
     const paths = START_SCREENS.map((screen) => screen.path);
     expect(paths).toEqual(['/dashboard', '/monitors', '/montage', '/live-activity', '/events', '/timeline']);
+  });
+});
+
+describe('resolveResumeRoute', () => {
+  it('sends a long-away resume to the picked start screen', () => {
+    expect(resolveResumeRoute('/timeline', '/monitors/3', false, false)).toBe('/timeline');
+  });
+
+  // Last-used means "stay where you were", which is what a resume already does.
+  it('stays put when the setting is last-used or not a picker screen', () => {
+    expect(resolveResumeRoute(START_SCREEN_LAST_USED, '/events', false, false)).toBeNull();
+    expect(resolveResumeRoute('/settings', '/events', false, false)).toBeNull();
+    expect(resolveResumeRoute(undefined, '/events', false, false)).toBeNull();
+  });
+
+  it('stays put when already on the start screen', () => {
+    expect(resolveResumeRoute('/montage', '/montage', false, false)).toBeNull();
+  });
+
+  // A notification tap is what woke the app, so its event page wins.
+  it('stays on a page a notification opened', () => {
+    expect(resolveResumeRoute('/montage', '/events/42', true, false)).toBeNull();
+  });
+
+  it('never leaves a locked kiosk or a half-filled profile form', () => {
+    expect(resolveResumeRoute('/montage', '/monitors', false, true)).toBeNull();
+    expect(resolveResumeRoute('/montage', '/profiles/new', false, false)).toBeNull();
+    expect(resolveResumeRoute('/montage', '/profiles/p1/edit', false, false)).toBeNull();
+  });
+});
+
+describe('layoutShowsMoreBelowCue', () => {
+  it('shows on pages of stacked sections', () => {
+    for (const path of ['/server', '/settings', '/profiles', '/notifications', '/timeline', '/monitors/3', '/developer-notice']) {
+      expect(layoutShowsMoreBelowCue(path, false), path).toBe(true);
+    }
+  });
+
+  it('shows on lists that scroll in <main>', () => {
+    for (const path of ['/monitors', '/notifications/history', '/live-activity/']) {
+      expect(layoutShowsMoreBelowCue(path, false), path).toBe(true);
+    }
+  });
+
+  // Montage has its own scroll pad and pinch zoom.
+  it('skips montage', () => {
+    expect(layoutShowsMoreBelowCue('/montage', false)).toBe(false);
+  });
+
+  // These scroll inside their own container and mount the cue there; a
+  // second one on <main> would stack on top of it.
+  it('skips pages that mount the cue on their own scroller', () => {
+    for (const path of ['/events/12', '/all/events/p1/12', '/dashboard', '/events', '/logs/']) {
+      expect(layoutShowsMoreBelowCue(path, false), path).toBe(false);
+    }
+  });
+
+  it('gives way to the scroll pad only where the pad is shown', () => {
+    expect(layoutShowsMoreBelowCue('/monitors/3', true)).toBe(false);
+    expect(layoutShowsMoreBelowCue('/all/monitors/p1/3', true)).toBe(false);
+    expect(layoutShowsMoreBelowCue('/timeline', true)).toBe(false);
+    expect(layoutShowsMoreBelowCue('/server', true)).toBe(true);
   });
 });

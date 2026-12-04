@@ -20,6 +20,7 @@ import { Button } from '../components/ui/button';
 import { Video, Maximize, Pencil, ArrowLeftRight, Layers, LayoutTemplate } from 'lucide-react';
 import { RefreshButton } from '../components/common/RefreshButton';
 import { ErrorBanner } from '../components/ui/query-state';
+import { ZmsProbeBanner } from '../components/monitors/ZmsProbeBanner';
 import { resolveQueryError } from '../lib/query/query-error';
 import { EmptyState } from '../components/ui/empty-state';
 import { filterMonitorsByGroup, countMonitorsByProfile } from '../lib/monitor/filters';
@@ -602,6 +603,10 @@ export default function Montage() {
 
       {!isFullscreen && <MontageErrorStrips errors={visibleErrors} onRetry={refetchProfile} />}
 
+      {/* nph-zms refused the stream path probe (refs #603) */}
+      {!isFullscreen && <ZmsProbeBanner profileIds={[...profilesById.keys()]} className="px-2 pt-2 sm:px-3" />}
+
+      {/* Grid Content */}
       <div
         ref={setScrollContainer}
         {...pinchZoom.bind()}
@@ -652,6 +657,7 @@ export default function Montage() {
             focusedMonitorIndex={focusedMonitorIndex}
             showMonitorLabels={showMonitorLabels}
             objectFit={settings.montageFeedFit}
+            hoverPreview={settings.hoverPreview.montage}
             accessToken={accessToken}
             isMonitorPinned={isMonitorPinned}
             onPinToggle={togglePinMonitor}

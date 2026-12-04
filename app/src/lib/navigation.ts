@@ -192,6 +192,27 @@ export function resolveStartRoute(
 }
 
 /**
+ * Where a return from a long stay in the background should go, or null to
+ * stay put. A backgrounded app never remounts the `/` redirect, so without
+ * this a picked start screen only applied on a cold launch.
+ *
+ * Only a picked screen moves the app: last-used already means "stay". It also
+ * stays on a page a notification tap just opened, inside a locked kiosk, and
+ * on a profile form that may hold unsaved input.
+ */
+export function resolveResumeRoute(
+  startScreen: string | undefined,
+  pathname: string,
+  fromNotification: boolean,
+  kioskLocked: boolean
+): string | null {
+  const picked = START_SCREENS.some((screen) => screen.path === startScreen);
+  if (!picked || pathname === startScreen || fromNotification || kioskLocked) return null;
+  if (pathname.startsWith('/profiles/')) return null;
+  return startScreen as string;
+}
+
+/**
  * Where to navigate after switching to a profile or group, given the page that
  * profile last had open (its own `lastRoute` bucket).
  *
@@ -222,4 +243,30 @@ export function resolveLastRouteSaveTarget(
   const excludedRoutes = ['/profiles/new', '/setup', '/profiles'];
   if (excludedRoutes.includes(pathname) || fromNotification) return null;
   return aggregateId ?? currentProfileId ?? null;
+}
+
+/**
+ * Pages made of repeated rows or tiles. A row cut off at the fold already
+ * says there is more, so the "more below" cue stays off there.
+ */
+/**
+ * Pages AppLayout leaves the cue to: the dashboard, events and logs scroll
+ * inside their own container and mount the cue there, and montage has its own
+ * scroll pad and pinch zoom, so it gets none.
+ */
+const MORE_BELOW_CUE_SKIP_ROUTES = new Set(['/dashboard', '/events', '/logs', '/montage']);
+
+/**
+ * Whether AppLayout shows the "more below" cue on its <main> scroller for
+ * `pathname`. Every page gets it except the routes above, event detail (its
+ * own scroller), and pages whose scroll pad is on, since the pad has its own
+ * down button.
+ */
+export function layoutShowsMoreBelowCue(pathname: string, scrollPadOn: boolean): boolean {
+  const path = pathname.replace(/\/+$/, '') || '/';
+  if (MORE_BELOW_CUE_SKIP_ROUTES.has(path)) return false;
+  const view = viewNameForPath(path);
+  if (view === 'Event Detail') return false;
+  if (scrollPadOn && (view === 'Monitor Detail' || path === '/timeline')) return false;
+  return true;
 }

@@ -703,7 +703,10 @@ belongs to this page.
 The pipeline, in the order it runs:
 
 - ``useAlarmStates`` (``src/hooks/useAlarmStates.ts``) fans out one query per
-  watched monitor id, keyed by ``queryKeys.monitorAlarmStatus``, polling at an
+  watched monitor, keyed by ``queryKeys.monitorAlarmStatus``. Each poll goes to
+  the API host of the monitor's ``ServerId`` (``getApiUrlForMonitor``), because
+  ZoneMinder answers it by running ``zmu`` on the host that received it and the
+  monitor's memory map only exists on its own server. It polls at an
   interval from ``resolvePollIntervalMs(bandwidthMode,
   settings.liveActivityPollSeconds, 'alarmStatusInterval')``, the per-page poll
   setting folded against the bandwidth-mode floor.
@@ -750,7 +753,7 @@ The pipeline, in the order it runs:
 .. code:: tsx
 
    // src/pages/LiveActivity.tsx, trimmed
-   const { states } = useAlarmStates(watchedIds, { enabled: true, pollIntervalMs });
+   const { states } = useAlarmStates(watchedMonitors, { enabled: true, pollIntervalMs });
    const hintedStates = useMemo(
      () => applyLiveAlarmHints(states, hintedMonitorIds),
      [states, hintedMonitorIds]
@@ -1018,7 +1021,10 @@ app has ever seen is pre-filled with the ZoneMinder demo server.
 
 This page only creates. It has no ``:id`` parameter and no update path.
 Editing an existing profile happens in a dialog on ``Profiles.tsx``, which
-calls ``updateProfile`` from the profile store. ``ProfileForm`` reads
+calls ``updateProfile`` from the profile store. When the save changes the
+portal, API or streaming URL, ``updateProfile`` also calls
+``resetProfileQueries`` (``stores/query-cache.ts``), so no data cached from the
+old address stands in for the new server. ``ProfileForm`` reads
 ``useSearchParams`` rather than ``useParams``, and uses it for one thing:
 
 .. code:: tsx

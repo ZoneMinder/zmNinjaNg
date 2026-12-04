@@ -166,7 +166,8 @@
     "no_monitor_permission": "این حساب مجوز مانیتور ندارد.",
     "page_previous": "صفحه قبل",
     "page_next": "صفحه بعد",
-    "page_position": "{{page}} / {{pages}}"
+    "page_position": "{{page}} / {{pages}}",
+    "zms_probe_failed": "نمای زنده پخش نمی‌شود: مسیر استریم {{path}} پاسخ {{status}} داد. «آدرس استریم» را در پروفایل بررسی کنید."
   },
   "events": {
     "thumbnail_labels": "نمایش برچسب روی تصاویر کوچک",
@@ -659,6 +660,8 @@
       "twenty_four_hour": "۲۴ ساعته",
       "tv_mode": "حالت تلویزیون",
       "tv_mode_desc": "ناوبری با پد جهت و رابط بزرگ‌تر",
+      "more_below_cue": "راهنمای پیمایش",
+      "more_below_cue_desc": "نمایش پیکان رو به پایین وقتی محتوای بیشتری پایین صفحه هست",
       "event_context": {
         "title": "رویدادهای نزدیک",
         "desc": "بازه و دوربین‌های پیش‌فرض برای رویدادهای نزدیک.",
@@ -690,7 +693,12 @@
         "playback_speed": "سرعت پخش",
         "playback_speed_desc": "سرعت برای پیش‌نمایش هاور/فشار طولانی رویداد.",
         "live_activity": "کاشی‌های فعالیت زنده",
-        "event_context": "رویدادهای نزدیک"
+        "montage": "کاشی‌های مونتاژ",
+        "event_context": "رویدادهای نزدیک",
+        "replay": "بازپخش",
+        "hover_delay": "تأخیر نشانگر",
+        "hover_delay_desc": "مدت توقف ماوس روی تصویر کوچک پیش از باز شدن پیش‌نمایش. حداقل ۳۰۰.",
+        "delay_unit": "میلی‌ثانیه"
       }
     },
     "monitors_per_page": "مانیتور در هر صفحه",
@@ -698,7 +706,12 @@
     "search": {
       "placeholder": "جستجوی تنظیمات",
       "no_results": "هیچ تنظیمی مطابقت ندارد"
-    }
+    },
+    "zms_probe_label": "مسیر استریم",
+    "zms_probe_ok": "{{url}} پاسخ می‌دهد",
+    "zms_probe_failed": "استریم ناموفق ({{status}}): {{url}}",
+    "zms_probe_unknown": "بررسی {{url}} ممکن نشد",
+    "zms_probe_checking": "در حال بررسی {{url}}…"
   },
   "ssl": {
     "trust_dialog_title": "گواهی غیرقابل‌اعتماد",
@@ -1116,6 +1129,12 @@
     "no_credentials": "بدون اعتبارنامه",
     "add_creds_hint": "اعتبارنامه برای سرورهای عمومی اختیاری است. در صورت نیاز اضافه کنید.",
     "manual_override_hint": "بازنویسی دستی در حالت ویرایش موجود است",
+    "cgi_url_guessed": "این نشانی پخش هنگام ذخیرهٔ نمایه تأیید نشد. اگر نمای زنده خالی ماند، آن را بررسی کنید.",
+    "health_ok": "پورتال، API و استریم همه پاسخ می‌دهند",
+    "health_partial": "برخی آدرس‌ها ناموفق‌اند؛ جزئیات را باز کنید",
+    "health_failed": "هیچ آدرسی پاسخ نمی‌دهد؛ جزئیات را باز کنید",
+    "check_ok": "پاسخ می‌دهد",
+    "check_failed": "ناموفق: {{status}}",
     "switch_profile": "تغییر پروفایل",
     "switching": "در حال تغییر...",
     "switched_to": "تغییر به {{name}}",
@@ -1206,7 +1225,10 @@
     "profile_name_placeholder": "ZoneMinder من",
     "api_url_hint": "https://server.com/zm/api",
     "cgi_url_hint": "https://server.com/zm/cgi-bin",
-    "protocol_mismatch": "عدم تطابق پروتکل! پورتال از {{portalProtocol}}:// و API از {{apiProtocol}}:// استفاده می‌کند. هر دو باید یک پروتکل باشند (هر دو HTTP یا هر دو HTTPS)."
+    "protocol_mismatch": "عدم تطابق پروتکل! پورتال از {{portalProtocol}}:// و API از {{apiProtocol}}:// استفاده می‌کند. هر دو باید یک پروتکل باشند (هر دو HTTP یا هر دو HTTPS).",
+    "cgi_url_guessed": "سرور مسیر استریم خود را گزارش نکرد، پس {{cgiUrl}} حدسی است. اگر نمای زنده خالی ماند، «آدرس استریم» را در پروفایل بررسی کنید.",
+    "cgi_url_unverified": "{{cgiUrl}} هنگام راه‌اندازی تصویری برنگرداند. اگر نمای زنده خالی ماند، «نشانی پخش» را در نمایه بررسی کنید.",
+    "save_anyway": "ذخیره در هر صورت"
   },
   "live_activity": {
     "title": "فعالیت زنده",
@@ -1273,6 +1295,7 @@
     "live_activity": "فعالیت زنده"
   },
   "developer_notice": {
+    "star_github": "ستاره دادن در GitHub",
     "page_title": "اعلان توسعه‌دهنده",
     "page_subtitle": "اطلاعیه‌های توسعه‌دهنده. روی اعلان کلیک کنید تا خوانده‌شده علامت بخورد.",
     "unread": "خوانده‌نشده",
@@ -1308,12 +1331,9 @@
     "load_desc": "میانگین بار سیستم",
     "swap": "حافظه مجازی",
     "used_of_total": "{{used}} از {{total}}",
-    "used_by_events": "{{size}} توسط رویدادها",
     "status": "وضعیت سرور",
     "hostname": "نام میزبان",
     "no_server_info": "اطلاعات سروری موجود نیست",
-    "details": "جزئیات سرور",
-    "details_desc": "اطلاعات تفصیلی سرور",
     "server_name": "نام سرور",
     "free_total_memory": "حافظه آزاد/کل",
     "free_total_swap": "حافظه مجازی آزاد/کل",

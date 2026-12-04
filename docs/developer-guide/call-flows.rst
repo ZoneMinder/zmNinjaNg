@@ -473,13 +473,24 @@ a token on startup, and reacting when a push arrives.
 
 #. **Reconcile pushes you missed.** ``useNotificationDelivered`` covers pushes
    that arrived while the app was killed or backgrounded: on cold start and on
-   ``appStateChange`` it reads ``getDeliveredNotifications()``, ingests them into
+   ``appStateChange`` it reads the tray with ``DeliveredNotifications.getDelivered()``, ingests them into
    history, clears them, and syncs the badge. A tray item read back this way can
    arrive without its FCM ``data`` payload, so it has no event id. It is stored
    with ``EventId`` 0 and rendered with the shared no-image thumbnail. The code
    never invents an id from ``Date.now()``: a fabricated id would drive a
    ``view=image&eid=<timestamp>`` request ZoneMinder logs as "Event not found"
    (issue #242). The same rule holds for the two live handlers above.
+   ``DeliveredNotifications`` is a small app plugin
+   (``ios/App/App/DeliveredNotificationsPlugin.swift``,
+   ``android/.../DeliveredNotificationsPlugin.java``) rather than
+   ``FirebaseMessaging.getDeliveredNotifications()``, because the Firebase
+   plugin drops each item's delivery time. iOS also returns the tray newest
+   first, so stamping each item with ``Date.now()`` and prepending it listed a
+   morning's pushes in reverse, all at the time the app opened (issue #615).
+   Each item now carries ``time``, the OS delivery time (``UNNotification.date``
+   on iOS, ``getPostTime()`` on Android), which ``addEvent`` takes as
+   ``receivedAt``, falling back to now when it's missing. ``addEvent`` inserts
+   by that time and leaves an event already in history where it is.
    `source <https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/src/hooks/useNotificationDelivered.ts>`__
    · → :doc:`11-application-lifecycle`
 
@@ -543,7 +554,12 @@ time, logs in to confirm the details, then saves the profile and switches to it.
 
 #. **Read the server's ZMS path.** With credentials, ``fetchCgiUrl`` logs in and
    reads ``ZM_PATH_ZMS`` from config, so the streaming URL matches the server's
-   real setup.
+   real setup. Without it (no credentials, a failed login, or the empty value
+   ZM 1.39.45 returns), discovery guesses ``<portal>/cgi-bin/nph-zms`` and sets
+   ``cgiUrlSource: 'default'``. The form saves the profile with
+   ``cgiUrlGuessed: true`` and shows a warning toast as it navigates away; the
+   edit dialog in ``Profiles.tsx`` repeats the warning under the streaming URL
+   until the user changes it.
    `source <https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/src/services/discovery.ts>`__
    · → :doc:`13-network-endpoints`
 
@@ -2623,7 +2639,10 @@ thrash ``nph-zms`` on the server, not just the display.
    ``useQueries`` with one ``getAlarmStatus(monitorId)`` query per id, keyed
    by ``queryKeys.monitorAlarmStatus``, the same per-id fanout
    ``useMonitorNewEvents`` uses because ZoneMinder's alarm endpoint only
-   accepts a single monitor. Every requested id gets an entry in the
+   accepts a single monitor. On a multi-server cluster each query goes to the
+   API host of that monitor's ``ServerId``, since ZoneMinder runs ``zmu`` on
+   whichever host gets the call and only the monitor's own server has its
+   memory map. Every requested id gets an entry in the
    returned map even before its query resolves: a missing key reads
    downstream as "no longer watched", which would drop a monitor before its
    dwell window ever ran. The map is built in the ``combine`` option so the

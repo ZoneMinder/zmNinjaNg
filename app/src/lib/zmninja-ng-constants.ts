@@ -56,6 +56,20 @@ export const MAX_QUERY_RETRIES = 1;
 export const DEFAULT_QUERY_STALE_TIME_MS = 15000;
 
 /**
+ * Stream path probe (refs #603): one `mode=single` frame from nph-zms per
+ * distinct stream URL, to tell a wrong CGI path or a refused token apart from
+ * a monitor that is just offline. `staleTimeMs` keeps it to one request per URL
+ * per few minutes (no refetch interval). `scale` keeps the frame small.
+ */
+export const ZMS_PROBE = {
+  staleTimeMs: 5 * 60_000,
+  scale: 10,
+  timeoutMs: 10_000,
+  /** How long setup's "stream path is a guess" toast stays up; it carries a URL to read. */
+  guessedToastMs: 15_000,
+} as const;
+
+/**
  * How far back the Server page asks for `Server_Stats` rows. zmstats writes one
  * row a minute, and the API cannot limit to the newest row, so the page asks for
  * this window and takes the last row. The margin covers clock drift between the
@@ -288,6 +302,11 @@ export const EVENT_CONTEXT = {
    *  one tap plays it (refs #534). Timed by hand, not `dblclick`, which touch
    *  WebViews do not fire reliably. */
   doubleTapMs: 350,
+  /** Redraws per second of a replay tile's enlarged view, which copies the
+   *  tile's own stream; matches the stream's own maxfps. */
+  previewMirrorFps: 30,
+  /** How long the enlarged view slides one tile out and the next in. */
+  previewSlideMs: 300,
   /** Above this many monitor ids the request drops the MonitorId filter and
    *  asks for every camera in the window instead, because ZoneMinder's filter
    *  URLs cap out near 8KB. Nothing narrows the answer afterwards: a wider
@@ -523,6 +542,11 @@ export const ZMS_PLAYBACK_OPTIONS_OPEN_STORAGE_KEY = 'zmninja-zms-playback-optio
 export const RELATIVE_TIME_LIST_WINDOW_DAYS = 7;
 export const RELATIVE_TIME_JUST_NOW_MS = 60_000;
 
+/** How long the mobile app must sit in the background before coming back
+ *  counts as a fresh start and opens the picked start screen. A shorter trip
+ *  away (answering a message) returns to the page you left. */
+export const START_SCREEN_RESUME_AFTER_MS = 5 * 60_000;
+
 /**
  * Development Proxy Server Configuration
  *
@@ -574,6 +598,7 @@ export const STORAGE_KEYS = {
   thumbnailChainOpen: 'zmng-thumbnail-chain-open',
   /** Nearby replay mode, 'in-order' or 'all' (refs #534). */
   eventContextReplayGrid: 'zmng-event-context-replay-grid',
+  eventContextReplayPaused: 'zmng-event-context-replay-paused',
   // Prefix, completed with a settings section id (see CollapsibleSection).
   settingsSectionOpenPrefix: 'zmng-settings-section-open-',
 
@@ -627,6 +652,9 @@ export const DEVELOPER_NOTICES = {
   // Public raw URL of the notice feed (GitHub serves with ~5min CDN TTL)
   feedUrl: 'https://raw.githubusercontent.com/ZoneMinder/zmNinjaNg/main/docs/notices.json',
 
+  // The app's GitHub repo, opened by the Star on GitHub button on the notices page.
+  repoUrl: 'https://github.com/ZoneMinder/zmNinjaNg',
+
   // Background refetch interval. React Query handles the actual polling.
   // Notices change rarely, so poll once per day.
   pollIntervalMs: 24 * 60 * 60 * 1000,
@@ -666,9 +694,6 @@ export const UI_INTERACTIONS = {
   // Tuned to keep the race window between a queued step and the
   // release-stop small while still feeling continuous.
   ptzHoldRepeatMs: 400,
-
-  // Mouse hover delay before a preview opens (ms)
-  hoverDelayMs: 700,
 
   // Touch long-press threshold for opening a preview (ms)
   longPressMs: 500,
@@ -1530,3 +1555,7 @@ export const ALL_MODE_PERFORMANCE = {
   minIdleMinutes: 0,
   maxIdleMinutes: 120,
 } as const;
+
+// App Store storefronts where the assistant is off. China mainland requires a
+// filed and approved model for any AI chatbot, and the app has none (refs #587).
+export const ASSISTANT_BLOCKED_STOREFRONTS: readonly string[] = ['CHN'];

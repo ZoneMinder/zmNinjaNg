@@ -166,7 +166,8 @@
     "no_monitor_permission": "Questo account non dispone dei permessi per i monitor.",
     "page_previous": "Pagina precedente",
     "page_next": "Pagina successiva",
-    "page_position": "{{page}} / {{pages}}"
+    "page_position": "{{page}} / {{pages}}",
+    "zms_probe_failed": "La vista live non parte: il percorso dello stream {{path}} ha risposto {{status}}. Controlla «URL streaming» nel profilo."
   },
   "events": {
     "thumbnail_labels": "Etichette sulle miniature",
@@ -659,6 +660,8 @@
       "twenty_four_hour": "24-hour",
       "tv_mode": "Modalità TV",
       "tv_mode_desc": "Navigazione con D-pad e interfaccia più grande",
+      "more_below_cue": "Indicatore di scorrimento",
+      "more_below_cue_desc": "Mostra una freccia quando la pagina continua più in basso",
       "event_context": {
         "title": "Eventi vicini",
         "desc": "Finestra e telecamere predefinite per gli eventi vicini.",
@@ -690,7 +693,12 @@
         "playback_speed": "Velocità di riproduzione",
         "playback_speed_desc": "Velocità delle anteprime evento al passaggio o con pressione prolungata.",
         "live_activity": "Riquadri attività live",
-        "event_context": "Eventi vicini"
+        "montage": "Riquadri montage",
+        "event_context": "Eventi vicini",
+        "replay": "Riproduci",
+        "hover_delay": "Ritardo al passaggio",
+        "hover_delay_desc": "Quanto resta il mouse su una miniatura prima che si apra l'anteprima. Almeno 300.",
+        "delay_unit": "ms"
       }
     },
     "monitors_per_page": "Monitor per pagina",
@@ -698,7 +706,12 @@
     "search": {
       "placeholder": "Cerca impostazioni",
       "no_results": "Nessuna impostazione corrisponde"
-    }
+    },
+    "zms_probe_label": "Percorso stream",
+    "zms_probe_ok": "{{url}} risponde",
+    "zms_probe_failed": "Stream non riuscito ({{status}}): {{url}}",
+    "zms_probe_unknown": "Impossibile verificare {{url}}",
+    "zms_probe_checking": "Verifica di {{url}}…"
   },
   "ssl": {
     "trust_dialog_title": "Certificato non attendibile",
@@ -1116,6 +1129,12 @@
     "no_credentials": "Nessuna credenziale",
     "add_creds_hint": "Le credenziali sono facoltative per i server pubblici. Aggiungile se necessarie.",
     "manual_override_hint": "Override manuale disponibile in modalità modifica",
+    "cgi_url_guessed": "Questo URL di streaming non è stato confermato al salvataggio del profilo. Se la vista live resta vuota, controllalo.",
+    "health_ok": "Portale, API e streaming rispondono",
+    "health_partial": "Alcuni indirizzi falliscono; apri Dettagli",
+    "health_failed": "Nessun indirizzo risponde; apri Dettagli",
+    "check_ok": "Risponde",
+    "check_failed": "Non riuscito: {{status}}",
     "switch_profile": "Cambia profilo",
     "switching": "Cambio in corso...",
     "switched_to": "Passato a {{name}}",
@@ -1206,7 +1225,10 @@
     "profile_name_placeholder": "Il mio ZoneMinder",
     "api_url_hint": "https://server.com/zm/api",
     "cgi_url_hint": "https://server.com/zm/cgi-bin",
-    "protocol_mismatch": "Protocollo non corrispondente! Il portale usa {{portalProtocol}}:// ma l'API usa {{apiProtocol}}://. Entrambi devono usare lo stesso protocollo (entrambi HTTP o entrambi HTTPS)."
+    "protocol_mismatch": "Protocollo non corrispondente! Il portale usa {{portalProtocol}}:// ma l'API usa {{apiProtocol}}://. Entrambi devono usare lo stesso protocollo (entrambi HTTP o entrambi HTTPS).",
+    "cgi_url_guessed": "Il server non ha indicato il percorso dello stream, quindi {{cgiUrl}} è un'ipotesi. Se la vista live resta vuota, controlla «URL streaming» nel profilo.",
+    "cgi_url_unverified": "{{cgiUrl}} non ha restituito alcuna immagine durante la configurazione. Se la vista live resta vuota, controlla l'\"URL di streaming\" nel profilo.",
+    "save_anyway": "Salva comunque"
   },
   "live_activity": {
     "title": "Attività live",
@@ -1273,6 +1295,7 @@
     "live_activity": "Attività live"
   },
   "developer_notice": {
+    "star_github": "Metti una stella su GitHub",
     "page_title": "Avviso sviluppatore",
     "page_subtitle": "Annunci dello sviluppatore. Fai clic su un avviso per segnarlo come letto.",
     "unread": "Non letto",
@@ -1308,12 +1331,9 @@
     "load_desc": "Carico medio del sistema",
     "swap": "Swap",
     "used_of_total": "{{used}} di {{total}}",
-    "used_by_events": "{{size}} usati dagli eventi",
     "status": "Stato server",
     "hostname": "Nome host",
     "no_server_info": "Nessuna informazione del server disponibile",
-    "details": "Dettagli server",
-    "details_desc": "Informazioni dettagliate sul server",
     "server_name": "Nome server",
     "free_total_memory": "Memoria libera/totale",
     "free_total_swap": "Swap libero/totale",

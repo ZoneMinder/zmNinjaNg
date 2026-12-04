@@ -1525,8 +1525,8 @@ added and the server returns all events regardless of archived status.
 
 ``archivedOnly`` in ``useEventFilters`` mirrors ``favoritesOnly``: the state
 is persisted per profile in ``settings.eventsPageFilters.archivedOnly``,
-reflected in the ``archived=true`` URL search parameter, and counted in the
-active-filter badge. Archiving or unarchiving an event is a separate action
+read from an ``archived=true`` URL search parameter when a link sets one, and
+counted in the active-filter badge. Archiving or unarchiving an event is a separate action
 (``setEventArchived`` in ``src/api/events.ts``) available in the event detail
 screen.
 

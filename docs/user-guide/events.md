@@ -64,6 +64,8 @@ Filter events using the controls at the top:
 - **Tags** - Show only events carrying the tags you pick (if your server supports tags). Select several tags to see events with any of them, or "All" for events with any tag. Like favorites, this covers tagged events older than the first page. In a {doc}`profiles` group the list offers each tag name once, however many servers in it define it, and picking one matches that name on every server. A server that has no tag by that name contributes no events, so filtering by a tag only one of your servers uses shows you only that server's events.
 - **Archived only** - Restrict the list to archived events. To archive an event, open it in the event detail screen and use the archive action.
 
+The filter you set is remembered for the profile, and opening Events from the sidebar or a keyboard shortcut shows it. Some screens open Events with a filter of their own. These are a monitor's events button on the Monitors page or in Montage, **All Events** on a monitor or an event, and a bar in the dashboard's Timeline widget. That filter only applies to the list it opens, and your own filter comes back the next time you open Events. If you change anything while it is showing, the whole filter on screen becomes your filter.
+
 ### Saved filters
 
 ```{figure} ../_static/img/screens/events/saved-filters.jpg
@@ -80,7 +82,7 @@ The buttons next to the **Filters** heading in the filter panel save the current
 - **Load** lists your saved filters. Picking one replaces the whole current filter, and its name appears in small text beside the buttons. A filter saved with a quick range such as "past 4 hours" covers the past 4 hours from the moment you load it. A filter saved with typed dates keeps those dates. Typing a date after picking a quick range turns the quick range off, so the typed dates are what gets saved.
 - **Delete** appears only while a saved filter is loaded, and removes that filter after you confirm. The filter in the panel stays as it is.
 
-**Clear** empties the filter, including dates you typed but did not apply, and the name and delete button go away until you load a saved filter again. They also go away when another screen opens Events with its own filter, such as **All Events** on a monitor, since that filter replaces the saved one. Saved filters belong to the profile, or to the profile group when one is selected.
+**Clear** empties the filter, including dates you typed but did not apply, and the name and delete button go away until you load a saved filter again. They are also hidden while another screen's filter is showing, such as the one **All Events** on a monitor opens, since the loaded filter does not describe that list. Saving a filter at that point saves the list on screen and makes it your filter. Saved filters belong to the profile, or to the profile group when one is selected.
 
 ```{figure} ../_static/img/screens/events/toolbar.jpg
 :align: center
@@ -227,6 +229,10 @@ A camera scope with nothing to offer (the camera has no linked cameras, or belon
 Events that overlap in time play together, each starting at the moment its event started, so cameras that caught the same moment play it side by side. The next group starts only after every stream in the current one has played to its end, however long the server takes, so a very short event is never cut off. Stretches where no camera was recording are skipped. **Restart** starts playback over. A blinking triangle marks each tile that is playing, the others are dimmed, a thin line along the bottom of each tile shows how much of its event has played, and a tile that starts playing below the visible area scrolls into view. Playback runs at the hover preview **playback speed** set in {doc}`settings`. The screen stays on while the replay is open, whether or not **Insomnia** is on, and goes back to your usual setting when you close it.
 
 Tapping a tile continues the replay from that tile: it starts playing at once and the tiles after it follow, while the ones before it are skipped. **Restart** starts again from the first tile. Double tapping a tile opens that event. Going back from it returns to the replay with playback paused, and the triangle blinks on the tile you opened.
+
+The play/pause button in the toolbar stops playback, and pressing it again starts the tile that was playing over from its beginning. The replay remembers your last press on this device: if you paused it, the next replay opens paused and waits for you to press play.
+
+To see a tile bigger without changing the layout, hover over it on a computer, or press and hold it on a phone. On a playing tile, the enlarged view shows the same frame the tile is showing and follows the replay: when that tile finishes, the next tile that starts playing slides in. On a tile that isn't playing, it plays that event, the same way previews do on other screens. The camera name and the event's start time run along the bottom. On a phone, tap anywhere to close it. This is off while the pencil is on.
 
 When a busy window holds more events than the list can show, the list keeps an equal number before and after your event, the closest on each side.
 

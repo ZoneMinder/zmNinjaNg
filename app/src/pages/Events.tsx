@@ -52,6 +52,7 @@ import { QuickDateRangeButtons } from '../components/ui/quick-date-range-buttons
 import { useTranslation } from 'react-i18next';
 import { formatForServer, formatLocalDateTimeSeconds } from '../lib/time';
 import { EmptyState } from '../components/ui/empty-state';
+import { MoreBelowCue } from '../components/ui/more-below-cue';
 import { NotificationBadge } from '../components/NotificationBadge';
 
 /** Stable empty list, so the monitor-filter memo does not rerun each render. */
@@ -115,14 +116,15 @@ export default function Events() {
     setLinkedFilter,
     activeQuickRange,
     setActiveQuickRange,
-    applyFilters,
     refreshQuickRange,
     clearFilters,
     loadFilters,
     clearDateRange,
     activeFilterCount,
+    isLinked,
+    keepLinkedFilter,
   } = useEventFilters();
-  const filterPresets = useEventFilterPresets(loadFilters);
+  const filterPresets = useEventFilterPresets({ loadFilters, isLinked, keepLinkedFilter });
 
   // Available tags across the scope. In All mode the offered entries are one
   // per distinct tag NAME, with the name standing in for the id, because tag
@@ -669,7 +671,6 @@ export default function Events() {
                     setEndDateInput(formatLocalDateTimeSeconds(end));
                     setActiveQuickRange(hours);
                   }}
-                  onApplyFilters={applyFilters}
                   onClearFilters={() => {
                     clearFilters();
                     filterPresets.clearActive();
@@ -734,15 +735,9 @@ export default function Events() {
             <QuickDateRangeButtons
               activeHours={activeQuickRange}
               onRangeSelect={({ start, end, hours }) => {
-                const startInput = formatLocalDateTimeSeconds(start);
-                const endInput = formatLocalDateTimeSeconds(end);
-                setStartDateInput(startInput);
-                setEndDateInput(endInput);
+                setStartDateInput(formatLocalDateTimeSeconds(start));
+                setEndDateInput(formatLocalDateTimeSeconds(end));
                 setActiveQuickRange(hours);
-                // Pass the new range explicitly: applyFilters still closes over the
-                // pre-click date state, and the URL-readback effect would otherwise
-                // reapply the previous window (refs #193).
-                applyFilters({ startDateTime: startInput, endDateTime: endInput });
               }}
             />
             {/* Shows for any active date range, not only a quick-range chip, so a date
@@ -773,7 +768,6 @@ export default function Events() {
             onTimeRangeClick={(startDateTime, endDateTime) => {
               setStartDateInput(formatLocalDateTimeSeconds(new Date(startDateTime)));
               setEndDateInput(formatLocalDateTimeSeconds(new Date(endDateTime)));
-              applyFilters();
             }}
           />
         )}
@@ -846,6 +840,7 @@ export default function Events() {
           />
         )}
       </div>
+      <MoreBelowCue targetRef={parentRef} />
     </>
   );
 }

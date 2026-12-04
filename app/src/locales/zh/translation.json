@@ -166,7 +166,8 @@
     "no_monitor_permission": "此账户没有监视器权限。",
     "page_previous": "上一页",
     "page_next": "下一页",
-    "page_position": "{{page}} / {{pages}}"
+    "page_position": "{{page}} / {{pages}}",
+    "zms_probe_failed": "实时画面无法播放：流路径 {{path}} 返回 {{status}}。请检查配置文件中的「流媒体 URL」。"
   },
   "events": {
     "thumbnail_labels": "在缩略图上显示标签",
@@ -659,6 +660,8 @@
       "twenty_four_hour": "24小时制",
       "tv_mode": "TV模式",
       "tv_mode_desc": "D-pad导航和显示",
+      "more_below_cue": "滚动提示",
+      "more_below_cue_desc": "页面下方还有内容时显示向下箭头",
       "event_context": {
         "title": "附近事件",
         "desc": "附近事件的默认时间窗口和摄像头。",
@@ -690,7 +693,12 @@
         "playback_speed": "播放速度",
         "playback_speed_desc": "事件悬停预览的播放速度。",
         "live_activity": "实时活动图块",
-        "event_context": "附近事件"
+        "montage": "蒙太奇图块",
+        "event_context": "附近事件",
+        "replay": "回放",
+        "hover_delay": "悬停延迟",
+        "hover_delay_desc": "鼠标在缩略图上停留多久后打开预览。最少 300。",
+        "delay_unit": "毫秒"
       }
     },
     "monitors_per_page": "每页监视器数量",
@@ -698,7 +706,12 @@
     "search": {
       "placeholder": "搜索设置",
       "no_results": "没有匹配的设置"
-    }
+    },
+    "zms_probe_label": "流路径",
+    "zms_probe_ok": "{{url}} 有响应",
+    "zms_probe_failed": "流失败（{{status}}）：{{url}}",
+    "zms_probe_unknown": "无法检查 {{url}}",
+    "zms_probe_checking": "正在检查 {{url}}…"
   },
   "ssl": {
     "trust_dialog_title": "不受信任的证书",
@@ -1116,6 +1129,12 @@
     "no_credentials": "无凭据",
     "add_creds_hint": "公共服务器的凭据是可选的。需要时再添加。",
     "manual_override_hint": "编辑模式下可手动覆盖",
+    "cgi_url_guessed": "保存配置时未能确认此流媒体 URL。如果实时画面一直空白，请检查它。",
+    "health_ok": "门户、API 和流均可访问",
+    "health_partial": "部分地址失败；请打开详情",
+    "health_failed": "所有地址均无响应；请打开详情",
+    "check_ok": "可访问",
+    "check_failed": "失败：{{status}}",
     "switch_profile": "切换配置",
     "switching": "切换中...",
     "switched_to": "已切换至 {{name}}",
@@ -1206,7 +1225,10 @@
     "profile_name_placeholder": "我的 ZoneMinder",
     "api_url_hint": "https://server.com/zm/api",
     "cgi_url_hint": "https://server.com/zm/cgi-bin",
-    "protocol_mismatch": "协议不匹配！门户使用 {{portalProtocol}}://，但 API 使用 {{apiProtocol}}://。两者必须使用相同的协议（HTTP 或 HTTPS）。"
+    "protocol_mismatch": "协议不匹配！门户使用 {{portalProtocol}}://，但 API 使用 {{apiProtocol}}://。两者必须使用相同的协议（HTTP 或 HTTPS）。",
+    "cgi_url_guessed": "服务器未报告流路径，因此 {{cgiUrl}} 是推测值。如果实时画面一直空白，请检查配置文件中的「流媒体 URL」。",
+    "cgi_url_unverified": "{{cgiUrl}} 在设置时没有返回画面。如果实时画面一直空白，请检查配置中的“流媒体 URL”。",
+    "save_anyway": "仍然保存"
   },
   "live_activity": {
     "title": "实时动态",
@@ -1273,6 +1295,7 @@
     "live_activity": "实时动态"
   },
   "developer_notice": {
+    "star_github": "在 GitHub 上加星",
     "page_title": "开发者通知",
     "page_subtitle": "来自开发者的公告。点击通知以标记为已读。",
     "unread": "未读",
@@ -1308,12 +1331,9 @@
     "load_desc": "系统平均负载",
     "swap": "交换空间",
     "used_of_total": "{{used}} / {{total}}",
-    "used_by_events": "事件占用 {{size}}",
     "status": "服务器状态",
     "hostname": "主机名",
     "no_server_info": "无服务器信息",
-    "details": "服务器详情",
-    "details_desc": "详细的服务器信息",
     "server_name": "服务器名称",
     "free_total_memory": "空闲/总内存",
     "free_total_swap": "空闲/总交换空间",

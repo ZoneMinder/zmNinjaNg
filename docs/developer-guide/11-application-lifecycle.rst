@@ -123,7 +123,9 @@ After authentication, the bootstrap process calls
 
 1. Fetches ``/servers.json`` from the ZoneMinder API
 2. Builds a ServerId-to-URLs map via ``buildServerMap()`` from
-   ``lib/zm/server-resolver.ts``
+   ``lib/zm/server-resolver.ts``. A server with a blank ``Port`` is only mapped
+   when the profile's address matches another server's ``Hostname``, so
+   monitors on the profile's own server keep the URL the user configured
 3. Stores the map in the module-level cache via ``setServerMap()``
 4. The cache is cleared on profile switch
 
@@ -326,7 +328,10 @@ When the user re-opens the app:
 - **Badge Clear**: ``useNotificationDelivered`` listens for ``appStateChange``,
   ingests any notifications delivered while backgrounded into the history
   store, then clears the native badge via
-  ``FirebaseMessaging.removeAllDeliveredNotifications()``.
+  ``FirebaseMessaging.removeAllDeliveredNotifications()``. The tray is read
+  through the app's own ``DeliveredNotifications`` plugin, which returns the
+  time the OS delivered each notification, and each entry is timed by it
+  (issue #615).
 
 Resume has no idle timeout: the app does not track a last-interaction timestamp
 and does not re-lock after a period away. Biometric authentication is not a

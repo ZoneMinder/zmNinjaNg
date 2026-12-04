@@ -57,6 +57,8 @@ import { createPortal } from 'react-dom';
 import { Platform } from '../../lib/platform';
 import { UI_INTERACTIONS, Z_INDEX } from '../../lib/zmninja-ng-constants';
 import { useCapacitorListener } from '../../hooks/useCapacitorListener';
+import { useCurrentProfile } from '../../hooks/useCurrentProfile';
+import { DEFAULT_HOVER_PREVIEW_DELAY_MS } from '../../stores/settings';
 
 /**
  * Module-level reference count of open hover previews. Multiple
@@ -101,22 +103,27 @@ export interface HoverPreviewProps {
   renderPreview: () => ReactNode;
   /** Trigger element(s). */
   children: ReactNode;
-  /** Delay before opening, in ms. Defaults to 400. */
+  /** Delay before opening, in ms. Defaults to the Hover delay setting. */
   hoverDelayMs?: number;
   /** data-testid on the preview portal root. */
   testId?: string;
   /** Extra className applied to the outer trigger wrapper. */
   className?: string;
+  /** No hover or long press opens it. A prop rather than unwrapping, so the
+   *  children stay mounted when it toggles. */
+  disabled?: boolean;
 }
 
 export function HoverPreview({
   aspectRatio,
   renderPreview,
   children,
-  hoverDelayMs = UI_INTERACTIONS.hoverDelayMs,
+  hoverDelayMs,
   testId,
   className = 'w-full h-full',
+  disabled = false,
 }: HoverPreviewProps) {
+  const settingsDelayMs = useCurrentProfile().settings?.hoverPreviewDelayMs ?? DEFAULT_HOVER_PREVIEW_DELAY_MS;
   const anchorRef = useRef<HTMLDivElement | null>(null);
   const timerRef = useRef<number | null>(null);
   const startRectRef = useRef<Rect | null>(null);
@@ -162,9 +169,9 @@ export function HoverPreview({
   };
 
   const handleEnter = () => {
-    if (!Platform.isDesktopOrWeb) return;
+    if (!Platform.isDesktopOrWeb || disabled) return;
     clearTimer();
-    timerRef.current = window.setTimeout(openFromAnchor, hoverDelayMs);
+    timerRef.current = window.setTimeout(openFromAnchor, hoverDelayMs ?? settingsDelayMs);
   };
 
   const handleLeave = () => {
@@ -173,7 +180,7 @@ export function HoverPreview({
   };
 
   const handlePointerDown = (e: RPointerEvent<HTMLDivElement>) => {
-    if (Platform.isDesktopOrWeb) return;
+    if (Platform.isDesktopOrWeb || disabled) return;
     if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
     clearTimer();
     pressStartRef.current = { x: e.clientX, y: e.clientY, id: e.pointerId };

@@ -89,6 +89,12 @@ Path: `ErrorBanner` (`app/src/components/ui/query-state.tsx`) with `resolveQuery
 Never: ad-hoc error markup or raw error strings.
 Gate: review.
 
+### Scroll cue
+Owns: the "more below" chevron on pages taller than the screen.
+Path: `MoreBelowCue` (`app/src/components/ui/more-below-cue.tsx`) on every page, lists included, mounted once by `AppLayout` on its main scroller; `layoutShowsMoreBelowCue` (`app/src/lib/navigation.ts`) skips pages with their own scroller, which mount the cue on that scroller, and pages with their own scroll or zoom controls (Montage, a page while its scroll pad is on); `showMoreBelowCue` setting turns it off.
+Never: a new page without it (the fold can land between cards on some screen height); the cue next to a page's own scroll or zoom controls.
+Gate: `app/src/lib/__tests__/navigation.test.ts`; `app/src/components/ui/__tests__/more-below-cue.test.tsx`; `app/src/tests/agents-contracts.test.ts` (self-scrolling pages mount the cue).
+
 ### Controls
 Owns: pressable control state.
 Path: pressed is `default` over `outline`, with `aria-pressed`; icon-only buttons need `title`/`aria-label`.
@@ -147,7 +153,8 @@ Per commit, run what the change touches; `npm run gates` before push or PR. Bloc
 and `app/.quality-baseline.json` lower with `npm run lint:ratchet -- --update`
 and `node scripts/quality-ratchet.mjs --update`. CI also runs
 `scripts/proven-red.mjs` (P2), `npm run test:mutation`, `npm run test:scripts`,
-and `pr-acceptance` (PR body needs `## Acceptance` content, and `## Spec` on a
+the `docs` build (`sphinx-build -W -b html docs <out>`; run it before pushing
+doc changes), and `pr-acceptance` (PR body needs `## Acceptance` content, and `## Spec` on a
 `feat`). State completed checks in handoff.
 
 ## Playbooks

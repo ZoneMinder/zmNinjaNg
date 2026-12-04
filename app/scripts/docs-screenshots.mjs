@@ -33,6 +33,17 @@ if (!doc || !DOCS_ZM_HOST || !DOCS_ZM_USER || !DOCS_ZM_PASSWORD) {
   process.exit(1);
 }
 
+// Without the proxy, login waits out its 30s timeout and the failure names
+// neither server. The proxy answers 400 on a bare /proxy, which still counts.
+for (const [url, command] of [[baseURL, 'npm run dev'], ['http://localhost:3001/proxy', 'npm run proxy']]) {
+  try {
+    await fetch(url);
+  } catch {
+    console.error(`Nothing answers at ${url} - start \`${command}\` first.`);
+    process.exit(1);
+  }
+}
+
 const VIEWPORTS = {
   phone: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
   desktop: { viewport: { width: 1280, height: 800 } },
@@ -52,6 +63,11 @@ async function login(page) {
   await page.getByRole('button', { name: /connect/i }).click();
   await page.locator('[data-testid="mobile-menu-button"]:visible, [data-testid="nav-item-dashboard"]:visible')
     .first().waitFor({ timeout: 30_000 });
+  // Setup's "stream path is a guess" toast stays up 15s; keep it out of the shots.
+  const toasts = page.locator('[data-sonner-toast]');
+  await toasts.first().waitFor({ timeout: 3_000 }).catch(() => {});
+  for (const close of await page.locator('[data-sonner-toast] [data-close-button]').all()) await close.click();
+  await toasts.first().waitFor({ state: 'detached', timeout: 5_000 }).catch(() => {});
 }
 
 const browser = await chromium.launch({ args: ['--disable-web-security'] });

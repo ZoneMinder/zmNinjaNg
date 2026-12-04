@@ -250,6 +250,13 @@ When('I open the events of the first badged monitor', async ({ page }) => {
   await page.waitForURL(/\/events\?monitorId=\d+/, { timeout: testConfig.timeouts.transition });
 });
 
+When('I open the events of the first monitor', async ({ page }) => {
+  const button = page.getByTestId('monitor-events-button').first();
+  await button.waitFor({ state: 'visible', timeout: testConfig.timeouts.pageLoad });
+  await button.click();
+  await page.waitForURL(/\/events\?monitorId=\d+/, { timeout: testConfig.timeouts.transition });
+});
+
 Then('that monitor should have no new-event badge', async ({ page }) => {
   const card = page.locator(`[data-monitor-id="${clearedMonitorId}"]`);
   await expect(card).toBeVisible({ timeout: testConfig.timeouts.pageLoad });

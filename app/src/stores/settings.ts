@@ -68,8 +68,12 @@ export interface HoverPreviewSettings {
   assistant: boolean;
   /** Alarm tiles on Live Activity. */
   liveActivity: boolean;
+  /** Montage tiles; off by default for the same reason as liveActivity. */
+  montage: boolean;
   /** Rows in the "around this event" panel (refs #494). */
   eventContext: boolean;
+  /** Tiles in the panel's Replay grid; mirrors the tile's own picture. */
+  replay: boolean;
 }
 
 export const DEFAULT_HOVER_PREVIEW: HoverPreviewSettings = {
@@ -85,7 +89,9 @@ export const DEFAULT_HOVER_PREVIEW: HoverPreviewSettings = {
   // size, so a hover preview opens a second connection for a bigger copy of
   // what is on screen. Worth having on a wall of small tiles, not by default.
   liveActivity: false,
+  montage: false,
   eventContext: true,
+  replay: true,
 };
 
 /** ZMS rate parameter (percentage). 100 = 1x real time. */
@@ -94,6 +100,10 @@ export type HoverPreviewPlaybackRate = 50 | 100 | 150 | 200 | 400;
 export const HOVER_PREVIEW_PLAYBACK_RATES: readonly HoverPreviewPlaybackRate[] = [50, 100, 150, 200, 400] as const;
 
 export const DEFAULT_HOVER_PREVIEW_PLAYBACK_RATE: HoverPreviewPlaybackRate = 200;
+
+/** How long the mouse rests on a thumbnail before its preview opens (ms). */
+export const MIN_HOVER_PREVIEW_DELAY_MS = 300;
+export const DEFAULT_HOVER_PREVIEW_DELAY_MS = 700;
 
 export const DEFAULT_THUMBNAIL_FALLBACK_CHAIN: ThumbnailFallbackEntry[] = [
   { type: 'alarm', enabled: true },
@@ -427,9 +437,13 @@ export interface ProfileSettings {
    * to ask again on each visit.
    */
   showScrollPad: boolean;
+  /** Whether a page taller than the screen shows the "more below" chevron. */
+  showMoreBelowCue: boolean;
   // Playback speed for event hover/longpress preview (ZMS rate percentage).
   // Only affects EventZmsHoverPlayer; live monitor previews are real-time.
   hoverPreviewPlaybackRate: HoverPreviewPlaybackRate;
+  // Mouse rest before a hover preview opens. Touch builds long-press instead.
+  hoverPreviewDelayMs: number;
   // In-app assistant (Ask): on/off, which backend, and per-backend config.
   // The optional API key for the ollama/OpenAI-compatible backend is never
   // stored here (rule 7 settings are plaintext-persisted); it lives in
@@ -619,7 +633,9 @@ export const DEFAULT_SETTINGS: ProfileSettings = {
   thumbnailFallbackChain: DEFAULT_THUMBNAIL_FALLBACK_CHAIN,
   hoverPreview: DEFAULT_HOVER_PREVIEW,
   showScrollPad: false,
+  showMoreBelowCue: true,
   hoverPreviewPlaybackRate: DEFAULT_HOVER_PREVIEW_PLAYBACK_RATE,
+  hoverPreviewDelayMs: DEFAULT_HOVER_PREVIEW_DELAY_MS,
   assistantEnabled: false,
   // Off by default: the assistant already answers from the command palette and
   // the keyboard, and a toolbar it shares with per-page controls is the one

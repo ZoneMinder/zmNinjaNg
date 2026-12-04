@@ -6,7 +6,7 @@
  * It also handles the sidebar resizing logic and mobile drawer state.
  */
 
-import { Outlet, useLocation, Navigate } from 'react-router-dom';
+import { Outlet, useLocation, useNavigate, Navigate } from 'react-router-dom';
 import logoUrl from '../../../assets/logo.png';
 import { useCurrentProfile } from '../../hooks/useCurrentProfile';
 import { useProfileScope } from '../../hooks/useProfileScope';
@@ -14,7 +14,11 @@ import { useProfileStore } from '../../stores/profile';
 import { useSettingsStore } from '../../stores/settings';
 import { Button } from '../ui/button';
 import { log, LogLevel } from '../../lib/logger';
-import { viewNameForPath, resolveLastRouteSaveTarget } from '../../lib/navigation';
+import { viewNameForPath, resolveLastRouteSaveTarget, layoutShowsMoreBelowCue, resolveResumeRoute } from '../../lib/navigation';
+import { useVisibilityResume } from '../../hooks/useVisibilityResume';
+import { Platform } from '../../lib/platform';
+import { START_SCREEN_RESUME_AFTER_MS } from '../../lib/zmninja-ng-constants';
+import { MoreBelowCue } from '../ui/more-below-cue';
 import { useInsomnia } from '../../hooks/useInsomnia';
 import {
   Menu,
@@ -25,7 +29,7 @@ import {
   Command,
 } from 'lucide-react';
 import { useCommandPaletteStore } from '../../stores/commandPalette';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '../ui/sheet';
 import { useTranslation } from 'react-i18next';
@@ -80,6 +84,19 @@ export default function AppLayout() {
   }, [isTvMode]);
 
   const tvAutoDetectedRef = useRef(false);
+  const mainRef = useRef<HTMLElement | null>(null);
+
+  // <main> outlives every page, so without this a page opens at whatever
+  // offset the last one was scrolled to. The reset runs in the cleanup: React
+  // runs it after the old page's unmount cleanups (useMainScrollRestoration
+  // saves its offset there) and before the new page's layout effects (it
+  // restores there on browser back).
+  useLayoutEffect(() => {
+    const main = mainRef.current;
+    return () => {
+      if (main) main.scrollTop = 0;
+    };
+  }, [location.key]);
 
   useEffect(() => {
     if (!currentProfileId || tvAutoDetectedRef.current) return;
@@ -133,6 +150,20 @@ export default function AppLayout() {
       isLocked: state.isLocked,
       previousInsomniaState: state.previousInsomniaState,
     }))
+  );
+
+  // A backgrounded mobile app keeps its page and never remounts the `/`
+  // redirect, so a long stay away opens the picked start screen here instead.
+  const navigate = useNavigate();
+  useVisibilityResume(
+    () => {
+      const fromNotification = (location.state as Record<string, unknown>)?.fromNotification === true;
+      const target = resolveResumeRoute(settings.startScreen, location.pathname, fromNotification, isLocked);
+      if (!target) return;
+      log.app('Resumed after a long time away, opening start screen', LogLevel.INFO, { target });
+      navigate(target, { replace: true });
+    },
+    { enabled: Platform.isNative, minHiddenMs: START_SCREEN_RESUME_AFTER_MS }
   );
 
   useEffect(() => {
@@ -214,9 +245,11 @@ export default function AppLayout() {
       >
         <SidebarContent isCollapsed={isCollapsed} />
 
-        {/* Toggle Button */}
+        {/* Toggle Button. Hidden until hover only on screens that can hover:
+            on touch, WebKit treats a tap that reveals it as hover and drops
+            that tap's click on the menu item underneath (refs #587). */}
         <div
-          className={`absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-5 h-10 bg-primary hover:bg-primary/90 rounded-full flex items-center justify-center cursor-pointer shadow-lg z-50 transition-all duration-200 ${isTvMode ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+          className={`absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-5 h-10 bg-primary hover:bg-primary/90 rounded-full flex items-center justify-center cursor-pointer shadow-lg z-50 transition-all duration-200 ${isTvMode ? 'opacity-100' : '[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100'}`}
           onClick={toggleSidebar}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleSidebar(); } }}
           tabIndex={0}
@@ -286,7 +319,7 @@ export default function AppLayout() {
       )}
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto overflow-x-hidden relative w-full pt-[calc(3rem+var(--sai-top,env(safe-area-inset-top)))] md:pt-0 pb-[var(--sai-bottom,env(safe-area-inset-bottom))]" data-tv-region="main">
+      <main ref={mainRef} className="flex-1 overflow-y-auto overflow-x-hidden relative w-full pt-[calc(3rem+var(--sai-top,env(safe-area-inset-top)))] md:pt-0 pb-[var(--sai-bottom,env(safe-area-inset-bottom))]" data-tv-region="main">
         {/* md+ has no fixed header, so the safe-area inset is this sticky
             strip instead of padding: padding scrolls with the content and
             lets it slide behind the status bar icons (refs #357). Sticky
@@ -307,6 +340,9 @@ export default function AppLayout() {
         <Outlet />
         <DeleteBatchBar />
       </main>
+      {layoutShowsMoreBelowCue(location.pathname, settings.showScrollPad) && (
+        <MoreBelowCue key={location.pathname} targetRef={mainRef} />
+      )}
 
       {/* Global Background Task Drawer */}
       <BackgroundTaskDrawer />
