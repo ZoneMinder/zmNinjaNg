@@ -241,6 +241,7 @@ export function useTimelineData({
             : new Date(Event.StartDateTime.replace(' ', 'T')).getTime() + parseFloat(Event.Length) * 1000,
           cause: Event.Cause,
           alarmRatio: parseInt(Event.AlarmFrames) / Math.max(parseInt(Event.Frames), 1),
+          alarmFrames: parseInt(Event.AlarmFrames),
           notes: Event.Notes ?? '',
           arrivedAt: liveArrivalTimesRef.current.get(Event.Id),
         }))

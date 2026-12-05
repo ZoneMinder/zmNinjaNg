@@ -255,6 +255,9 @@ export const TIMELINE = {
   alarmTickMinAlpha: 0.3,
   alarmTickMaxAlpha: 0.85,
   alarmScoreCap: 100,
+  // Alarm frames are fetched per fixed block of this many event ids, so a
+  // finished block stays cached and only the block still in progress refetches.
+  alarmFramesBucketSize: 200,
 
   // Max events for a single (non-fanned-out) timeline query
   eventsLimit: 2000,

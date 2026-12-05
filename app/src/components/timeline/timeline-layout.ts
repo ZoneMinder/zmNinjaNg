@@ -12,6 +12,8 @@ export interface TimelineEvent {
   endMs: number;
   cause: string;
   alarmRatio: number;
+  /** ZoneMinder's AlarmFrames count; grows while the event is still in progress. */
+  alarmFrames?: number;
   /** Alarm frames to mark on the bar, when the alarm markers switch is on (refs #622). */
   alarms?: AlarmMark[];
   notes: string;

@@ -1004,11 +1004,15 @@ statistics row (``TimelineStats.tsx``) are separate components.
 
 Alarm markers come from ``src/hooks/useTimelineAlarmFrames.ts``. On a
 monitor set to Record or Mocord, back-to-back 5-10 minute events cover the
-whole day, so the bars alone don't show when motion happened. The hook sends one frames request per
-profile (``getAlarmFrames`` in ``api/frames.ts``, which keeps frames with
-``Score >:0``) over the id range of the loaded events whose ``AlarmFrames``
-is above 0, and pins each frame to its event at the event start plus the
-frame's ``Delta``. The request filters on ``EventId`` rather than
+whole day, so the bars alone don't show when motion happened. For the loaded events whose ``AlarmFrames`` is above
+0, the hook requests frames with ``Score >:0`` (``getAlarmFrames`` in
+``api/frames.ts``) one block of event ids at a time
+(``TIMELINE.alarmFramesBucketSize``, 200 ids), and pins each frame to its
+event at the event start plus the frame's ``Delta``. A block's query never
+goes stale and sits outside the ``timeline-events`` key prefix, so the page's
+auto-refresh doesn't refetch it. Its key carries the block's count of alarmed
+events and their total ``AlarmFrames``, which only changes while an event in
+it is still in progress, so only that block fetches again. The request filters on ``EventId`` rather than
 ``TimeStamp`` because the Frames table is keyed ``(EventId, FrameId)`` with
 no index on ``TimeStamp``, so a time filter scans the whole table and timed
 out on a server with months of frames. Delta is relative to the event, so
