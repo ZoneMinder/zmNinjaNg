@@ -1447,7 +1447,8 @@
     "cause_signal": "信号",
     "cause_forced": "强制",
     "alarm_markers": "报警标记",
-    "hide_monitor": "隐藏 {{name}}"
+    "hide_monitor": "隐藏 {{name}}",
+    "clear_date_range": "清除日期范围"
   },
   "error": {
     "something_went_wrong": "出错了",

@@ -1447,7 +1447,8 @@
     "cause_signal": "Signal",
     "cause_forced": "Forced",
     "alarm_markers": "Alarm markers",
-    "hide_monitor": "Hide {{name}}"
+    "hide_monitor": "Hide {{name}}",
+    "clear_date_range": "Clear date range"
   },
   "error": {
     "something_went_wrong": "Something went wrong",

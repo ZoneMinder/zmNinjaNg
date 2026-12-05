@@ -1447,7 +1447,8 @@
     "cause_signal": "Segnale",
     "cause_forced": "Forzato",
     "alarm_markers": "Indicatori di allarme",
-    "hide_monitor": "Nascondi {{name}}"
+    "hide_monitor": "Nascondi {{name}}",
+    "clear_date_range": "Cancella intervallo di date"
   },
   "error": {
     "something_went_wrong": "Qualcosa è andato storto",

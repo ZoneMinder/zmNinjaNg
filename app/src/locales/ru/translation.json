@@ -1477,7 +1477,8 @@
     "cause_signal": "Сигнал",
     "cause_forced": "Принудительно",
     "alarm_markers": "Метки тревоги",
-    "hide_monitor": "Скрыть {{name}}"
+    "hide_monitor": "Скрыть {{name}}",
+    "clear_date_range": "Сбросить период"
   },
   "error": {
     "something_went_wrong": "Что-то пошло не так",

@@ -31,8 +31,7 @@ interface TimelineFiltersPanelProps {
   /** Effective end date (filter input or default). */
   endDate: string;
   monitors: MonitorData[];
-  /** Clear every filter and reset the date window; the same handler as the
-   *  page header's Clear button. */
+  /** Clear every filter and reset the date window to the last 24 hours. */
   onClear: () => void;
 }
 
@@ -42,37 +41,44 @@ export function TimelineFiltersPanel({ filters, startDate, endDate, monitors, on
   const {
     selectedMonitorIds, onlyDetectedObjects, causeFilter, activeQuickRange,
     setSelectedMonitorIds, setStartDateInput, setEndDateInput, setOnlyDetectedObjects, setCauseFilter, setActiveQuickRange,
-    activeFilterCount,
+    activeFilterCount, startDateInput, endDateInput, clearDateRange,
   } = filters;
 
   return (
     <Card>
-      <button
-        type="button"
-        className="w-full flex items-center justify-between px-6 pt-4 pb-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-        onClick={() => setCollapsed((c) => !c)}
-        aria-expanded={!collapsed}
-        data-testid="timeline-filters-toggle"
-      >
-        <span className="flex items-center gap-2">
-          {/* Same active look as the Events filter button: filled with a red dot. */}
-          <span
-            className={cn(
-              'relative inline-flex h-7 w-7 items-center justify-center rounded-md border',
-              activeFilterCount > 0 ? 'bg-primary text-primary-foreground border-primary' : 'border-input',
-            )}
-            data-active={activeFilterCount > 0}
-            data-testid="timeline-filters-icon"
-          >
-            <Filter className="h-4 w-4" />
-            {activeFilterCount > 0 && (
-              <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-red-500 border-2 border-background" />
-            )}
+      {/* Header row: the panel toggle and Clear, which stays reachable collapsed. */}
+      <div className="flex items-center gap-2 px-6 pt-4 pb-2">
+        <button
+          type="button"
+          className="flex-1 min-w-0 flex items-center justify-between text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+          onClick={() => setCollapsed((c) => !c)}
+          aria-expanded={!collapsed}
+          data-testid="timeline-filters-toggle"
+        >
+          <span className="flex items-center gap-2">
+            {/* Same active look as the Events filter button: filled with a red dot. */}
+            <span
+              className={cn(
+                'relative inline-flex h-7 w-7 items-center justify-center rounded-md border',
+                activeFilterCount > 0 ? 'bg-primary text-primary-foreground border-primary' : 'border-input',
+              )}
+              data-active={activeFilterCount > 0}
+              data-testid="timeline-filters-icon"
+            >
+              <Filter className="h-4 w-4" />
+              {activeFilterCount > 0 && (
+                <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-red-500 border-2 border-background" />
+              )}
+            </span>
+            {t('events.filters')}
           </span>
-          {t('events.filters')}
-        </span>
-        <ChevronDown className={`h-4 w-4 transition-transform ${collapsed ? '-rotate-90' : ''}`} />
-      </button>
+          <ChevronDown className={`h-4 w-4 transition-transform ${collapsed ? '-rotate-90' : ''}`} />
+        </button>
+        <Button variant="outline" size="sm" onClick={onClear} className="shrink-0" data-testid="timeline-clear-filters">
+          <X className="h-4 w-4 mr-1" />
+          {t('common.clear')}
+        </Button>
+      </div>
       {!collapsed && <CardContent className="pt-2 space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
@@ -157,8 +163,8 @@ export function TimelineFiltersPanel({ filters, startDate, endDate, monitors, on
           />
         </div>
 
-        {/* Quick Date Ranges + Clear */}
-        <div className="flex items-center gap-3">
+        {/* Quick Date Ranges; the X clears only the date window, as on Events */}
+        <div className="flex items-end gap-2">
           <div className="flex-1">
             <Label className="text-xs text-muted-foreground">{t('events.quick_ranges')}</Label>
             <QuickDateRangeButtons
@@ -170,10 +176,19 @@ export function TimelineFiltersPanel({ filters, startDate, endDate, monitors, on
               }}
             />
           </div>
-          <Button variant="outline" size="sm" onClick={onClear} className="shrink-0" data-testid="timeline-clear-filters">
-            <X className="h-4 w-4 mr-1" />
-            {t('common.clear')}
-          </Button>
+          {(activeQuickRange !== null || startDateInput || endDateInput) && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-muted-foreground h-7 w-7 shrink-0"
+              onClick={clearDateRange}
+              title={t('timeline.clear_date_range')}
+              aria-label={t('timeline.clear_date_range')}
+              data-testid="timeline-clear-quick-range"
+            >
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          )}
         </div>
       </CardContent>}
     </Card>

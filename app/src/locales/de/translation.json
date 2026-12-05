@@ -1447,7 +1447,8 @@
     "cause_signal": "Signal",
     "cause_forced": "Erzwungen",
     "alarm_markers": "Alarmmarkierungen",
-    "hide_monitor": "{{name}} ausblenden"
+    "hide_monitor": "{{name}} ausblenden",
+    "clear_date_range": "Zeitraum löschen"
   },
   "error": {
     "something_went_wrong": "Etwas ist schief gelaufen",

@@ -39,11 +39,22 @@ Feature: Timeline Visualization
     And I should see the timeline visualization or empty state
 
   @all
-  Scenario: Refresh button reloads timeline data
-    Then I should see the refresh button
-    When I click the refresh button
-    Then the timeline should reload
+  Scenario: Clear in the timeline filters turns every filter off
+    When I open the timeline filters
+    And I select the "Motion Detected" event cause
+    And I click a quick date range option
+    And I click Clear in the timeline filters
+    Then the timeline filters should show no active filter
     And I should see the timeline visualization or empty state
+
+  @all
+  Scenario: The quick range X clears only the date range
+    When I open the timeline filters
+    And I select the "Motion Detected" event cause
+    And I click a quick date range option
+    And I clear the timeline quick range
+    Then the timeline quick range clear should be gone
+    And the timeline cause filter should show "Motion Detected"
 
   @all
   Scenario: Alarm markers switch decides whether alarm frames are fetched

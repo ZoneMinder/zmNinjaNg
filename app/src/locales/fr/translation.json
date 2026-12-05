@@ -1447,7 +1447,8 @@
     "cause_signal": "Signal",
     "cause_forced": "Forcé",
     "alarm_markers": "Marqueurs d'alarme",
-    "hide_monitor": "Masquer {{name}}"
+    "hide_monitor": "Masquer {{name}}",
+    "clear_date_range": "Effacer la période"
   },
   "error": {
     "something_went_wrong": "Quelque chose s'est mal passé",

@@ -9,7 +9,7 @@ import { useEffect, useMemo, useCallback, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Card, CardContent } from '../components/ui/card';
 import { Button } from '../components/ui/button';
-import { FilterX, Clock } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/query/query-keys';
 import { useCurrentProfile } from '../hooks/useCurrentProfile';
@@ -293,7 +293,7 @@ export default function Timeline() {
   }, [isAllMode, filteredEvents]);
   const alarmMarkers = useTimelineAlarmFrames({ events: canvasEvents });
 
-  // Header Clear and the filter panel's Clear: every filter off, last 24 h.
+  // The filter panel's Clear: every filter off, last 24 h.
   const clearAllFilters = useCallback(() => {
     filters.clearFilters();
     filters.setActiveQuickRange(null);
@@ -465,10 +465,6 @@ export default function Timeline() {
         <div className="flex items-center gap-2">
           <GroupByServerToggle setting="eventsGroupByServer" testId="timeline-group-by-server" className="h-8 w-8 sm:h-9 sm:w-9" />
           <NinjiiToolbarButton />
-          <Button onClick={clearAllFilters} variant="outline" size="sm" className="h-8 sm:h-9" data-testid="timeline-clear-button">
-            <FilterX className="h-4 w-4 sm:mr-2" />
-            <span className="hidden sm:inline">{t('common.clear')}</span>
-          </Button>
         </div>
       </div>
 

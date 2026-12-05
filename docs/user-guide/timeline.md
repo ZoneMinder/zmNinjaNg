@@ -64,7 +64,7 @@ button shares its on/off state with the one on Events and the Dashboard.
 The Timeline Filters panel
 ```
 
-Open the **Filters** panel at the top of the page to narrow what the timeline shows. Filter selections are saved per profile. **Clear** at the bottom of the panel turns every filter off and goes back to the last 24 hours, the same as **Clear** in the page header.
+Open the **Filters** panel at the top of the page to narrow what the timeline shows. Filter selections are saved per profile. **Clear**, on the panel's header row next to **Filters**, turns every filter off and goes back to the last 24 hours. The **X** after the quick range buttons clears only the date range, and keeps your monitor and cause choices.
 
 - **Date range** and **Monitors**: limit events to a time window and to specific cameras. **All** in the monitor picker means no monitor filter, and unticking it selects no monitors, as on Events.
 - **Detected objects only**: show only events whose notes contain object-detection results.

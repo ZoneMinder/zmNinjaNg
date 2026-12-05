@@ -1447,7 +1447,8 @@
     "cause_signal": "سیگنال",
     "cause_forced": "اجباری",
     "alarm_markers": "نشانگرهای هشدار",
-    "hide_monitor": "پنهان کردن {{name}}"
+    "hide_monitor": "پنهان کردن {{name}}",
+    "clear_date_range": "پاک کردن بازهٔ تاریخ"
   },
   "error": {
     "something_went_wrong": "مشکلی پیش آمد",

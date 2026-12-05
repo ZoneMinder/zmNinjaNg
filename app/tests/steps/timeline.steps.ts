@@ -49,30 +49,22 @@ Then('the date filters should update', async ({ page }) => {
   expect(endValue).not.toBe('');
 });
 
-// Clear
-Then('I should see the refresh button', async ({ page }) => {
-  // The timeline has a clear button (data-testid="timeline-clear-button") with a FilterX icon
-  const clearBtn = page.getByTestId('timeline-clear-button')
-    .or(page.getByRole('button', { name: /clear/i }));
-  await expect(clearBtn.first()).toBeVisible({ timeout: testConfig.timeouts.element });
+// Clear: the panel's Clear turns every filter off; the quick range X only
+// clears the date window.
+When('I click Clear in the timeline filters', async ({ page }) => {
+  await page.getByTestId('timeline-clear-filters').click();
 });
 
-When('I click the refresh button', async ({ page }) => {
-  const clearBtn = page.getByTestId('timeline-clear-button')
-    .or(page.getByRole('button', { name: /clear/i })).first();
-  await clearBtn.click();
+Then('the timeline filters should show no active filter', async ({ page }) => {
+  await expect(page.getByTestId('timeline-filters-icon')).toHaveAttribute('data-active', 'false');
 });
 
-Then('the timeline should reload', async ({ page }) => {
-  // After refresh, timeline should show content or empty state (the reload completed)
-  const content = page.getByTestId('timeline-content');
-  const emptyState = page.getByTestId('timeline-empty-state');
+When('I clear the timeline quick range', async ({ page }) => {
+  await page.getByTestId('timeline-clear-quick-range').click();
+});
 
-  await expect.poll(async () => {
-    const hasContent = await content.isVisible().catch(() => false);
-    const hasEmpty = await emptyState.isVisible().catch(() => false);
-    return hasContent || hasEmpty;
-  }, { timeout: testConfig.timeouts.pageLoad }).toBeTruthy();
+Then('the timeline quick range clear should be gone', async ({ page }) => {
+  await expect(page.getByTestId('timeline-clear-quick-range')).toHaveCount(0);
 });
 
 // Timeline Container & Visualization
@@ -239,7 +231,7 @@ Then('the timeline cause filter should show {string}', async ({ page }, label: s
 // Mobile Responsive
 Then('the timeline controls should be accessible', async ({ page }) => {
   // Check for the timeline page controls (filter, clear, date inputs)
-  const resetBtn = page.getByTestId('timeline-clear-button');
+  const resetBtn = page.getByTestId('timeline-clear-filters');
   const filterBtn = page.getByTestId('timeline-monitor-filter');
   const dateInput = page.getByTestId('timeline-start-date');
 
