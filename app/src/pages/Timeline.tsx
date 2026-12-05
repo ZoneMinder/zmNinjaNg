@@ -293,6 +293,13 @@ export default function Timeline() {
   }, [isAllMode, filteredEvents]);
   const alarmMarkers = useTimelineAlarmFrames({ events: canvasEvents });
 
+  // Header Clear and the filter panel's Clear: every filter off, last 24 h.
+  const clearAllFilters = useCallback(() => {
+    filters.clearFilters();
+    filters.setActiveQuickRange(null);
+    setDefaultDates(lastDay());
+  }, [filters]);
+
   // A row's eye button takes its monitor out of the filter (hiding the last
   // one leaves none selected).
   const allMonitorIds = useMemo(() => enabledMonitors.map((m) => m.Monitor.Id), [enabledMonitors]);
@@ -458,7 +465,7 @@ export default function Timeline() {
         <div className="flex items-center gap-2">
           <GroupByServerToggle setting="eventsGroupByServer" testId="timeline-group-by-server" className="h-8 w-8 sm:h-9 sm:w-9" />
           <NinjiiToolbarButton />
-          <Button onClick={() => { filters.clearFilters(); filters.setActiveQuickRange(null); setDefaultDates(lastDay()); }} variant="outline" size="sm" className="h-8 sm:h-9" data-testid="timeline-clear-button">
+          <Button onClick={clearAllFilters} variant="outline" size="sm" className="h-8 sm:h-9" data-testid="timeline-clear-button">
             <FilterX className="h-4 w-4 sm:mr-2" />
             <span className="hidden sm:inline">{t('common.clear')}</span>
           </Button>
@@ -498,6 +505,7 @@ export default function Timeline() {
         startDate={startDate}
         endDate={endDate}
         monitors={enabledMonitors}
+        onClear={clearAllFilters}
       />
 
       {/* Detection Filter Tabs */}

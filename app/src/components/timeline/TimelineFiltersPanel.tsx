@@ -31,15 +31,18 @@ interface TimelineFiltersPanelProps {
   /** Effective end date (filter input or default). */
   endDate: string;
   monitors: MonitorData[];
+  /** Clear every filter and reset the date window; the same handler as the
+   *  page header's Clear button. */
+  onClear: () => void;
 }
 
-export function TimelineFiltersPanel({ filters, startDate, endDate, monitors }: TimelineFiltersPanelProps) {
+export function TimelineFiltersPanel({ filters, startDate, endDate, monitors, onClear }: TimelineFiltersPanelProps) {
   const { t } = useTranslation();
   const [collapsed, setCollapsed] = useState(false);
   const {
     selectedMonitorIds, onlyDetectedObjects, causeFilter, activeQuickRange,
     setSelectedMonitorIds, setStartDateInput, setEndDateInput, setOnlyDetectedObjects, setCauseFilter, setActiveQuickRange,
-    clearFilters, activeFilterCount,
+    activeFilterCount,
   } = filters;
 
   return (
@@ -167,11 +170,10 @@ export function TimelineFiltersPanel({ filters, startDate, endDate, monitors }: 
               }}
             />
           </div>
-          {activeFilterCount > 0 && (
-            <Button variant="ghost" size="icon" onClick={() => { clearFilters(); setActiveQuickRange(null); }} className="text-muted-foreground h-7 w-7" title={t('common.clear')} data-testid="timeline-clear-filters">
-              <X className="h-4 w-4" />
-            </Button>
-          )}
+          <Button variant="outline" size="sm" onClick={onClear} className="shrink-0" data-testid="timeline-clear-filters">
+            <X className="h-4 w-4 mr-1" />
+            {t('common.clear')}
+          </Button>
         </div>
       </CardContent>}
     </Card>

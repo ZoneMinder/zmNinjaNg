@@ -59,12 +59,12 @@ button shares its on/off state with the one on Events and the Dashboard.
 ```{figure} ../_static/img/screens/timeline/filters.jpg
 :align: center
 :width: 360px
-:alt: The Timeline Filters panel with start and end dates, a monitor picker, Event Cause, Only Detected Objects and quick ranges
+:alt: The Timeline Filters panel with start and end dates, a monitor picker, Event Cause, Only Detected Objects, quick ranges and a Clear button
 
 The Timeline Filters panel
 ```
 
-Open the **Filters** panel at the top of the page to narrow what the timeline shows. Filter selections are saved per profile.
+Open the **Filters** panel at the top of the page to narrow what the timeline shows. Filter selections are saved per profile. **Clear** at the bottom of the panel turns every filter off and goes back to the last 24 hours, the same as **Clear** in the page header.
 
 - **Date range** and **Monitors**: limit events to a time window and to specific cameras. **All** in the monitor picker means no monitor filter, and unticking it selects no monitors, as on Events.
 - **Detected objects only**: show only events whose notes contain object-detection results.
