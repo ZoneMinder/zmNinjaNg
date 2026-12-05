@@ -16,15 +16,16 @@ describe('alarmTicks', () => {
   it('merges alarms on one pixel and keeps the highest score', () => {
     const ticks = alarmTicks([{ ms: 251, score: 10 }, { ms: 253, score: 90 }, { ms: 254, score: 40 }], view);
     expect(ticks).toHaveLength(1);
-    expect(ticks[0].alpha).toBe(alarmTicks([{ ms: 250, score: 90 }], view)[0].alpha);
+    expect(ticks[0].strength).toBe(0.9);
   });
 
-  it('darkens with score and caps at a score of 100', () => {
+  it('scales strength with score and caps it at a score of 100', () => {
     const [low] = alarmTicks([{ ms: 100, score: 5 }], view);
     const [high] = alarmTicks([{ ms: 100, score: 100 }], view);
     const [over] = alarmTicks([{ ms: 100, score: 255 }], view);
-    expect(high.alpha).toBeGreaterThan(low.alpha);
-    expect(over.alpha).toBe(high.alpha);
+    expect(low.strength).toBe(0.05);
+    expect(high.strength).toBe(1);
+    expect(over.strength).toBe(1);
   });
 
   it('drops alarms outside the visible range', () => {

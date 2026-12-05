@@ -16,6 +16,8 @@ export interface TimelineEvent {
   alarmFrames?: number;
   /** Alarm frames to mark on the bar, when the alarm markers switch is on (refs #622). */
   alarms?: AlarmMark[];
+  /** Draw the bar faint so its alarm ticks stand out (Continuous events while markers are on). */
+  subdued?: boolean;
   notes: string;
   /** Timestamp (ms) when this event was injected in live mode. Used for pulse animation. */
   arrivedAt?: number;

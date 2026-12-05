@@ -456,16 +456,20 @@ export function drawEvents(
 
     // Bar fill
     drawRoundedRect(ctx, x1, barY, barW, barH, cornerRadius);
-    ctx.fillStyle = isHovered ? color : withAlpha(color, 0.85);
+    ctx.fillStyle = withAlpha(color, event.subdued ? TIMELINE.subduedBarAlpha : isHovered ? 1 : 0.85);
     ctx.fill();
 
-    // Alarm markers: a dark tick per alarmed pixel, darker for higher scores (refs #622)
+    // Alarm markers, one tick per alarmed pixel, stronger for higher scores
+    // (refs #622): monitor-coloured on a subdued bar, black on a normal one.
     if (event.alarms?.length) {
       const shadow = ctx.shadowBlur;
       ctx.shadowBlur = 0;
       const tickW = Math.max(1, 1.5 * dpr);
+      const { alarmTickMinAlpha: min, alarmTickMaxAlpha: max, alarmTickBrightMinAlpha: brightMin } = TIMELINE;
       for (const tick of alarmTicks(event.alarms, viewport)) {
-        ctx.fillStyle = `rgba(0,0,0,${tick.alpha})`;
+        ctx.fillStyle = event.subdued
+          ? withAlpha(color, brightMin + (1 - brightMin) * tick.strength)
+          : `rgba(0,0,0,${min + (max - min) * tick.strength})`;
         ctx.fillRect(tick.x * dpr - tickW / 2, barY, tickW, barH);
       }
       ctx.shadowBlur = shadow;

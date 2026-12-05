@@ -34,10 +34,13 @@ down one screen, and jump to the bottom. The choice is remembered for that
 server.
 
 The siren button turns alarm markers on and off. While it's on (the default),
-each event bar gets a dark tick at every moment ZoneMinder scored a frame above
-0, and higher scores draw darker ticks. That matters most with continuous
+each event bar gets a tick at every moment ZoneMinder scored a frame above 0,
+and a higher score draws a stronger tick. That matters most with continuous
 recording, where back-to-back events fill the whole row and the bars alone
-don't show when motion happened. Turn it off and the app stops asking
+don't show when motion happened. So while the markers are on, Continuous events
+are drawn faded and their ticks in the monitor's colour, and only the alarms
+stand out. Other events keep their colour and get dark ticks. On a busy server
+the markers fill in over a few seconds, newest events first. Turn it off and the app stops asking
 ZoneMinder for the alarm frames, which saves a request per refresh on a busy
 server. The choice is remembered for that server.
 

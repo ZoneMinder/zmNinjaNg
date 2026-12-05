@@ -1007,8 +1007,13 @@ monitor set to Record or Mocord, back-to-back 5-10 minute events cover the
 whole day, so the bars alone don't show when motion happened. For the loaded events whose ``AlarmFrames`` is above
 0, the hook requests frames with ``Score >:0`` (``getAlarmFrames`` in
 ``api/frames.ts``) one block of event ids at a time
-(``TIMELINE.alarmFramesBucketSize``, 200 ids), and pins each frame to its
-event at the event start plus the frame's ``Delta``. A block's query never
+(``TIMELINE.alarmFramesBucketSize``, 50 ids), newest block first, and pins
+each frame to its event at the event start plus the frame's ``Delta``. Each
+request scans every frame row of its events, since only ``EventId`` is
+indexed, so a shared ``createLimiter`` (``lib/async-pool.ts``) lets at most
+``TIMELINE.alarmFramesConcurrency`` (2) run at once and a failed block is not
+retried. Ten 200-id blocks sent together all timed out on a server with about
+1000 events a day. A block's query never
 goes stale and sits outside the ``timeline-events`` key prefix, so the page's
 auto-refresh doesn't refetch it. Its key carries the block's count of alarmed
 events and their total ``AlarmFrames``, which only changes while an event in
@@ -1018,8 +1023,12 @@ no index on ``TimeStamp``, so a time filter scans the whole table and timed
 out on a server with months of frames. Delta is relative to the event, so
 this needs no timezone conversion. The renderer turns those into dark ticks
 inside the bar through ``alarmTicks`` (``alarm-ticks.ts``), merging frames
-that land on one pixel and darkening the tick with score up to
-``TIMELINE.alarmScoreCap``. The toolbar's siren button flips the
+that land on one pixel and scaling the tick's strength with score up to
+``TIMELINE.alarmScoreCap``. While the switch is on, the hook marks
+Continuous events ``subdued``: the renderer draws their bar at
+``TIMELINE.subduedBarAlpha`` and their ticks in the monitor's colour, so on a
+continuous-recording row only the alarms stand out. Other bars keep their
+colour and get black ticks. The toolbar's siren button flips the
 ``timelineAlarmMarkers`` profile setting (on by default). While it is off the
 frames query is disabled, so nothing is fetched.
 

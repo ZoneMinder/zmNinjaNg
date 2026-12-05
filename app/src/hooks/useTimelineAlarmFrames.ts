@@ -8,6 +8,9 @@
  * event ids, and pins every frame to its event at `start + Delta`, which
  * needs no timezone handling because Delta is relative to the event.
  *
+ * While markers are on, Continuous bars are drawn subdued so the alarm
+ * ticks on them are what stands out.
+ *
  * The toolbar switch is a profile setting, on by default. Off means the
  * frames query is disabled, so nothing is fetched.
  */
@@ -22,8 +25,16 @@ import { useProfileStore } from '../stores/profile';
 import { useSettingsStore } from '../stores/settings';
 import { queryKeys } from '../lib/query/query-keys';
 import { TIMELINE } from '../lib/zmninja-ng-constants';
+import { createLimiter } from '../lib/async-pool';
 import type { ProfileId } from '../api/types';
 import type { AlarmMark, TimelineEvent } from '../components/timeline/timeline-layout';
+
+// One gate for every frames request in the app: each scans all frame rows of
+// its events, and a pile of them at once timed every one out on a busy server.
+const framesLimit = createLimiter(TIMELINE.alarmFramesConcurrency);
+
+/** ZoneMinder's cause for events from continuous (Record/Mocord) recording. */
+const CONTINUOUS_CAUSE = 'Continuous';
 
 export function useTimelineAlarmFrames({ events }: { events: TimelineEvent[] }) {
   const scope = useProfileScope();
@@ -55,7 +66,9 @@ export function useTimelineAlarmFrames({ events }: { events: TimelineEvent[] }) 
       b.alarms += ev.alarmFrames ?? 0;
       out.set(key, b);
     }
-    return [...out.values()];
+    // Newest first: useQueries starts in array order, so the limiter serves
+    // the blocks nearest now before older ones.
+    return [...out.values()].sort((a, b) => b.bucket - a.bucket);
   }, [events, singleId]);
 
   // Last data per block, shown while a block whose signature changed refetches.
@@ -68,12 +81,17 @@ export function useTimelineAlarmFrames({ events }: { events: TimelineEvent[] }) 
       return {
         queryKey: queryKeys.timelineAlarmFrames(pid, bucket, `${n}:${alarms}`),
         queryFn: async () => {
-          const rows = await getAlarmFrames(getSession(pid).client, String(bucket * size), String(bucket * size + size - 1));
+          const rows = await framesLimit(() =>
+            getAlarmFrames(getSession(pid).client, String(bucket * size), String(bucket * size + size - 1))
+          );
           lastByBucket.current.set(blockKey, rows);
           return rows;
         },
         enabled: on,
         staleTime: Infinity,
+        // A failed block is a slow server; retrying only adds load. The next
+        // signature change or page visit asks again.
+        retry: false,
         placeholderData: () => lastByBucket.current.get(blockKey),
       };
     }),
@@ -92,12 +110,12 @@ export function useTimelineAlarmFrames({ events }: { events: TimelineEvent[] }) 
         else byEvent.set(key, [f]);
       }
     });
-    if (byEvent.size === 0) return events;
     return events.map((ev) => {
-      const frames = byEvent.get(`${ev.profileId ?? singleId}:${ev.id}`);
-      if (!frames) return ev;
-      const alarms: AlarmMark[] = frames.map((f) => ({ ms: ev.startMs + f.delta * 1000, score: f.score }));
-      return { ...ev, alarms };
+      const found = byEvent.get(`${ev.profileId ?? singleId}:${ev.id}`);
+      const subdued = ev.cause === CONTINUOUS_CAUSE;
+      if (!found && !subdued) return ev;
+      const alarms: AlarmMark[] | undefined = found?.map((f) => ({ ms: ev.startMs + f.delta * 1000, score: f.score }));
+      return { ...ev, ...(alarms && { alarms }), ...(subdued && { subdued }) };
     });
   }, [on, events, buckets, frames, singleId]);
 

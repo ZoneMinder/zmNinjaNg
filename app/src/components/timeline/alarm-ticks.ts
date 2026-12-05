@@ -12,7 +12,8 @@ import { timeToX, type AlarmMark } from './timeline-layout';
 export interface AlarmTick {
   /** CSS pixels from the canvas's left edge. */
   x: number;
-  alpha: number;
+  /** 0..1: the highest score on this pixel over TIMELINE.alarmScoreCap. */
+  strength: number;
 }
 
 export function alarmTicks(
@@ -25,6 +26,6 @@ export function alarmTicks(
     const x = Math.round(timeToX(a.ms, view.startMs, view.endMs, view.width));
     best.set(x, Math.max(best.get(x) ?? 0, a.score));
   }
-  const { alarmTickMinAlpha: min, alarmTickMaxAlpha: max, alarmScoreCap: cap } = TIMELINE;
-  return [...best].map(([x, score]) => ({ x, alpha: min + (max - min) * (Math.min(score, cap) / cap) }));
+  const cap = TIMELINE.alarmScoreCap;
+  return [...best].map(([x, score]) => ({ x, strength: Math.min(score, cap) / cap }));
 }

@@ -22,10 +22,10 @@ import type { TimelineEvent } from '../../components/timeline/timeline-layout';
 
 const START = Date.UTC(2026, 7, 10, 6, 0, 0);
 
-function ev(id: string, startOffsetS: number, alarmFrames = 5): TimelineEvent {
+function ev(id: string, startOffsetS: number, alarmFrames = 5, cause = 'Continuous'): TimelineEvent {
   const startMs = START + startOffsetS * 1000;
   return {
-    id, monitorId: '1', startMs, endMs: startMs + 600_000, cause: 'Continuous',
+    id, monitorId: '1', startMs, endMs: startMs + 600_000, cause,
     alarmRatio: alarmFrames / 100, alarmFrames, notes: '',
   };
 }
@@ -72,8 +72,8 @@ describe('useTimelineAlarmFrames', () => {
     );
     expect(result.current.events[2].alarms).toBeUndefined();
     // Frames are keyed (EventId, FrameId) with no TimeStamp index, so the
-    // query anchors on EventId; ids go in fixed buckets of 200.
-    expect(framesUrls(client)).toEqual(['/frames/index/EventId >=:0/EventId <=:199/Score >:0.json']);
+    // query anchors on EventId; ids go in fixed buckets of 50.
+    expect(framesUrls(client)).toEqual(['/frames/index/EventId >=:0/EventId <=:49/Score >:0.json']);
   });
 
   it('remembers the switch per profile when toggled off', () => {
@@ -100,28 +100,66 @@ describe('useTimelineAlarmFrames', () => {
     expect(client.calls.some((c) => c.url.includes('/frames/index'))).toBe(false);
   });
 
-  it('asks once per bucket that holds an alarmed event', async () => {
+  it('asks once per bucket that holds an alarmed event, newest first, two at a time', async () => {
     seedProfiles(['a']);
-    const client = fakeApiClient({ '/frames/index': { frames: [] }, '/servers.json': { servers: [] } });
+    const gates: Array<() => void> = [];
+    const client = fakeApiClient({
+      '/frames/index': () => new Promise((r) => gates.push(() => r({ frames: [] }))),
+      '/servers.json': { servers: [] },
+    });
     installApiClient(asProfileId('a'), client);
-    const events = [ev('150', 0), ev('250', 600), ev('300', 900, 0), ev('450', 1200)];
+    // 70 has no alarms but shares 60's bucket; 10, 60 and 110 span three.
+    const events = [ev('10', 0), ev('60', 600), ev('70', 900, 0), ev('110', 1200)];
 
     renderHook(() => useTimelineAlarmFrames({ events }), { wrapper });
 
-    // 300 has no alarms but shares 250's bucket; 150, 250 and 450 span three.
-    await waitFor(() => expect(framesUrls(client)).toHaveLength(3));
-    expect(framesUrls(client).sort()).toEqual([
-      '/frames/index/EventId >=:0/EventId <=:199/Score >:0.json',
-      '/frames/index/EventId >=:200/EventId <=:399/Score >:0.json',
-      '/frames/index/EventId >=:400/EventId <=:599/Score >:0.json',
+    // Each frames request scans every frame row of its events, so piling
+    // them onto the database at once timed them all out on a busy server.
+    await waitFor(() => expect(framesUrls(client)).toHaveLength(2));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(framesUrls(client)).toEqual([
+      '/frames/index/EventId >=:100/EventId <=:149/Score >:0.json',
+      '/frames/index/EventId >=:50/EventId <=:99/Score >:0.json',
     ]);
+    act(() => gates.shift()!());
+    await waitFor(() => expect(framesUrls(client)).toHaveLength(3));
+    expect(framesUrls(client)[2]).toBe('/frames/index/EventId >=:0/EventId <=:49/Score >:0.json');
+    act(() => gates.forEach((g) => g()));
+  });
+
+  it('does not retry a frames request that failed', async () => {
+    seedProfiles(['a']);
+    queryClient = new QueryClient(); // library defaults, retries included
+    const client = fakeApiClient({
+      '/frames/index': () => Promise.reject(Object.assign(new Error('timeout'), { status: 0 })),
+      '/servers.json': { servers: [] },
+    });
+    installApiClient(asProfileId('a'), client);
+
+    renderHook(() => useTimelineAlarmFrames({ events: [ev('10', 0)] }), { wrapper });
+
+    await waitFor(() => expect(framesUrls(client)).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(framesUrls(client)).toHaveLength(1);
+  });
+
+  it('subdues Continuous bars while markers are on, and only those', () => {
+    seedProfiles(['a']);
+    installApiClient(asProfileId('a'), fakeApiClient({ '/frames/index': { frames: [] }, '/servers.json': { servers: [] } }));
+    const events = [ev('10', 0, 0), ev('11', 600, 3, 'Motion')];
+
+    const { result } = renderHook(() => useTimelineAlarmFrames({ events }), { wrapper });
+    expect(result.current.events.map((e) => e.subdued)).toEqual([true, undefined]);
+
+    act(() => result.current.toggle());
+    expect(result.current.events.map((e) => e.subdued)).toEqual([undefined, undefined]);
   });
 
   it('leaves finished buckets alone on refresh and refetches only a bucket whose alarms grew', async () => {
     seedProfiles(['a']);
     const client = fakeApiClient({ '/frames/index': { frames: [] }, '/servers.json': { servers: [] } });
     installApiClient(asProfileId('a'), client);
-    const before = [ev('10', 0, 5), ev('250', 600, 3)];
+    const before = [ev('10', 0, 5), ev('60', 600, 3)];
 
     const { rerender } = renderHook(({ events }) => useTimelineAlarmFrames({ events }), {
       wrapper,
@@ -135,9 +173,9 @@ describe('useTimelineAlarmFrames', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(framesUrls(client)).toHaveLength(2);
 
-    // Event 250 is still in progress and picked up two more alarm frames.
-    rerender({ events: [ev('10', 0, 5), ev('250', 600, 5)] });
+    // Event 60 is still in progress and picked up two more alarm frames.
+    rerender({ events: [ev('10', 0, 5), ev('60', 600, 5)] });
     await waitFor(() => expect(framesUrls(client)).toHaveLength(3));
-    expect(framesUrls(client)[2]).toBe('/frames/index/EventId >=:200/EventId <=:399/Score >:0.json');
+    expect(framesUrls(client)[2]).toBe('/frames/index/EventId >=:50/EventId <=:99/Score >:0.json');
   });
 });

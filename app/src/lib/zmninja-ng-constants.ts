@@ -251,13 +251,23 @@ export const TIMELINE = {
   pulseDurationMs: 5000,
 
   // Alarm markers on event bars (refs #622): a frame's ZoneMinder score sets
-  // how dark its tick is, from min (score 1) to max (score at the cap or above).
+  // a tick's strength, score / cap, clamped to 1. On a normal bar a tick is
+  // black from min to max alpha; on a subdued (Continuous) bar it is the
+  // monitor colour from brightMin to 1.
   alarmTickMinAlpha: 0.3,
   alarmTickMaxAlpha: 0.85,
+  alarmTickBrightMinAlpha: 0.6,
   alarmScoreCap: 100,
+  // Alpha of a Continuous event's bar while alarm markers are on, so the
+  // alarm ticks are what stands out.
+  subduedBarAlpha: 0.25,
   // Alarm frames are fetched per fixed block of this many event ids, so a
-  // finished block stays cached and only the block still in progress refetches.
-  alarmFramesBucketSize: 200,
+  // finished block stays cached and only the block still in progress
+  // refetches. Each request scans every frame row of its events (frames carry
+  // no Score index), so blocks stay small and few run at once: 200-id blocks
+  // fired together all hit the 15 s timeout on a server with ~1000 events a day.
+  alarmFramesBucketSize: 50,
+  alarmFramesConcurrency: 2,
 
   // Max events for a single (non-fanned-out) timeline query
   eventsLimit: 2000,

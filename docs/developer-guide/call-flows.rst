@@ -1046,11 +1046,11 @@ injected the instant they arrive.
 
 #. **Pin alarm frames.** While the toolbar's alarm markers switch is on,
    ``useTimelineAlarmFrames`` asks for the frames with ``Score >:0`` of the
-   alarmed events, one ``EventId`` block of 200 ids per request, and attaches
-   each one to its bar at the event start plus the frame's ``Delta``. A block
-   is fetched again only when its events' alarm counts change, not on every
-   refresh. With the switch off the query is disabled
-   and no frames request goes out.
+   alarmed events, one ``EventId`` block of 50 ids per request (two at a
+   time), and attaches each one to its bar at the event start plus the
+   frame's ``Delta``. A block is fetched again only when its events' alarm
+   counts change, not on every refresh. With the switch off the query is
+   disabled and no frames request goes out.
    `source <https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/src/hooks/useTimelineAlarmFrames.ts>`__
    · → :doc:`04-pages-and-views`
 
