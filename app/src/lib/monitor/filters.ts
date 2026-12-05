@@ -109,6 +109,47 @@ export function includedMonitorIdParam(
 }
 
 /**
+ * Monitor filter selections use the empty list for "all monitors, no
+ * filter". A list naming every monitor is never stored: it sends
+ * MonitorId:1/MonitorId:2/... to the server for nothing and silently leaves
+ * out any monitor added later.
+ */
+
+/** Collapse a selection that names every monitor in `allIds` to []. */
+export function normalizeMonitorSelection(selected: string[], allIds: string[]): string[] {
+  const picked = new Set(selected);
+  return allIds.length > 0 && allIds.every((id) => picked.has(id)) ? [] : selected;
+}
+
+/**
+ * Flip one monitor in a selection. Unticking one while all are shown (the
+ * empty selection) keeps every other monitor; picking the last missing one
+ * collapses back to [].
+ */
+export function toggleMonitorSelection(selected: string[], id: string, allIds: string[]): string[] {
+  const base = selected.length === 0 ? allIds : selected;
+  const next = base.includes(id) ? base.filter((x) => x !== id) : [...base, id];
+  return normalizeMonitorSelection(next, allIds);
+}
+
+/**
+ * Replace one server's slice of a grouped selection, whose tokens are
+ * `${prefix}${monitorId}`. An empty selection stands for every monitor of
+ * every server, so it expands first; the result collapses to [] when it
+ * names every token in `allTokens`.
+ */
+export function mergeGroupSelection(
+  selected: string[],
+  prefix: string,
+  groupIds: string[],
+  allTokens: string[],
+): string[] {
+  const base = selected.length === 0 ? allTokens : selected;
+  const others = base.filter((t) => !t.startsWith(prefix));
+  return normalizeMonitorSelection([...others, ...groupIds.map((id) => `${prefix}${id}`)], allTokens);
+}
+
+/**
  * Represents a group with its hierarchy level for display.
  */
 export interface GroupHierarchyItem {

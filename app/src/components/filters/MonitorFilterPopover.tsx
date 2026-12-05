@@ -3,7 +3,7 @@
  *
  * Reusable popover component for selecting monitors with checkboxes.
  * Features:
- * - Select all/deselect all functionality
+ * - "All" means no monitor filter (the empty selection)
  * - Individual monitor selection
  * - Selected monitor badges with remove option
  * - Empty state handling
@@ -15,6 +15,7 @@ import { X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MonitorData } from '../../api/types';
+import { toggleMonitorSelection as toggleSelection } from '../../lib/monitor/filters';
 
 export interface MonitorFilterPopoverContentProps {
   /** List of monitors to display */
@@ -27,6 +28,13 @@ export interface MonitorFilterPopoverContentProps {
   idPrefix?: string;
   /** Controls shown to the right of the heading */
   headerActions?: ReactNode;
+  /**
+   * True (default): an empty selection means every monitor, with no filter,
+   * and All clears the selection rather than listing every id. False for one
+   * server's slice of a grouped selection, where empty means none of this
+   * server's monitors and the parent merges the slices (mergeGroupSelection).
+   */
+  emptyMeansAll?: boolean;
 }
 
 /**
@@ -39,11 +47,18 @@ export function MonitorFilterPopoverContent({
   onSelectionChange,
   idPrefix = 'monitor-filter',
   headerActions,
+  emptyMeansAll = true,
 }: MonitorFilterPopoverContentProps) {
   const { t } = useTranslation();
+  const allIds = monitors.map((m) => m.Monitor.Id);
+  const showingAll = emptyMeansAll && selectedMonitorIds.length === 0;
+  const isChecked = (id: string) => showingAll || selectedMonitorIds.includes(id);
+  const allChecked = showingAll || (allIds.length > 0 && allIds.every((id) => selectedMonitorIds.includes(id)));
 
   const toggleMonitorSelection = (monitorId: string) => {
-    if (selectedMonitorIds.includes(monitorId)) {
+    if (emptyMeansAll) {
+      onSelectionChange(toggleSelection(selectedMonitorIds, monitorId, allIds));
+    } else if (selectedMonitorIds.includes(monitorId)) {
       onSelectionChange(selectedMonitorIds.filter((id) => id !== monitorId));
     } else {
       onSelectionChange([...selectedMonitorIds, monitorId]);
@@ -51,11 +66,8 @@ export function MonitorFilterPopoverContent({
   };
 
   const handleSelectAll = (checked: boolean) => {
-    if (checked) {
-      onSelectionChange(monitors.map((m) => m.Monitor.Id));
-    } else {
-      onSelectionChange([]);
-    }
+    if (emptyMeansAll) onSelectionChange([]);
+    else onSelectionChange(checked ? allIds : []);
   };
 
   return (
@@ -81,7 +93,7 @@ export function MonitorFilterPopoverContent({
             <div className="flex items-center space-x-2 pb-2 border-b">
               <Checkbox
                 id={`${idPrefix}-select-all`}
-                checked={selectedMonitorIds.length === monitors.length}
+                checked={allChecked}
                 onCheckedChange={handleSelectAll}
               />
               <label
@@ -95,7 +107,7 @@ export function MonitorFilterPopoverContent({
               <div key={Monitor.Id} className="flex items-center space-x-2">
                 <Checkbox
                   id={`${idPrefix}-${Monitor.Id}`}
-                  checked={selectedMonitorIds.includes(Monitor.Id)}
+                  checked={isChecked(Monitor.Id)}
                   onCheckedChange={() => toggleMonitorSelection(Monitor.Id)}
                 />
                 <label

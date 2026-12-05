@@ -11,8 +11,7 @@ import {
   isMonitorEnabled,
   filterMonitorsByGroup,
   buildGroupHierarchy,
-  includedMonitorIdParam,
-} from '../filters';
+  includedMonitorIdParam, toggleMonitorSelection, normalizeMonitorSelection, mergeGroupSelection } from '../filters';
 import type { MonitorData, GroupData } from '../../../api/types';
 
 // Helper to create mock monitor data
@@ -516,5 +515,52 @@ describe('sortMonitors (refs #527)', () => {
     const input = [s('1', '2'), s('2', '1')];
     sortMonitors(input);
     expect(input.map((x) => x.Monitor.Id)).toEqual(['1', '2']);
+  });
+});
+
+// "All" is the empty selection, never a list of every id: a stuffed list sends
+// MonitorId:1/MonitorId:2/... to the server and silently drops any monitor
+// added later.
+describe('toggleMonitorSelection', () => {
+  const all = ['1', '2', '3'];
+
+  it('unticking one monitor while all are shown keeps the others', () => {
+    expect(toggleMonitorSelection([], '2', all)).toEqual(['1', '3']);
+  });
+
+  it('adds and removes a monitor from a partial selection', () => {
+    expect(toggleMonitorSelection(['1'], '3', all)).toEqual(['1', '3']);
+    expect(toggleMonitorSelection(['1', '3'], '1', all)).toEqual(['3']);
+  });
+
+  it('collapses to the empty selection once every monitor is picked', () => {
+    expect(toggleMonitorSelection(['1', '2'], '3', all)).toEqual([]);
+  });
+});
+
+describe('normalizeMonitorSelection', () => {
+  it('turns a list covering every monitor into the empty selection', () => {
+    expect(normalizeMonitorSelection(['3', '1', '2'], ['1', '2', '3'])).toEqual([]);
+  });
+
+  it('keeps a partial list, and ids of monitors no longer listed do not count toward all', () => {
+    expect(normalizeMonitorSelection(['1', '9'], ['1', '2'])).toEqual(['1', '9']);
+  });
+});
+
+describe('mergeGroupSelection', () => {
+  // Grouped by server: the selection holds `${profileId}:${monitorId}` tokens.
+  const all = ['a:1', 'a:2', 'b:1'];
+
+  it('replaces only this server slice of a partial selection', () => {
+    expect(mergeGroupSelection(['a:1', 'b:1'], 'a:', ['2'], all)).toEqual(['b:1', 'a:2']);
+  });
+
+  it('starts from every monitor when the selection is empty (all shown)', () => {
+    expect(mergeGroupSelection([], 'a:', ['1'], all)).toEqual(['b:1', 'a:1']);
+  });
+
+  it('collapses to empty when the merge covers every server monitor', () => {
+    expect(mergeGroupSelection(['b:1'], 'a:', ['1', '2'], all)).toEqual([]);
   });
 });

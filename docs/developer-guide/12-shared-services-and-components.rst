@@ -2151,6 +2151,17 @@ selection with an "All Monitors" toggle and a search box. It is the content,
 not the popover, so a caller can host it in a popover, a sheet, or a dialog.
 Pass ``idPrefix`` to keep checkbox ids unique when two instances coexist.
 
+An empty ``selectedMonitorIds`` means every monitor, with no filter. Ticking
+All emits ``[]`` rather than every id, and a selection that names every
+monitor collapses back to ``[]`` (``toggleMonitorSelection`` and
+``normalizeMonitorSelection`` in ``src/lib/monitor/filters.ts``). A list of
+every id would send ``MonitorId:1/MonitorId:2/...`` to the server and leave
+out any monitor added later. The Events page's grouped-by-server picker passes
+``emptyMeansAll={false}`` to each server's slice, where empty means none of
+that server's monitors, and merges the slices with ``mergeGroupSelection``,
+which applies the same collapse across servers. The Timeline's row eye button
+calls ``toggleMonitorSelection`` on the same filter.
+
 .. code:: tsx
 
    <MonitorFilterPopoverContent
