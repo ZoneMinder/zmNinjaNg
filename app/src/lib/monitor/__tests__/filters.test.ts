@@ -11,7 +11,8 @@ import {
   isMonitorEnabled,
   filterMonitorsByGroup,
   buildGroupHierarchy,
-  includedMonitorIdParam, toggleMonitorSelection, normalizeMonitorSelection, mergeGroupSelection } from '../filters';
+  includedMonitorIdParam, toggleMonitorSelection, normalizeMonitorSelection, mergeGroupSelection, selectedMonitorCount } from '../filters';
+import { NO_MONITORS_SELECTED } from '../../zmninja-ng-constants';
 import type { MonitorData, GroupData } from '../../../api/types';
 
 // Helper to create mock monitor data
@@ -562,5 +563,32 @@ describe('mergeGroupSelection', () => {
 
   it('collapses to empty when the merge covers every server monitor', () => {
     expect(mergeGroupSelection(['b:1'], 'a:', ['1', '2'], all)).toEqual([]);
+  });
+});
+
+// Unticking everything is a real choice, "no monitors", distinct from [] (all).
+describe('no monitors selected', () => {
+  const all = ['1', '2'];
+  const NONE = NO_MONITORS_SELECTED;
+
+  it('unticking the last picked monitor leaves none, not all', () => {
+    expect(toggleMonitorSelection(['2'], '2', all)).toEqual([NONE]);
+  });
+
+  it('ticking a monitor from none picks just that one', () => {
+    expect(toggleMonitorSelection([NONE], '1', all)).toEqual(['1']);
+  });
+
+  it('emptying every server slice of a grouped selection leaves none', () => {
+    expect(mergeGroupSelection(['a:1'], 'a:', [], ['a:1'])).toEqual([NONE]);
+  });
+
+  it('counts only real monitor ids', () => {
+    expect(selectedMonitorCount([NONE])).toBe(0);
+    expect(selectedMonitorCount(['1', '2'])).toBe(2);
+  });
+
+  it('never stores the none marker alongside real ids', () => {
+    expect(normalizeMonitorSelection([NONE, '1'], all)).toEqual(['1']);
   });
 });

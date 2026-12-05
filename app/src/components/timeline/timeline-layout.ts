@@ -68,11 +68,6 @@ export function getMonitorColor(index: number): string {
   return MONITOR_COLORS[index % MONITOR_COLORS.length];
 }
 
-/** Returns the Y pixel position for the top of a given row. */
-export function getRowY(rowIndex: number): number {
-  return LAYOUT.headerHeight + rowIndex * LAYOUT.rowHeight;
-}
-
 /** Converts a timestamp (ms) to an X pixel coordinate within the canvas. */
 export function timeToX(
   timeMs: number,
@@ -95,7 +90,22 @@ export function xToTime(
   return viewStartMs + ratio * (viewEndMs - viewStartMs);
 }
 
-/** Returns the total canvas height for a given number of monitor rows. */
-export function canvasHeight(rowCount: number): number {
-  return LAYOUT.headerHeight + rowCount * LAYOUT.rowHeight;
+/** Returns the total canvas height for a given number of monitor rows.
+ *  `heights` (CSS px per row) overrides the fixed row height while rows
+ *  collapse or grow (row-collapse.ts). */
+export function canvasHeight(rowCount: number, heights?: number[]): number {
+  if (!heights) return LAYOUT.headerHeight + rowCount * LAYOUT.rowHeight;
+  return LAYOUT.headerHeight + heights.reduce((a, b) => a + b, 0);
+}
+
+/** Top (CSS px) and height of each row, honouring per-row `heights`. */
+export function rowGeometry(rowCount: number, heights?: number[]): { tops: number[]; heights: number[] } {
+  const hs = heights ?? Array.from({ length: rowCount }, () => LAYOUT.rowHeight);
+  const tops: number[] = [];
+  let y = LAYOUT.headerHeight;
+  for (const h of hs) {
+    tops.push(y);
+    y += h;
+  }
+  return { tops, heights: hs };
 }

@@ -29,7 +29,7 @@ import { useTimelineFilters } from '../hooks/useTimelineFilters';
 import { useTimelineData } from '../hooks/useTimelineData';
 import { useScopedTimelineEvents, type ScopedTimelineEvent } from '../hooks/useScopedTimelineEvents';
 import { useTimelineAlarmFrames } from '../hooks/useTimelineAlarmFrames';
-import { toggleMonitorSelection } from '../lib/monitor/filters';
+import { selectedMonitorCount, toggleMonitorSelection } from '../lib/monitor/filters';
 import { useProfileScope } from '../hooks/useProfileScope';
 import { useGroupByServerScope } from '../hooks/useGroupByServerScope';
 import { GroupByServerToggle } from '../components/profiles/GroupByServerToggle';
@@ -178,6 +178,13 @@ export default function Timeline() {
   const isLoading = isAllMode ? scoped.isLoading : single.isLoading;
   const eventIds = isAllMode ? scoped.eventIds : single.eventIds;
   const allTimelineEvents: TimelineEvent[] = isAllMode ? scoped.events : single.allTimelineEvents;
+  // Apply the monitor selection to what is already loaded, so hiding a row
+  // takes effect at once instead of after the refetch its new filter starts.
+  const selectedEvents = useMemo(() => {
+    if (selectedMonitorIds.length === 0) return allTimelineEvents;
+    const picked = new Set(selectedMonitorIds);
+    return allTimelineEvents.filter((ev) => picked.has(ev.monitorId));
+  }, [allTimelineEvents, selectedMonitorIds]);
   // Every profile in scope failed and none ever produced an event: distinct
   // from "no events in range" (refs #337, same suppression semantics as the
   // Monitors/Events all-failed state).
@@ -220,7 +227,7 @@ export default function Timeline() {
     setCategory: setDetectionCategory,
     counts: detectionCounts,
     filteredEvents,
-  } = useDetectionCategories(allTimelineEvents);
+  } = useDetectionCategories(selectedEvents);
 
   // Build MonitorRow[] for canvas: only monitors that have events in the filtered set.
   // All mode keys rows by the composite `${profileId}:${monitorId}` - a bare
@@ -285,15 +292,14 @@ export default function Timeline() {
   }, [isAllMode, filteredEvents]);
   const alarmMarkers = useTimelineAlarmFrames({ events: canvasEvents });
 
-  // A row's eye button takes its monitor out of the filter. Hiding the last
-  // selected monitor would leave the empty selection, which means all.
+  // A row's eye button takes its monitor out of the filter (hiding the last
+  // one leaves none selected).
   const allMonitorIds = useMemo(() => enabledMonitors.map((m) => m.Monitor.Id), [enabledMonitors]);
   const { setSelectedMonitorIds } = filters;
   const handleHideMonitor = useCallback(
     (id: string) => setSelectedMonitorIds(toggleMonitorSelection(selectedMonitorIds, id, allMonitorIds)),
     [selectedMonitorIds, allMonitorIds, setSelectedMonitorIds],
   );
-  const canHideMonitor = selectedMonitorIds.length !== 1 && allMonitorIds.length > 1;
 
   // Canvas time range: fit to actual event extent + "now" (with padding), fall back to filter range
   const { startMs, endMs } = useMemo(() => {
@@ -444,7 +450,7 @@ export default function Timeline() {
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 hidden sm:block">
             <span className="hidden sm:inline">{t('timeline.subtitle')}</span>
-            {selectedMonitorIds.length > 0 && ` (${t('timeline.cameras_selected', { count: selectedMonitorIds.length })})`}
+            {selectedMonitorIds.length > 0 && ` (${t('timeline.cameras_selected', { count: selectedMonitorCount(selectedMonitorIds) })})`}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -555,7 +561,7 @@ export default function Timeline() {
                 initialScrubberState={initialScrubberState}
                 brushMode={brushMode}
                 liveMode={liveMode}
-                onHideMonitor={canHideMonitor ? handleHideMonitor : undefined}
+                onHideMonitor={handleHideMonitor}
               />
               </div>
               {showScrollPad && <ScrollPad targetRef={canvasAreaRef} />}

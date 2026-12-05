@@ -333,7 +333,9 @@ When('I hide the first monitor row on the timeline', async ({ page }) => {
 Then('that monitor should no longer have a timeline row', async ({ page }) => {
   if (!hasTimelineEvents || rowsBeforeHide < 2) return;
   const labels = page.getByTestId('timeline-monitor-labels');
-  await expect(labels.locator(`:scope > div[title="${hiddenMonitorName}"]`)).toHaveCount(0);
+  // Immediate: the page drops the row from what is loaded, so this does not
+  // wait for the refetch; the collapse animation takes TIMELINE.rowCollapseMs.
+  await expect(labels.locator(`:scope > div[title="${hiddenMonitorName}"]`)).toHaveCount(0, { timeout: 1000 });
   await expect(labels.locator(':scope > div')).toHaveCount(rowsBeforeHide - 1);
 });
 
@@ -344,4 +346,21 @@ Then('the timeline monitor filter should leave out that monitor', async ({ page 
   const escaped = hiddenMonitorName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const row = page.getByRole('checkbox', { name: new RegExp(escaped) });
   await expect(row).toHaveAttribute('data-state', 'unchecked');
+});
+
+When('I untick All in the timeline monitor filter', async ({ page }) => {
+  if (!hasTimelineEvents) return;
+  await ensureTimelineFiltersOpen(page);
+  await page.getByTestId('timeline-monitor-filter').click();
+  const all = page.getByRole('checkbox', { name: 'All' });
+  await expect(all).toHaveAttribute('data-state', 'checked');
+  await all.click();
+  await expect(all).toHaveAttribute('data-state', 'unchecked');
+  await page.keyboard.press('Escape');
+});
+
+Then('the timeline should show no events', async ({ page }) => {
+  if (!hasTimelineEvents) return;
+  await expect(page.getByTestId('timeline-empty-state')).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+  await expect(page.getByTestId('timeline-content')).toHaveCount(0);
 });

@@ -269,6 +269,10 @@ export const TIMELINE = {
   alarmFramesBucketSize: 50,
   alarmFramesConcurrency: 2,
 
+  // How long a hidden monitor's row takes to collapse (and a returning one to
+  // grow) while the rows below slide (refs #622).
+  rowCollapseMs: 200,
+
   // Max events for a single (non-fanned-out) timeline query
   eventsLimit: 2000,
 
@@ -1578,3 +1582,12 @@ export const ALL_MODE_PERFORMANCE = {
 // App Store storefronts where the assistant is off. China mainland requires a
 // filed and approved model for any AI chatbot, and the app has none (refs #587).
 export const ASSISTANT_BLOCKED_STOREFRONTS: readonly string[] = ['CHN'];
+
+/**
+ * Monitor filter value for "no monitors": the user unticked everything. The
+ * empty selection already means all monitors, so none needs its own value.
+ * ZoneMinder monitor ids start at 1, so a query carrying MonitorId:0 matches
+ * no events, and All mode passes a token without a server prefix to every
+ * server unchanged (resolveOwnMonitorIds).
+ */
+export const NO_MONITORS_SELECTED = '0';

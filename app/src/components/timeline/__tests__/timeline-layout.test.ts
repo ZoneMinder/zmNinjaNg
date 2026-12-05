@@ -3,7 +3,7 @@ import {
   LAYOUT,
   MONITOR_COLORS,
   getMonitorColor,
-  getRowY,
+  rowGeometry,
   timeToX,
   xToTime,
   canvasHeight,
@@ -42,17 +42,20 @@ describe('getMonitorColor', () => {
   });
 });
 
-describe('getRowY', () => {
-  it('returns headerHeight for row 0', () => {
-    expect(getRowY(0)).toBe(LAYOUT.headerHeight);
+describe('rowGeometry', () => {
+  it('stacks fixed-height rows under the header', () => {
+    expect(rowGeometry(3).tops).toEqual([
+      LAYOUT.headerHeight,
+      LAYOUT.headerHeight + LAYOUT.rowHeight,
+      LAYOUT.headerHeight + 2 * LAYOUT.rowHeight,
+    ]);
   });
 
-  it('returns correct Y for row 1', () => {
-    expect(getRowY(1)).toBe(LAYOUT.headerHeight + LAYOUT.rowHeight);
-  });
-
-  it('returns correct Y for row 2', () => {
-    expect(getRowY(2)).toBe(LAYOUT.headerHeight + 2 * LAYOUT.rowHeight);
+  it('stacks custom heights, so rows below a collapsing row move up', () => {
+    const geo = rowGeometry(3, [48, 12, 48]);
+    expect(geo.tops).toEqual([LAYOUT.headerHeight, LAYOUT.headerHeight + 48, LAYOUT.headerHeight + 60]);
+    expect(geo.heights).toEqual([48, 12, 48]);
+    expect(canvasHeight(3, [48, 12, 48])).toBe(LAYOUT.headerHeight + 108);
   });
 });
 

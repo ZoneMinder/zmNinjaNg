@@ -2151,9 +2151,12 @@ selection with an "All Monitors" toggle and a search box. It is the content,
 not the popover, so a caller can host it in a popover, a sheet, or a dialog.
 Pass ``idPrefix`` to keep checkbox ids unique when two instances coexist.
 
-An empty ``selectedMonitorIds`` means every monitor, with no filter. Ticking
-All emits ``[]`` rather than every id, and a selection that names every
-monitor collapses back to ``[]`` (``toggleMonitorSelection`` and
+An empty ``selectedMonitorIds`` means every monitor, with no filter, and
+``[NO_MONITORS_SELECTED]`` (``'0'``, from ``lib/zmninja-ng-constants.ts``)
+means none. ZoneMinder monitor ids start at 1, so a query carrying
+``MonitorId:0`` matches nothing, and no query builder needs a special case.
+Ticking All emits ``[]`` rather than every id, unticking it emits none, and a
+selection that names every monitor collapses back to ``[]`` (``toggleMonitorSelection`` and
 ``normalizeMonitorSelection`` in ``src/lib/monitor/filters.ts``). A list of
 every id would send ``MonitorId:1/MonitorId:2/...`` to the server and leave
 out any monitor added later. The Events page's grouped-by-server picker passes

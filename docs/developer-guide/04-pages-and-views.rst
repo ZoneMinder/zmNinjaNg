@@ -1032,6 +1032,15 @@ colour and get black ticks. The toolbar's siren button flips the
 ``timelineAlarmMarkers`` profile setting (on by default). While it is off the
 frames query is disabled, so nothing is fetched.
 
+Each row's eye button calls ``toggleMonitorSelection`` on the Timeline's
+monitor filter. The page applies the selection to the events it already has
+before the refetch lands, so the row goes at once, and ``useRowCollapse``
+(``row-collapse.ts``) keeps a leaving row in place while its height shrinks
+over ``TIMELINE.rowCollapseMs`` (200 ms), so the rows below slide up. The
+renderer, the hit test and the label sidebar all lay rows out from the same
+per-row heights (``rowGeometry`` in ``timeline-layout.ts``). The animation
+is skipped under ``prefers-reduced-motion``.
+
 Toolbar buttons and TV d-pad commands reach the canvas through a single
 ``ViewportAction`` prop shaped ``{ type, seq }``. The canvas runs the named
 action (reset, zoomIn, zoomOut, goToNow, panLeft, panRight, followNow) once

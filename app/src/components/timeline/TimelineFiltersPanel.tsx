@@ -19,6 +19,7 @@ import { QuickDateRangeButtons } from '../ui/quick-date-range-buttons';
 import { MonitorFilterPopoverContent } from '../filters/MonitorFilterPopover';
 import { CAUSE_ALL, TIMELINE_CAUSE_OPTIONS } from '../../lib/event/timeline-cause-filter';
 import { formatLocalDateTime } from '../../lib/time';
+import { cn } from '../../lib/utils';
 import type { MonitorData } from '../../api/types';
 import type { UseTimelineFiltersReturn } from '../../hooks/useTimelineFilters';
 
@@ -50,11 +51,21 @@ export function TimelineFiltersPanel({ filters, startDate, endDate, monitors }: 
         data-testid="timeline-filters-toggle"
       >
         <span className="flex items-center gap-2">
-          <Filter className="h-3.5 w-3.5" />
+          {/* Same active look as the Events filter button: filled with a red dot. */}
+          <span
+            className={cn(
+              'relative inline-flex h-7 w-7 items-center justify-center rounded-md border',
+              activeFilterCount > 0 ? 'bg-primary text-primary-foreground border-primary' : 'border-input',
+            )}
+            data-active={activeFilterCount > 0}
+            data-testid="timeline-filters-icon"
+          >
+            <Filter className="h-4 w-4" />
+            {activeFilterCount > 0 && (
+              <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-red-500 border-2 border-background" />
+            )}
+          </span>
           {t('events.filters')}
-          {activeFilterCount > 0 && (
-            <span className="text-[10px] bg-primary/15 text-primary rounded-full px-1.5 py-0.5">{activeFilterCount}</span>
-          )}
         </span>
         <ChevronDown className={`h-4 w-4 transition-transform ${collapsed ? '-rotate-90' : ''}`} />
       </button>

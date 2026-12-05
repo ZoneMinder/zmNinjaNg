@@ -7,6 +7,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MonitorFilterPopoverContent } from '../MonitorFilterPopover';
 import type { MonitorData } from '../../../api/types';
+import { NO_MONITORS_SELECTED } from '../../../lib/zmninja-ng-constants';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
@@ -49,5 +50,23 @@ describe('MonitorFilterPopoverContent', () => {
     expect(box('Yard')).toHaveAttribute('data-state', 'unchecked');
     await userEvent.click(box('common.all'));
     expect(onChange).toHaveBeenCalledWith(['1', '2', '3']);
+  });
+
+  it('unticking All while all are shown selects none', async () => {
+    const onChange = vi.fn();
+    render(<MonitorFilterPopoverContent monitors={monitors} selectedMonitorIds={[]} onSelectionChange={onChange} />);
+    await userEvent.click(box('common.all'));
+    expect(onChange).toHaveBeenCalledWith([NO_MONITORS_SELECTED]);
+  });
+
+  it('shows nothing ticked when none are selected, and All brings them all back', async () => {
+    const onChange = vi.fn();
+    render(
+      <MonitorFilterPopoverContent monitors={monitors} selectedMonitorIds={[NO_MONITORS_SELECTED]} onSelectionChange={onChange} />
+    );
+    expect(box('common.all')).toHaveAttribute('data-state', 'unchecked');
+    expect(box('Door')).toHaveAttribute('data-state', 'unchecked');
+    await userEvent.click(box('common.all'));
+    expect(onChange).toHaveBeenCalledWith([]);
   });
 });

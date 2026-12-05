@@ -62,6 +62,12 @@ Feature: Timeline Visualization
     Then that monitor should no longer have a timeline row
     And the timeline monitor filter should leave out that monitor
 
+  @all
+  Scenario: Unticking All in the timeline monitor filter selects no monitors
+    Given there are events on the timeline
+    When I untick All in the timeline monitor filter
+    Then the timeline should show no events
+
   @ios-phone @android
   Scenario: Phone layout has scrollable timeline and accessible controls
     Given the viewport is mobile size

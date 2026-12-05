@@ -3,7 +3,8 @@
  *
  * Reusable popover component for selecting monitors with checkboxes.
  * Features:
- * - "All" means no monitor filter (the empty selection)
+ * - "All" means no monitor filter (the empty selection); unticking it
+ *   selects none (NO_MONITORS_SELECTED)
  * - Individual monitor selection
  * - Selected monitor badges with remove option
  * - Empty state handling
@@ -16,6 +17,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MonitorData } from '../../api/types';
 import { toggleMonitorSelection as toggleSelection } from '../../lib/monitor/filters';
+import { NO_MONITORS_SELECTED } from '../../lib/zmninja-ng-constants';
 
 export interface MonitorFilterPopoverContentProps {
   /** List of monitors to display */
@@ -66,9 +68,10 @@ export function MonitorFilterPopoverContent({
   };
 
   const handleSelectAll = (checked: boolean) => {
-    if (emptyMeansAll) onSelectionChange([]);
+    if (emptyMeansAll) onSelectionChange(checked ? [] : [NO_MONITORS_SELECTED]);
     else onSelectionChange(checked ? allIds : []);
   };
+  const pickedIds = selectedMonitorIds.filter((id) => id !== NO_MONITORS_SELECTED);
 
   return (
     <div className="grid gap-4">
@@ -124,10 +127,10 @@ export function MonitorFilterPopoverContent({
           </>
         )}
       </div>
-      {selectedMonitorIds.length > 0 && (
+      {pickedIds.length > 0 && (
         <div className="flex items-center gap-1 flex-wrap">
           <span className="text-xs text-muted-foreground">{t('common.selected')}:</span>
-          {selectedMonitorIds.map((id) => {
+          {pickedIds.map((id) => {
             const monitor = monitors.find((m) => m.Monitor.Id === id);
             return monitor ? (
               <Badge key={id} variant="secondary" className="text-xs">
