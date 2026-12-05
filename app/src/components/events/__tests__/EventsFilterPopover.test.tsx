@@ -35,7 +35,11 @@ vi.mock('../../filters/MonitorFilterPopover', () => ({
           key={m.Monitor.Id}
           type="button"
           data-testid={`toggle-${idPrefix}-${m.Monitor.Id}`}
-          onClick={() => onSelectionChange([...selectedMonitorIds, m.Monitor.Id])}
+          onClick={() => onSelectionChange(
+            selectedMonitorIds.includes(m.Monitor.Id)
+              ? selectedMonitorIds.filter((id) => id !== m.Monitor.Id)
+              : [...selectedMonitorIds, m.Monitor.Id]
+          )}
         >
           {m.Monitor.Name}
         </button>
@@ -247,12 +251,14 @@ describe('EventsFilterPopover preset actions (refs #544)', () => {
 });
 
 describe('EventsFilterPopover server-grouped monitor selection (refs #337 I6)', () => {
-  it('selecting a monitor on one server does not select the other server\'s same-id monitor', async () => {
+  it('unticking a monitor on one server leaves the other server\'s same-id monitor shown', async () => {
+    // Nothing selected means every monitor of every server is shown.
     const onMonitorSelectionChange = vi.fn();
     render(
       <EventsFilterPopover
         {...baseProps()}
         onMonitorSelectionChange={onMonitorSelectionChange}
+        selectedMonitorIds={[]}
         serverGroups={[
           { profileId: 'profile-a', profileName: 'Home', monitors: [monitor('3', 'Front Door')] },
           { profileId: 'profile-b', profileName: 'Office', monitors: [monitor('3', 'Lobby Cam')] },
@@ -263,7 +269,7 @@ describe('EventsFilterPopover server-grouped monitor selection (refs #337 I6)', 
     const user = userEvent.setup();
     await user.click(screen.getByTestId('toggle-events-profile-a-3'));
 
-    expect(onMonitorSelectionChange).toHaveBeenCalledWith(['profile-a:3']);
+    expect(onMonitorSelectionChange).toHaveBeenCalledWith(['profile-b:3']);
   });
 
   it('each group only shows its own composite selection, stripped of the profile prefix', () => {
@@ -291,7 +297,7 @@ describe('EventsFilterPopover server-grouped monitor selection (refs #337 I6)', 
         selectedMonitorIds={['profile-b:3']}
         serverGroups={[
           { profileId: 'profile-a', profileName: 'Home', monitors: [monitor('3', 'Front Door')] },
-          { profileId: 'profile-b', profileName: 'Office', monitors: [monitor('3', 'Lobby Cam')] },
+          { profileId: 'profile-b', profileName: 'Office', monitors: [monitor('3', 'Lobby Cam'), monitor('4', 'Dock')] },
         ]}
       />
     );
@@ -353,5 +359,24 @@ describe('EventsFilterPopover date picker button', () => {
 
     expect(screen.getByTestId('events-start-date-picker')).toHaveAccessibleName();
     expect(screen.getByTestId('events-end-date-picker')).toHaveAccessibleName();
+  });
+
+  it('picking the last unpicked monitor across servers clears the filter instead of listing every id', async () => {
+    const onMonitorSelectionChange = vi.fn();
+    render(
+      <EventsFilterPopover
+        {...baseProps()}
+        onMonitorSelectionChange={onMonitorSelectionChange}
+        selectedMonitorIds={['profile-b:3']}
+        serverGroups={[
+          { profileId: 'profile-a', profileName: 'Home', monitors: [monitor('3', 'Front Door')] },
+          { profileId: 'profile-b', profileName: 'Office', monitors: [monitor('3', 'Lobby Cam')] },
+        ]}
+      />
+    );
+
+    await userEvent.setup().click(screen.getByTestId('toggle-events-profile-a-3'));
+
+    expect(onMonitorSelectionChange).toHaveBeenCalledWith([]);
   });
 });

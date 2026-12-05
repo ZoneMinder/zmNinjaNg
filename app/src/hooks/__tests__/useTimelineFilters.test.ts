@@ -182,3 +182,32 @@ describe('useTimelineFilters persisted quick range (refs #556)', () => {
   });
 });
 
+
+describe('useTimelineFilters clearDateRange', () => {
+  afterEach(() => {
+    resetProfileFixture();
+    resetFakeStoreGates();
+  });
+
+  it('clears only the date window and quick range, keeping monitors and cause', () => {
+    seedProfiles(['profile-1'], { current: 'profile-1' });
+    const { result } = renderHook(() => useTimelineFilters());
+
+    act(() => {
+      result.current.setSelectedMonitorIds(['3']);
+      result.current.setCauseFilter('Forced');
+      result.current.setStartDateInput('2026-12-04T06:00');
+      result.current.setEndDateInput('2026-12-05T06:00');
+      result.current.setActiveQuickRange(24);
+    });
+    act(() => {
+      result.current.clearDateRange();
+    });
+
+    expect(result.current.startDateInput).toBe('');
+    expect(result.current.endDateInput).toBe('');
+    expect(result.current.activeQuickRange).toBeNull();
+    expect(result.current.selectedMonitorIds).toEqual(['3']);
+    expect(result.current.causeFilter).toBe('Forced');
+  });
+});

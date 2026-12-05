@@ -21,6 +21,7 @@ import { MonitorFilterPopoverContent } from '../filters/MonitorFilterPopover';
 import { TagChip } from './TagChip';
 import { EventFilterPresetActions } from './EventFilterPresetActions';
 import { cn } from '../../lib/utils';
+import { mergeGroupSelection } from '../../lib/monitor/filters';
 
 interface EventsFilterPopoverProps {
   monitors: MonitorData[];
@@ -208,16 +209,16 @@ export function EventsFilterPopover({
             // one server's monitor would silently select the other's too
             // (refs #337 I6).
             const prefix = `${group.profileId}:`;
-            const groupSelectedBareIds = selectedMonitorIds
-              .filter((id) => id.startsWith(prefix))
-              .map((id) => id.slice(prefix.length));
-            // Each section's "select all" must only replace THIS group's
-            // slice of the shared selection, not every other server's picks
-            // too (MonitorFilterPopoverContent's handleSelectAll replaces
-            // wholesale) - merge back the other groups' ids here.
+            const allGroupTokens = serverGroups.flatMap((g) => g.monitors.map((m) => `${g.profileId}:${m.Monitor.Id}`));
+            // An empty selection shows every server's monitors, so a slice
+            // reads as full until something narrows it; changes merge back
+            // through mergeGroupSelection, which collapses to [] (no filter)
+            // once every server's monitors are picked again.
+            const groupSelectedBareIds = selectedMonitorIds.length === 0
+              ? group.monitors.map((m) => m.Monitor.Id)
+              : selectedMonitorIds.filter((id) => id.startsWith(prefix)).map((id) => id.slice(prefix.length));
             const handleGroupChange = (ids: string[]) => {
-              const others = selectedMonitorIds.filter((id) => !id.startsWith(prefix));
-              onMonitorSelectionChange([...others, ...ids.map((id) => `${prefix}${id}`)]);
+              onMonitorSelectionChange(mergeGroupSelection(selectedMonitorIds, prefix, ids, allGroupTokens));
             };
             return (
               <div key={group.profileId}>
@@ -229,6 +230,7 @@ export function EventsFilterPopover({
                   selectedMonitorIds={groupSelectedBareIds}
                   onSelectionChange={handleGroupChange}
                   idPrefix={`events-${group.profileId}`}
+                  emptyMeansAll={false}
                   headerActions={index === 0 ? headerActions : undefined}
                 />
               </div>

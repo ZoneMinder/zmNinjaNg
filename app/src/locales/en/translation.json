@@ -1436,7 +1436,8 @@
       "scrubber": "Scrub for events",
       "center": "Fit to range",
       "go_now": "Jump to now",
-      "live": "Auto-update on new events"
+      "live": "Auto-update on new events",
+      "alarm_markers": "Show alarm frames as marks on events"
     },
     "live": "Live",
     "cause_filter": "Event Cause",
@@ -1444,7 +1445,10 @@
     "cause_motion": "Motion Detected",
     "cause_continuous": "Continuous",
     "cause_signal": "Signal",
-    "cause_forced": "Forced"
+    "cause_forced": "Forced",
+    "alarm_markers": "Alarm markers",
+    "hide_monitor": "Hide {{name}}",
+    "clear_date_range": "Clear date range"
   },
   "error": {
     "something_went_wrong": "Something went wrong",
