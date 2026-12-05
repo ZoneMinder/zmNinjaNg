@@ -22,9 +22,9 @@ import type { TimelineEvent } from '../../components/timeline/timeline-layout';
 
 const START = Date.UTC(2026, 7, 10, 6, 0, 0);
 
-function ev(id: string, startOffsetS: number): TimelineEvent {
+function ev(id: string, startOffsetS: number, alarmRatio = 0.1): TimelineEvent {
   const startMs = START + startOffsetS * 1000;
-  return { id, monitorId: '1', startMs, endMs: startMs + 600_000, cause: 'Continuous', alarmRatio: 0.1, notes: '' };
+  return { id, monitorId: '1', startMs, endMs: startMs + 600_000, cause: 'Continuous', alarmRatio, notes: '' };
 }
 
 const framesBody = {
@@ -40,8 +40,6 @@ function wrapper({ children }: { children: React.ReactNode }) {
   return React.createElement(QueryClientProvider, { client: queryClient }, children);
 }
 
-const range = { startDate: '2026-08-10T06:00:00Z', endDate: '2026-08-10T07:00:00Z' };
-
 describe('useTimelineAlarmFrames', () => {
   afterEach(() => {
     resetProfileFixture();
@@ -52,27 +50,30 @@ describe('useTimelineAlarmFrames', () => {
     seedProfiles(['a']);
     const client = fakeApiClient({ '/frames/index': framesBody, '/servers.json': { servers: [] } });
     installApiClient(asProfileId('a'), client);
-    const events = [ev('10', 0), ev('11', 600)];
+    // Ids 9 and 13 have no alarm frames, so the range is the alarmed 10..12.
+    const events = [ev('9', -600, 0), ev('10', 0), ev('11', 600), ev('12', 1200, 0.3), ev('13', 1800, 0)];
 
-    const { result } = renderHook(() => useTimelineAlarmFrames({ events, ...range }), { wrapper });
+    const { result } = renderHook(() => useTimelineAlarmFrames({ events }), { wrapper });
 
     expect(result.current.on).toBe(true);
     await waitFor(() =>
-      expect(result.current.events[0].alarms).toEqual([
+      expect(result.current.events[1].alarms).toEqual([
         { ms: START + 1500, score: 40 },
         { ms: START + 30_000, score: 90 },
       ])
     );
-    expect(result.current.events[1].alarms).toBeUndefined();
+    expect(result.current.events[2].alarms).toBeUndefined();
     const framesCall = client.calls.find((c) => c.url.includes('/frames/index'));
-    expect(decodeURIComponent(framesCall?.url ?? '')).toContain('TimeStamp >=:2026-08-10 06:00:00');
+    // Frames are keyed (EventId, FrameId) with no TimeStamp index, so the
+    // query must anchor on EventId or the server scans the whole table.
+    expect(decodeURIComponent(framesCall?.url ?? '')).toContain('/EventId >=:10/EventId <=:12/');
   });
 
   it('remembers the switch per profile when toggled off', () => {
     seedProfiles(['a']);
     installApiClient(asProfileId('a'), fakeApiClient({ '/frames/index': framesBody }));
 
-    const { result } = renderHook(() => useTimelineAlarmFrames({ events: [ev('10', 0)], ...range }), { wrapper });
+    const { result } = renderHook(() => useTimelineAlarmFrames({ events: [ev('10', 0)] }), { wrapper });
     act(() => result.current.toggle());
 
     expect(result.current.on).toBe(false);
@@ -85,7 +86,7 @@ describe('useTimelineAlarmFrames', () => {
     const client = fakeApiClient({ '/frames/index': framesBody, '/servers.json': { servers: [] } });
     installApiClient(asProfileId('a'), client);
 
-    const { result } = renderHook(() => useTimelineAlarmFrames({ events: [ev('10', 0)], ...range }), { wrapper });
+    const { result } = renderHook(() => useTimelineAlarmFrames({ events: [ev('10', 0)] }), { wrapper });
     await new Promise((r) => setTimeout(r, 50));
 
     expect(result.current.events[0].alarms).toBeUndefined();

@@ -138,10 +138,10 @@ export const queryKeys = {
     ['monitor-events-since', profileId, monitorId] as const,
   /** All `timeline-events`-domain queries. Domain prefix for invalidation. */
   timelineEvents: (profileId: MaybeProfileId) => ['timeline-events', profileId] as const,
-  /** A timeline window's alarm frames (refs #622). Under the timeline-events
-   *  prefix so the page's refresh reloads them with the events. */
-  timelineAlarmFrames: (profileId: MaybeProfileId, startDate: string, endDate: string) =>
-    ['timeline-events', profileId, 'alarm-frames', startDate, endDate] as const,
+  /** Alarm frames of a timeline's event id range (refs #622). Under the
+   *  timeline-events prefix so the page's refresh reloads them with the events. */
+  timelineAlarmFrames: (profileId: MaybeProfileId, minEventId: string, maxEventId: string) =>
+    ['timeline-events', profileId, 'alarm-frames', minEventId, maxEventId] as const,
   /** Events for the timeline page (optionally fanned out per monitor). */
   timelineEventsList: (
     profileId: MaybeProfileId,

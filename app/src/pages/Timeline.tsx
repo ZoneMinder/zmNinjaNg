@@ -282,7 +282,7 @@ export default function Timeline() {
       };
     });
   }, [isAllMode, filteredEvents]);
-  const alarmMarkers = useTimelineAlarmFrames({ events: canvasEvents, startDate, endDate });
+  const alarmMarkers = useTimelineAlarmFrames({ events: canvasEvents });
 
   // Canvas time range: fit to actual event extent + "now" (with padding), fall back to filter range
   const { startMs, endMs } = useMemo(() => {

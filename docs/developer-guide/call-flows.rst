@@ -1010,7 +1010,7 @@ injected the instant they arrive.
        Page->>Data: fetch monitors + events for the range
        Data->>ZM: GET events (fan out per monitor if filtered)
        ZM-->>Data: events, transformed to bars
-       Page->>ZM: GET alarm frames for the range (markers on)
+       Page->>ZM: GET alarm frames for the event id range (markers on)
        Data->>Page: live events injected from the store
        Page->>Canvas: viewport + gestures
        Canvas->>Render: paint axis, swimlanes, bars, playhead
@@ -1045,9 +1045,9 @@ injected the instant they arrive.
    · → :doc:`05-component-architecture`
 
 #. **Pin alarm frames.** While the toolbar's alarm markers switch is on,
-   ``useTimelineAlarmFrames`` asks each profile for the range's frames with
-   ``Score >:0`` in one request and attaches each one to its bar at the event
-   start plus the frame's ``Delta``. With the switch off the query is disabled
+   ``useTimelineAlarmFrames`` asks each profile for the frames with
+   ``Score >:0`` of its alarmed events, as one ``EventId`` range request, and
+   attaches each one to its bar at the event start plus the frame's ``Delta``. With the switch off the query is disabled
    and no frames request goes out.
    `source <https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/src/hooks/useTimelineAlarmFrames.ts>`__
    · → :doc:`04-pages-and-views`
