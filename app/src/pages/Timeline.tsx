@@ -30,6 +30,7 @@ import { useTimelineData } from '../hooks/useTimelineData';
 import { useScopedTimelineEvents, type ScopedTimelineEvent } from '../hooks/useScopedTimelineEvents';
 import { useTimelineAlarmFrames } from '../hooks/useTimelineAlarmFrames';
 import { selectedMonitorCount, toggleMonitorSelection } from '../lib/monitor/filters';
+import { useCollapseFullMonitorSelection } from '../hooks/useCollapseFullMonitorSelection';
 import { useProfileScope } from '../hooks/useProfileScope';
 import { useGroupByServerScope } from '../hooks/useGroupByServerScope';
 import { GroupByServerToggle } from '../components/profiles/GroupByServerToggle';
@@ -300,6 +301,7 @@ export default function Timeline() {
     (id: string) => setSelectedMonitorIds(toggleMonitorSelection(selectedMonitorIds, id, allMonitorIds)),
     [selectedMonitorIds, allMonitorIds, setSelectedMonitorIds],
   );
+  useCollapseFullMonitorSelection(selectedMonitorIds, isAllMode ? undefined : allMonitorIds, setSelectedMonitorIds);
 
   // Canvas time range: fit to actual event extent + "now" (with padding), fall back to filter range
   const { startMs, endMs } = useMemo(() => {

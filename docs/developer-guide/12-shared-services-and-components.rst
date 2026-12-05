@@ -2163,7 +2163,12 @@ out any monitor added later. The Events page's grouped-by-server picker passes
 ``emptyMeansAll={false}`` to each server's slice, where empty means none of
 that server's monitors, and merges the slices with ``mergeGroupSelection``,
 which applies the same collapse across servers. The Timeline's row eye button
-calls ``toggleMonitorSelection`` on the same filter.
+calls ``toggleMonitorSelection`` on the same filter. A selection saved before
+this rule can list every id, so the Events and Timeline pages run
+``useCollapseFullMonitorSelection``, which clears such a list once the monitor
+list is complete. It runs only for a single profile: under an aggregate the per-server lists
+load one at a time, and a one-server pick could look like every monitor before
+the rest arrive.
 
 .. code:: tsx
 

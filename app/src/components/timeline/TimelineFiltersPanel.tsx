@@ -20,6 +20,7 @@ import { MonitorFilterPopoverContent } from '../filters/MonitorFilterPopover';
 import { CAUSE_ALL, TIMELINE_CAUSE_OPTIONS } from '../../lib/event/timeline-cause-filter';
 import { formatLocalDateTime } from '../../lib/time';
 import { cn } from '../../lib/utils';
+import { selectedMonitorCount } from '../../lib/monitor/filters';
 import type { MonitorData } from '../../api/types';
 import type { UseTimelineFiltersReturn } from '../../hooks/useTimelineFilters';
 
@@ -98,8 +99,8 @@ export function TimelineFiltersPanel({ filters, startDate, endDate, monitors }: 
                 <Button variant="outline" className="w-full justify-between" data-testid="timeline-monitor-filter">
                   {selectedMonitorIds.length === 0
                     ? t('timeline.all_monitors')
-                    : t('timeline.monitors_selected', { count: selectedMonitorIds.length })}
-                  <Filter className="h-4 w-4 ml-2" />
+                    : t('timeline.monitors_selected', { count: selectedMonitorCount(selectedMonitorIds) })}
+                  <ChevronDown className="h-4 w-4 ml-2 opacity-50" />
                 </Button>
               </PopoverTrigger>
               <PopoverContent className="w-[calc(100vw-2rem)] sm:w-80 max-w-sm">
