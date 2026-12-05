@@ -62,6 +62,10 @@ Grant it in Android settings, not in zmNinjaNg: **Settings > Apps > zmNinjaNg > 
 
 If your device has no such toggle anywhere in its settings, this is not your problem, work through the checklist above instead.
 
+### macOS desktop: "Connection failed" on a local server, but a remote URL works
+
+macOS asks for permission the first time zmNinjaNg reaches a device on your local network. If you click **Don't Allow**, requests to LAN addresses fail at once, while remote servers and connections over a VPN still work. Turn it back on in **System Settings > Privacy & Security > Local Network** by enabling zmNinjaNg, then quit and reopen the app.
+
 ### The app connects but shows no monitors
 
 - Check that your ZoneMinder user has permission to view monitors
