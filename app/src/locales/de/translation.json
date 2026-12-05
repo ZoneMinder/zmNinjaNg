@@ -1436,7 +1436,8 @@
       "scrubber": "Scrub für Ereignisse",
       "center": "An Bereich anpassen",
       "go_now": "Zu Jetzt springen",
-      "live": "Bei neuen Ereignissen aktualisieren"
+      "live": "Bei neuen Ereignissen aktualisieren",
+      "alarm_markers": "Alarm-Frames als Markierungen auf Ereignissen zeigen"
     },
     "live": "Live",
     "cause_filter": "Ursache",
@@ -1444,7 +1445,10 @@
     "cause_motion": "Bewegung erkannt",
     "cause_continuous": "Kontinuierlich",
     "cause_signal": "Signal",
-    "cause_forced": "Erzwungen"
+    "cause_forced": "Erzwungen",
+    "alarm_markers": "Alarmmarkierungen",
+    "hide_monitor": "{{name}} ausblenden",
+    "clear_date_range": "Zeitraum löschen"
   },
   "error": {
     "something_went_wrong": "Etwas ist schief gelaufen",

@@ -10,7 +10,7 @@ import {
 
 import {
   LAYOUT,
-  getRowY,
+  rowGeometry,
   getMonitorColor,
   timeToX,
   type TimelineEvent,
@@ -25,6 +25,7 @@ import {
 } from '../../lib/format-date-time';
 
 import { TIMELINE } from '../../lib/zmninja-ng-constants';
+import { alarmTicks } from './alarm-ticks';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -41,6 +42,9 @@ export interface RenderViewport {
 export interface MonitorRow {
   id: string;
   name: string;
+  /** The id the monitor filter stores for this row: the bare ZoneMinder id,
+   *  also in All mode where `id` is a composite key. */
+  filterId: string;
   /** All mode only: the owning profile's display name, for a chip in the
    *  monitor label sidebar (HTML overlay, not drawn on the canvas itself). */
   profileChip?: string;
@@ -328,14 +332,16 @@ export function drawSwimlanes(
   monitors: MonitorRow[],
   viewport: RenderViewport,
   colors: ThemeColors,
+  heights?: number[],
 ): void {
   const { dpr, width } = viewport;
-  const rowH = LAYOUT.rowHeight * dpr;
+  const geo = rowGeometry(monitors.length, heights);
 
   ctx.save();
 
   for (let i = 0; i < monitors.length; i++) {
-    const y = getRowY(i) * dpr;
+    const y = geo.tops[i] * dpr;
+    const rowH = geo.heights[i] * dpr;
 
     // Alternating background
     if (i % 2 === 1) {
@@ -406,9 +412,10 @@ export function drawEvents(
   viewport: RenderViewport,
   hoveredEventId: string | null,
   nowMs?: number,
+  heights?: number[],
 ): void {
   const { dpr, startMs, endMs, width } = viewport;
-  const rowH = LAYOUT.rowHeight * dpr;
+  const geo = rowGeometry(monitorIds.length, heights);
   const pad = LAYOUT.eventPadding * dpr;
   const minW = LAYOUT.eventMinWidth * dpr;
   const cornerRadius = 3 * dpr;
@@ -438,9 +445,11 @@ export function drawEvents(
     let barW = x2 - x1;
     if (barW < minW) barW = minW;
 
-    const rowTop = getRowY(rowIdx) * dpr;
+    const rowTop = geo.tops[rowIdx] * dpr;
     const barY = rowTop + pad;
-    const barH = rowH - pad * 2;
+    const barH = geo.heights[rowIdx] * dpr - pad * 2;
+    // A collapsing row too short to hold a bar draws none.
+    if (barH <= 0) continue;
 
     const color = getMonitorColor(rowIdx);
     const isHovered = event.id === hoveredEventId;
@@ -455,8 +464,24 @@ export function drawEvents(
 
     // Bar fill
     drawRoundedRect(ctx, x1, barY, barW, barH, cornerRadius);
-    ctx.fillStyle = isHovered ? color : withAlpha(color, 0.85);
+    ctx.fillStyle = withAlpha(color, event.subdued ? TIMELINE.subduedBarAlpha : isHovered ? 1 : 0.85);
     ctx.fill();
+
+    // Alarm markers, one tick per alarmed pixel, stronger for higher scores
+    // (refs #622): monitor-coloured on a subdued bar, black on a normal one.
+    if (event.alarms?.length) {
+      const shadow = ctx.shadowBlur;
+      ctx.shadowBlur = 0;
+      const tickW = Math.max(1, 1.5 * dpr);
+      const { alarmTickMinAlpha: min, alarmTickMaxAlpha: max, alarmTickBrightMinAlpha: brightMin } = TIMELINE;
+      for (const tick of alarmTicks(event.alarms, viewport)) {
+        ctx.fillStyle = event.subdued
+          ? withAlpha(color, brightMin + (1 - brightMin) * tick.strength)
+          : `rgba(0,0,0,${min + (max - min) * tick.strength})`;
+        ctx.fillRect(tick.x * dpr - tickW / 2, barY, tickW, barH);
+      }
+      ctx.shadowBlur = shadow;
+    }
 
     // Pulse halo for newly arrived live events (fade-out over TIMELINE.pulseDurationMs)
     if (nowMs !== undefined && event.arrivedAt !== undefined) {
@@ -654,6 +679,7 @@ export function renderTimeline(
   playheadMs: number | null | undefined,
   fmt: FormatSettings,
   nowMs?: number,
+  heights?: number[],
 ): void {
   const { dpr, width, height } = viewport;
   const w = width * dpr;
@@ -668,9 +694,9 @@ export function renderTimeline(
   ctx.fillRect(0, 0, w, h);
 
   // Draw layers in order
-  drawSwimlanes(ctx, monitors, viewport, colors);
+  drawSwimlanes(ctx, monitors, viewport, colors, heights);
   drawTimeAxis(ctx, viewport, colors, fmt);
-  drawEvents(ctx, events, monitorIds, viewport, hoveredEventId, nowMs);
+  drawEvents(ctx, events, monitorIds, viewport, hoveredEventId, nowMs, heights);
   drawCurrentTime(ctx, viewport, colors);
   if (playheadMs != null) {
     drawPlayhead(ctx, viewport, playheadMs);

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mapWithConcurrency } from '../async-pool';
+import { createLimiter, mapWithConcurrency } from '../async-pool';
 
 describe('mapWithConcurrency', () => {
   it('preserves input order in the results', async () => {
@@ -33,5 +33,37 @@ describe('mapWithConcurrency', () => {
       inFlight--;
     });
     expect(peak).toBe(1);
+  });
+});
+
+describe('createLimiter', () => {
+  it('keeps at most n tasks in flight across separate callers, and runs them all', async () => {
+    const limit = createLimiter(2);
+    let inFlight = 0;
+    let peak = 0;
+    const releases: Array<() => void> = [];
+    const task = (v: number) => limit(async () => {
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      await new Promise<void>((r) => releases.push(r));
+      inFlight--;
+      return v;
+    });
+
+    const all = Promise.all([task(1), task(2), task(3), task(4)]);
+    await Promise.resolve();
+    expect(releases).toHaveLength(2);
+    while (releases.length) {
+      releases.shift()!();
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    expect(await all).toEqual([1, 2, 3, 4]);
+    expect(peak).toBe(2);
+  });
+
+  it('frees the slot when a task rejects', async () => {
+    const limit = createLimiter(1);
+    await expect(limit(() => Promise.reject(new Error('boom')))).rejects.toThrow('boom');
+    expect(await limit(async () => 'next')).toBe('next');
   });
 });

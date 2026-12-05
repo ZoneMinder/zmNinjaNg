@@ -9,7 +9,7 @@ import { useEffect, useMemo, useCallback, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Card, CardContent } from '../components/ui/card';
 import { Button } from '../components/ui/button';
-import { FilterX, Clock } from 'lucide-react';
+import { Clock } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../lib/query/query-keys';
 import { useCurrentProfile } from '../hooks/useCurrentProfile';
@@ -28,6 +28,9 @@ import { NotificationBadge } from '../components/NotificationBadge';
 import { useTimelineFilters } from '../hooks/useTimelineFilters';
 import { useTimelineData } from '../hooks/useTimelineData';
 import { useScopedTimelineEvents, type ScopedTimelineEvent } from '../hooks/useScopedTimelineEvents';
+import { useTimelineAlarmFrames } from '../hooks/useTimelineAlarmFrames';
+import { selectedMonitorCount, toggleMonitorSelection } from '../lib/monitor/filters';
+import { useCollapseFullMonitorSelection } from '../hooks/useCollapseFullMonitorSelection';
 import { useProfileScope } from '../hooks/useProfileScope';
 import { useGroupByServerScope } from '../hooks/useGroupByServerScope';
 import { GroupByServerToggle } from '../components/profiles/GroupByServerToggle';
@@ -176,6 +179,13 @@ export default function Timeline() {
   const isLoading = isAllMode ? scoped.isLoading : single.isLoading;
   const eventIds = isAllMode ? scoped.eventIds : single.eventIds;
   const allTimelineEvents: TimelineEvent[] = isAllMode ? scoped.events : single.allTimelineEvents;
+  // Apply the monitor selection to what is already loaded, so hiding a row
+  // takes effect at once instead of after the refetch its new filter starts.
+  const selectedEvents = useMemo(() => {
+    if (selectedMonitorIds.length === 0) return allTimelineEvents;
+    const picked = new Set(selectedMonitorIds);
+    return allTimelineEvents.filter((ev) => picked.has(ev.monitorId));
+  }, [allTimelineEvents, selectedMonitorIds]);
   // Every profile in scope failed and none ever produced an event: distinct
   // from "no events in range" (refs #337, same suppression semantics as the
   // Monitors/Events all-failed state).
@@ -218,7 +228,7 @@ export default function Timeline() {
     setCategory: setDetectionCategory,
     counts: detectionCounts,
     filteredEvents,
-  } = useDetectionCategories(allTimelineEvents);
+  } = useDetectionCategories(selectedEvents);
 
   // Build MonitorRow[] for canvas: only monitors that have events in the filtered set.
   // All mode keys rows by the composite `${profileId}:${monitorId}` - a bare
@@ -243,8 +253,8 @@ export default function Timeline() {
           const firstOfServer = s.profileId !== lastProfileId;
           lastProfileId = s.profileId;
           rows.push(groupByServer
-            ? { id: key, name: s.item.Monitor.Name, profileChip: firstOfServer ? s.profileName : undefined, serverStart: firstOfServer && rows.length > 0 }
-            : { id: key, name: s.item.Monitor.Name, profileChip: s.profileName });
+            ? { id: key, filterId: s.item.Monitor.Id, name: s.item.Monitor.Name, profileChip: firstOfServer ? s.profileName : undefined, serverStart: firstOfServer && rows.length > 0 }
+            : { id: key, filterId: s.item.Monitor.Id, name: s.item.Monitor.Name, profileChip: s.profileName });
         }
       }
       return rows;
@@ -256,7 +266,7 @@ export default function Timeline() {
     for (const { Monitor } of single.enabledMonitors) {
       if (activeIds.has(Monitor.Id) && !seen.has(Monitor.Id)) {
         seen.add(Monitor.Id);
-        rows.push({ id: Monitor.Id, name: Monitor.Name });
+        rows.push({ id: Monitor.Id, filterId: Monitor.Id, name: Monitor.Name });
       }
     }
     return rows;
@@ -281,6 +291,24 @@ export default function Timeline() {
       };
     });
   }, [isAllMode, filteredEvents]);
+  const alarmMarkers = useTimelineAlarmFrames({ events: canvasEvents });
+
+  // The filter panel's Clear: every filter off, last 24 h.
+  const clearAllFilters = useCallback(() => {
+    filters.clearFilters();
+    filters.setActiveQuickRange(null);
+    setDefaultDates(lastDay());
+  }, [filters]);
+
+  // A row's eye button takes its monitor out of the filter (hiding the last
+  // one leaves none selected).
+  const allMonitorIds = useMemo(() => enabledMonitors.map((m) => m.Monitor.Id), [enabledMonitors]);
+  const { setSelectedMonitorIds } = filters;
+  const handleHideMonitor = useCallback(
+    (id: string) => setSelectedMonitorIds(toggleMonitorSelection(selectedMonitorIds, id, allMonitorIds)),
+    [selectedMonitorIds, allMonitorIds, setSelectedMonitorIds],
+  );
+  useCollapseFullMonitorSelection(selectedMonitorIds, isAllMode ? undefined : allMonitorIds, setSelectedMonitorIds);
 
   // Canvas time range: fit to actual event extent + "now" (with padding), fall back to filter range
   const { startMs, endMs } = useMemo(() => {
@@ -431,16 +459,12 @@ export default function Timeline() {
           </div>
           <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 hidden sm:block">
             <span className="hidden sm:inline">{t('timeline.subtitle')}</span>
-            {selectedMonitorIds.length > 0 && ` (${t('timeline.cameras_selected', { count: selectedMonitorIds.length })})`}
+            {selectedMonitorIds.length > 0 && ` (${t('timeline.cameras_selected', { count: selectedMonitorCount(selectedMonitorIds) })})`}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <GroupByServerToggle setting="eventsGroupByServer" testId="timeline-group-by-server" className="h-8 w-8 sm:h-9 sm:w-9" />
           <NinjiiToolbarButton />
-          <Button onClick={() => { filters.clearFilters(); filters.setActiveQuickRange(null); setDefaultDates(lastDay()); }} variant="outline" size="sm" className="h-8 sm:h-9" data-testid="timeline-clear-button">
-            <FilterX className="h-4 w-4 sm:mr-2" />
-            <span className="hidden sm:inline">{t('common.clear')}</span>
-          </Button>
         </div>
       </div>
 
@@ -477,6 +501,7 @@ export default function Timeline() {
         startDate={startDate}
         endDate={endDate}
         monitors={enabledMonitors}
+        onClear={clearAllFilters}
       />
 
       {/* Detection Filter Tabs */}
@@ -517,6 +542,8 @@ export default function Timeline() {
               <TimelineToolbar
                 scrollPadOn={showScrollPad}
                 onToggleScrollPad={toggleScrollPad}
+                alarmMarkersOn={alarmMarkers.on}
+                onToggleAlarmMarkers={alarmMarkers.toggle}
                 brushMode={brushMode}
                 liveMode={liveMode}
                 onToggleBrush={() => setBrushMode((b) => !b)}
@@ -529,7 +556,7 @@ export default function Timeline() {
               <div ref={canvasAreaRef}>
               <TimelineCanvas
                 monitors={monitorRows}
-                events={canvasEvents}
+                events={alarmMarkers.events}
                 startMs={startMs}
                 endMs={endMs}
                 viewportAction={viewportAction}
@@ -540,6 +567,7 @@ export default function Timeline() {
                 initialScrubberState={initialScrubberState}
                 brushMode={brushMode}
                 liveMode={liveMode}
+                onHideMonitor={handleHideMonitor}
               />
               </div>
               {showScrollPad && <ScrollPad targetRef={canvasAreaRef} />}

@@ -21,7 +21,7 @@ Events are drawn as colored bars on a horizontal time axis. Each monitor gets it
 ```{figure} ../_static/img/screens/timeline/toolbar.jpg
 :align: center
 :width: 348px
-:alt: The timeline toolbar, with scroll pad, zoom in, zoom out, brush, live, center, go to now and help buttons
+:alt: The timeline toolbar, with scroll pad, zoom in, zoom out, brush, alarm markers, live, center, go to now and help buttons
 
 The timeline toolbar
 ```
@@ -32,6 +32,21 @@ on a tablet there can be nothing left to swipe. The up/down arrows in the toolba
 put a column of scroll buttons on the right edge: jump to the top, up one screen,
 down one screen, and jump to the bottom. The choice is remembered for that
 server.
+
+The siren button turns alarm markers on and off. While it's on (the default),
+each event bar gets a tick at every moment ZoneMinder scored a frame above 0,
+and a higher score draws a stronger tick. That matters most with continuous
+recording, where back-to-back events fill the whole row and the bars alone
+don't show when motion happened. So while the markers are on, Continuous events
+are drawn faded and their ticks in the monitor's colour, and only the alarms
+stand out. Other events keep their colour and get dark ticks. On a busy server
+the markers fill in over a few seconds, newest events first. Turn it off and the app stops asking
+ZoneMinder for the alarm frames, which saves a request per refresh on a busy
+server. The choice is remembered for that server.
+
+The eye button at the start of each row hides that monitor. The row collapses
+straight away and the rows below slide up. It's the same as unticking the
+monitor in the **Monitors** filter below, which is where you bring it back.
 
 In a {doc}`profiles` group, each monitor's row carries a chip naming its
 server, and the rows run one server after another. The stacking button in the
@@ -44,14 +59,14 @@ button shares its on/off state with the one on Events and the Dashboard.
 ```{figure} ../_static/img/screens/timeline/filters.jpg
 :align: center
 :width: 360px
-:alt: The Timeline Filters panel with start and end dates, a monitor picker, Event Cause, Only Detected Objects and quick ranges
+:alt: The Timeline Filters panel with start and end dates, a monitor picker, Event Cause, Only Detected Objects, quick ranges and a Clear button
 
 The Timeline Filters panel
 ```
 
-Open the **Filters** panel at the top of the page to narrow what the timeline shows. Filter selections are saved per profile.
+Open the **Filters** panel at the top of the page to narrow what the timeline shows. Filter selections are saved per profile. **Clear**, on the panel's header row next to **Filters**, turns every filter off and goes back to the last 24 hours. The **X** after the quick range buttons clears only the date range, and keeps your monitor and cause choices.
 
-- **Date range** and **Monitors**: limit events to a time window and to specific cameras.
+- **Date range** and **Monitors**: limit events to a time window and to specific cameras. **All** in the monitor picker means no monitor filter, and unticking it selects no monitors, as on Events.
 - **Detected objects only**: show only events whose notes contain object-detection results.
 - **Event Cause**: filter by why ZoneMinder recorded the event.
   - **All Causes**: no filtering (default).

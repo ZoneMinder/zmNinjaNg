@@ -110,7 +110,7 @@ describe('TimelineScrubber owning-profile wiring (refs #337 Task 2/3)', () => {
     render(
       <TimelineScrubber
         events={[collisionEvent]}
-        monitors={[{ id: 'profile-b:7', name: 'Back Door' }]}
+        monitors={[{ id: 'profile-b:7', filterId: 'profile-b:7', name: 'Back Door' }]}
         viewStartMs={0}
         viewEndMs={1000}
         onPlayheadChange={vi.fn()}
@@ -136,7 +136,7 @@ describe('TimelineScrubber owning-profile wiring (refs #337 Task 2/3)', () => {
     render(
       <TimelineScrubber
         events={[collisionEvent]}
-        monitors={[{ id: 'profile-b:7', name: 'Back Door' }]}
+        monitors={[{ id: 'profile-b:7', filterId: 'profile-b:7', name: 'Back Door' }]}
         viewStartMs={0}
         viewEndMs={1000}
         onPlayheadChange={vi.fn()}
@@ -155,7 +155,7 @@ describe('TimelineScrubber owning-profile wiring (refs #337 Task 2/3)', () => {
     render(
       <TimelineScrubber
         events={[{ id: 'e1', monitorId: '7', startMs: 400, endMs: 600, cause: 'Motion', alarmRatio: 0, notes: '' }]}
-        monitors={[{ id: '7', name: 'Front Door' }]}
+        monitors={[{ id: '7', filterId: '7', name: 'Front Door' }]}
         viewStartMs={0}
         viewEndMs={1000}
         onPlayheadChange={vi.fn()}

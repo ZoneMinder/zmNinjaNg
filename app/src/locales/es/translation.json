@@ -1436,7 +1436,8 @@
       "scrubber": "Scrub para eventos",
       "center": "Ajustar al rango",
       "go_now": "Ir a ahora",
-      "live": "Actualizar con nuevos eventos"
+      "live": "Actualizar con nuevos eventos",
+      "alarm_markers": "Mostrar fotogramas de alarma como marcas en eventos"
     },
     "live": "Vivo",
     "cause_filter": "Causa",
@@ -1444,7 +1445,10 @@
     "cause_motion": "Movimiento detectado",
     "cause_continuous": "Continuo",
     "cause_signal": "Señal",
-    "cause_forced": "Forzado"
+    "cause_forced": "Forzado",
+    "alarm_markers": "Marcas de alarma",
+    "hide_monitor": "Ocultar {{name}}",
+    "clear_date_range": "Borrar intervalo de fechas"
   },
   "error": {
     "something_went_wrong": "Algo salió mal",

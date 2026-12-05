@@ -10,11 +10,14 @@ import { useTimelineGestures } from './useTimelineGestures';
 import { renderTimeline, type MonitorRow, type RenderViewport } from './timeline-renderer';
 import { hitTest } from './timeline-hit-test';
 import { canvasHeight, LAYOUT, getMonitorColor, type TimelineEvent } from './timeline-layout';
+import { useRowCollapse } from './row-collapse';
 import { TimelineScrubber, type ScrubberState } from './TimelineScrubber';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
 import { useBandwidthSettings } from '../../hooks/useBandwidthSettings';
 import { TIMELINE } from '../../lib/zmninja-ng-constants';
 import { cn } from '../../lib/utils';
+import { useTranslation } from 'react-i18next';
+import { Eye } from 'lucide-react';
 
 /**
  * One-shot viewport actions:
@@ -59,6 +62,9 @@ interface TimelineCanvasProps {
   brushMode?: boolean;
   /** When true, prop changes to startMs/endMs won't reset the viewport. */
   liveMode?: boolean;
+  /** Hide a row's monitor (takes it out of the monitor filter). Undefined
+   *  disables the eye buttons, e.g. when only one monitor is left. */
+  onHideMonitor?: (filterId: string) => void;
 }
 
 const TimelineCanvasInner = ({
@@ -74,7 +80,9 @@ const TimelineCanvasInner = ({
   initialScrubberState,
   brushMode,
   liveMode,
+  onHideMonitor,
 }: TimelineCanvasProps) => {
+  const { t } = useTranslation();
   const { formatSettings } = useDateTimeFormat();
   const containerRef = useRef<HTMLDivElement>(null);
   const scrubberWrapRef = useRef<HTMLDivElement>(null);
@@ -165,8 +173,10 @@ const TimelineCanvasInner = ({
 
   // Stable identity across re-renders (hover/playhead/now-tick) that don't
   // change the monitors list itself; keeps handleHover/handleClick stable.
-  const monitorIds = useMemo(() => monitors.map((m) => m.id), [monitors]);
-  const height = canvasHeight(monitors.length);
+  // Rows to draw: the monitors, plus a hidden one still collapsing (row-collapse.ts).
+  const { rows, heights } = useRowCollapse(monitors);
+  const monitorIds = useMemo(() => rows.map((m) => m.id), [rows]);
+  const height = canvasHeight(rows.length, heights);
 
   // Gesture callbacks
   const handlePan = useCallback(
@@ -185,11 +195,11 @@ const TimelineCanvasInner = ({
         startMs: viewport.startMs,
         endMs: viewport.endMs,
         canvasWidth: containerWidth,
-      });
+      }, heights);
       setHoveredEventId(hit?.id ?? null);
       onEventHover(hit, x, y);
     },
-    [events, monitorIds, viewport.startMs, viewport.endMs, containerWidth, onEventHover],
+    [events, monitorIds, heights, viewport.startMs, viewport.endMs, containerWidth, onEventHover],
   );
 
   const handleHoverEnd = useCallback(() => {
@@ -203,10 +213,10 @@ const TimelineCanvasInner = ({
         startMs: viewport.startMs,
         endMs: viewport.endMs,
         canvasWidth: containerWidth,
-      });
+      }, heights);
       if (hit) onEventClick(hit);
     },
-    [events, monitorIds, viewport.startMs, viewport.endMs, containerWidth, onEventClick],
+    [events, monitorIds, heights, viewport.startMs, viewport.endMs, containerWidth, onEventClick],
   );
 
   const handleBrushZoom = useCallback(
@@ -276,7 +286,7 @@ const TimelineCanvasInner = ({
     };
 
     const paintFrame = () => {
-      renderTimeline(ctx, canvas, monitors, events, monitorIds, renderVp, hoveredEventId, playheadMs, formatSettings, liveMode ? Date.now() : undefined);
+      renderTimeline(ctx, canvas, rows, events, monitorIds, renderVp, hoveredEventId, playheadMs, formatSettings, liveMode ? Date.now() : undefined, heights);
 
       // Draw brush selection overlay
       if (brushSelection) {
@@ -362,16 +372,27 @@ const TimelineCanvasInner = ({
         style={{ top: scrubberHeight + LAYOUT.headerHeight }}
         data-testid="timeline-monitor-labels"
       >
-        {monitors.map((monitor, index) => (
+        {rows.map((monitor, index) => (
           <div
             key={monitor.id}
-            className={cn('flex items-center gap-1.5 pl-2 pr-4 pointer-events-auto', monitor.serverStart && 'border-t border-border')}
+            className={cn('flex items-center gap-1.5 pl-2 pr-4 pointer-events-auto overflow-hidden', monitor.serverStart && 'border-t border-border')}
             style={{
-              height: LAYOUT.rowHeight,
+              height: heights?.[index] ?? LAYOUT.rowHeight,
               background: 'linear-gradient(to right, hsl(var(--background)) 70%, transparent)',
             }}
             title={monitor.name}
           >
+            <button
+              type="button"
+              className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-40 disabled:hover:text-muted-foreground"
+              onClick={() => onHideMonitor?.(monitor.filterId)}
+              disabled={!onHideMonitor}
+              title={t('timeline.hide_monitor', { name: monitor.name })}
+              aria-label={t('timeline.hide_monitor', { name: monitor.name })}
+              data-testid={`timeline-row-hide-${monitor.id}`}
+            >
+              <Eye className="h-3.5 w-3.5" />
+            </button>
             <span
               className="h-2 w-2 rounded-full shrink-0"
               style={{ backgroundColor: getMonitorColor(index) }}

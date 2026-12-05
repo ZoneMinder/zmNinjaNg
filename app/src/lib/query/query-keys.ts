@@ -138,6 +138,12 @@ export const queryKeys = {
     ['monitor-events-since', profileId, monitorId] as const,
   /** All `timeline-events`-domain queries. Domain prefix for invalidation. */
   timelineEvents: (profileId: MaybeProfileId) => ['timeline-events', profileId] as const,
+  /** Alarm frames of one block of event ids (refs #622). Deliberately outside
+   *  the timeline-events prefix: frames of a finished event never change, so
+   *  the page's refresh must not refetch them. `signature` changes when an
+   *  event in the block gains alarm frames, which is what refetches it. */
+  timelineAlarmFrames: (profileId: MaybeProfileId, bucket: number, signature: string) =>
+    ['timeline-alarm-frames', profileId, bucket, signature] as const,
   /** Events for the timeline page (optionally fanned out per monitor). */
   timelineEventsList: (
     profileId: MaybeProfileId,

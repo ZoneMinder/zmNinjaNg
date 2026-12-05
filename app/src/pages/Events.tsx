@@ -18,6 +18,7 @@ import { useCurrentProfile, useProfileById } from '../hooks/useCurrentProfile';
 import { useProfileScope } from '../hooks/useProfileScope';
 import { useScopedEvents } from '../hooks/useScopedEvents';
 import { useScopedMonitors } from '../hooks/useScopedMonitors';
+import { useCollapseFullMonitorSelection } from '../hooks/useCollapseFullMonitorSelection';
 import { useProfileStore } from '../stores/profile';
 import { useAuthSlice } from '../stores/auth';
 import { useFreshAccessToken } from '../hooks/useFreshAccessToken';
@@ -164,6 +165,13 @@ export default function Events() {
 
   // All monitors (for filter popover display)
   const allMonitors = monitorsData?.monitors || [];
+  // A saved list naming every monitor turns back into All; single mode only,
+  // where this one query is the complete list (useCollapseFullMonitorSelection).
+  const allMonitorIds = useMemo(
+    () => (isAllMode || !monitorsData ? undefined : monitorsData.monitors.map((m) => m.Monitor.Id)),
+    [isAllMode, monitorsData],
+  );
+  useCollapseFullMonitorSelection(selectedMonitorIds, allMonitorIds, setSelectedMonitorIds);
 
   // Monitors filtered by group (for filter popover when group is active).
   // Group filter is current-profile-scoped and skipped in All mode (see
