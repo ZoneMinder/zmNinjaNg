@@ -1446,7 +1446,8 @@
     "cause_continuous": "Continuo",
     "cause_signal": "Segnale",
     "cause_forced": "Forzato",
-    "alarm_markers": "Indicatori di allarme"
+    "alarm_markers": "Indicatori di allarme",
+    "hide_monitor": "Nascondi {{name}}"
   },
   "error": {
     "something_went_wrong": "Qualcosa è andato storto",

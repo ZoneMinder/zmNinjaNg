@@ -29,6 +29,7 @@ import { useTimelineFilters } from '../hooks/useTimelineFilters';
 import { useTimelineData } from '../hooks/useTimelineData';
 import { useScopedTimelineEvents, type ScopedTimelineEvent } from '../hooks/useScopedTimelineEvents';
 import { useTimelineAlarmFrames } from '../hooks/useTimelineAlarmFrames';
+import { toggleMonitorSelection } from '../lib/monitor/filters';
 import { useProfileScope } from '../hooks/useProfileScope';
 import { useGroupByServerScope } from '../hooks/useGroupByServerScope';
 import { GroupByServerToggle } from '../components/profiles/GroupByServerToggle';
@@ -244,8 +245,8 @@ export default function Timeline() {
           const firstOfServer = s.profileId !== lastProfileId;
           lastProfileId = s.profileId;
           rows.push(groupByServer
-            ? { id: key, name: s.item.Monitor.Name, profileChip: firstOfServer ? s.profileName : undefined, serverStart: firstOfServer && rows.length > 0 }
-            : { id: key, name: s.item.Monitor.Name, profileChip: s.profileName });
+            ? { id: key, filterId: s.item.Monitor.Id, name: s.item.Monitor.Name, profileChip: firstOfServer ? s.profileName : undefined, serverStart: firstOfServer && rows.length > 0 }
+            : { id: key, filterId: s.item.Monitor.Id, name: s.item.Monitor.Name, profileChip: s.profileName });
         }
       }
       return rows;
@@ -257,7 +258,7 @@ export default function Timeline() {
     for (const { Monitor } of single.enabledMonitors) {
       if (activeIds.has(Monitor.Id) && !seen.has(Monitor.Id)) {
         seen.add(Monitor.Id);
-        rows.push({ id: Monitor.Id, name: Monitor.Name });
+        rows.push({ id: Monitor.Id, filterId: Monitor.Id, name: Monitor.Name });
       }
     }
     return rows;
@@ -283,6 +284,16 @@ export default function Timeline() {
     });
   }, [isAllMode, filteredEvents]);
   const alarmMarkers = useTimelineAlarmFrames({ events: canvasEvents });
+
+  // A row's eye button takes its monitor out of the filter. Hiding the last
+  // selected monitor would leave the empty selection, which means all.
+  const allMonitorIds = useMemo(() => enabledMonitors.map((m) => m.Monitor.Id), [enabledMonitors]);
+  const { setSelectedMonitorIds } = filters;
+  const handleHideMonitor = useCallback(
+    (id: string) => setSelectedMonitorIds(toggleMonitorSelection(selectedMonitorIds, id, allMonitorIds)),
+    [selectedMonitorIds, allMonitorIds, setSelectedMonitorIds],
+  );
+  const canHideMonitor = selectedMonitorIds.length !== 1 && allMonitorIds.length > 1;
 
   // Canvas time range: fit to actual event extent + "now" (with padding), fall back to filter range
   const { startMs, endMs } = useMemo(() => {
@@ -544,6 +555,7 @@ export default function Timeline() {
                 initialScrubberState={initialScrubberState}
                 brushMode={brushMode}
                 liveMode={liveMode}
+                onHideMonitor={canHideMonitor ? handleHideMonitor : undefined}
               />
               </div>
               {showScrollPad && <ScrollPad targetRef={canvasAreaRef} />}

@@ -311,3 +311,37 @@ Then('an alarm frame request should be made', async () => {
   if (!hasTimelineEvents) return;
   await expect.poll(() => alarmFrameRequests.length, { timeout: testConfig.timeouts.pageLoad }).toBeGreaterThan(0);
 });
+
+// Row eye button (refs #622): hiding a row is the same as unticking that
+// monitor in the filter, so the row goes and the filter shows it unticked.
+let hiddenMonitorName = '';
+let rowsBeforeHide = 0;
+
+When('I hide the first monitor row on the timeline', async ({ page }) => {
+  if (!hasTimelineEvents) return;
+  const labels = page.getByTestId('timeline-monitor-labels');
+  const rows = labels.locator(':scope > div');
+  rowsBeforeHide = await rows.count();
+  if (rowsBeforeHide < 2) {
+    log.info('E2E: Fewer than two monitor rows, hide steps will be skipped', { component: 'e2e' });
+    return;
+  }
+  hiddenMonitorName = (await rows.first().getAttribute('title')) ?? '';
+  await rows.first().locator('[data-testid^="timeline-row-hide-"]').click();
+});
+
+Then('that monitor should no longer have a timeline row', async ({ page }) => {
+  if (!hasTimelineEvents || rowsBeforeHide < 2) return;
+  const labels = page.getByTestId('timeline-monitor-labels');
+  await expect(labels.locator(`:scope > div[title="${hiddenMonitorName}"]`)).toHaveCount(0);
+  await expect(labels.locator(':scope > div')).toHaveCount(rowsBeforeHide - 1);
+});
+
+Then('the timeline monitor filter should leave out that monitor', async ({ page }) => {
+  if (!hasTimelineEvents || rowsBeforeHide < 2) return;
+  await ensureTimelineFiltersOpen(page);
+  await page.getByTestId('timeline-monitor-filter').click();
+  const escaped = hiddenMonitorName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const row = page.getByRole('checkbox', { name: new RegExp(escaped) });
+  await expect(row).toHaveAttribute('data-state', 'unchecked');
+});

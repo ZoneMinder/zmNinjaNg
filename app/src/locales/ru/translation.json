@@ -1476,7 +1476,8 @@
     "cause_continuous": "Непрерывно",
     "cause_signal": "Сигнал",
     "cause_forced": "Принудительно",
-    "alarm_markers": "Метки тревоги"
+    "alarm_markers": "Метки тревоги",
+    "hide_monitor": "Скрыть {{name}}"
   },
   "error": {
     "something_went_wrong": "Что-то пошло не так",

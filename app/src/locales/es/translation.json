@@ -1446,7 +1446,8 @@
     "cause_continuous": "Continuo",
     "cause_signal": "Señal",
     "cause_forced": "Forzado",
-    "alarm_markers": "Marcas de alarma"
+    "alarm_markers": "Marcas de alarma",
+    "hide_monitor": "Ocultar {{name}}"
   },
   "error": {
     "something_went_wrong": "Algo salió mal",

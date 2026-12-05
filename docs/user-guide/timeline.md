@@ -44,6 +44,11 @@ the markers fill in over a few seconds, newest events first. Turn it off and the
 ZoneMinder for the alarm frames, which saves a request per refresh on a busy
 server. The choice is remembered for that server.
 
+The eye button at the start of each row hides that monitor. It's the same as
+unticking it in the **Monitors** filter below, which is where you bring it back.
+The button is greyed out on the last monitor left, since an empty filter would
+mean all monitors again.
+
 In a {doc}`profiles` group, each monitor's row carries a chip naming its
 server, and the rows run one server after another. The stacking button in the
 header (the layers icon) names each server once, on its first row, with a rule
@@ -62,7 +67,7 @@ The Timeline Filters panel
 
 Open the **Filters** panel at the top of the page to narrow what the timeline shows. Filter selections are saved per profile.
 
-- **Date range** and **Monitors**: limit events to a time window and to specific cameras.
+- **Date range** and **Monitors**: limit events to a time window and to specific cameras. **All** in the monitor picker means no monitor filter, as on Events.
 - **Detected objects only**: show only events whose notes contain object-detection results.
 - **Event Cause**: filter by why ZoneMinder recorded the event.
   - **All Causes**: no filtering (default).

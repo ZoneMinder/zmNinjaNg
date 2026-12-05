@@ -1446,7 +1446,8 @@
     "cause_continuous": "Kontinuierlich",
     "cause_signal": "Signal",
     "cause_forced": "Erzwungen",
-    "alarm_markers": "Alarmmarkierungen"
+    "alarm_markers": "Alarmmarkierungen",
+    "hide_monitor": "{{name}} ausblenden"
   },
   "error": {
     "something_went_wrong": "Etwas ist schief gelaufen",

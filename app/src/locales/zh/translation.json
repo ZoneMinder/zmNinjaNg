@@ -1446,7 +1446,8 @@
     "cause_continuous": "连续录制",
     "cause_signal": "信号",
     "cause_forced": "强制",
-    "alarm_markers": "报警标记"
+    "alarm_markers": "报警标记",
+    "hide_monitor": "隐藏 {{name}}"
   },
   "error": {
     "something_went_wrong": "出错了",

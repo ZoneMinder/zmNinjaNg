@@ -1446,7 +1446,8 @@
     "cause_continuous": "پیوسته",
     "cause_signal": "سیگنال",
     "cause_forced": "اجباری",
-    "alarm_markers": "نشانگرهای هشدار"
+    "alarm_markers": "نشانگرهای هشدار",
+    "hide_monitor": "پنهان کردن {{name}}"
   },
   "error": {
     "something_went_wrong": "مشکلی پیش آمد",

@@ -55,6 +55,13 @@ Feature: Timeline Visualization
     When I set the alarm markers switch to "on"
     Then an alarm frame request should be made
 
+  @all
+  Scenario: Hiding a monitor row takes it out of the timeline and the monitor filter
+    Given there are events on the timeline
+    When I hide the first monitor row on the timeline
+    Then that monitor should no longer have a timeline row
+    And the timeline monitor filter should leave out that monitor
+
   @ios-phone @android
   Scenario: Phone layout has scrollable timeline and accessible controls
     Given the viewport is mobile size

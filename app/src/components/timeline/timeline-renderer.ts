@@ -42,6 +42,9 @@ export interface RenderViewport {
 export interface MonitorRow {
   id: string;
   name: string;
+  /** The id the monitor filter stores for this row: the bare ZoneMinder id,
+   *  also in All mode where `id` is a composite key. */
+  filterId: string;
   /** All mode only: the owning profile's display name, for a chip in the
    *  monitor label sidebar (HTML overlay, not drawn on the canvas itself). */
   profileChip?: string;
