@@ -25,6 +25,7 @@ import {
 } from '../../lib/format-date-time';
 
 import { TIMELINE } from '../../lib/zmninja-ng-constants';
+import { alarmTicks } from './alarm-ticks';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -457,6 +458,18 @@ export function drawEvents(
     drawRoundedRect(ctx, x1, barY, barW, barH, cornerRadius);
     ctx.fillStyle = isHovered ? color : withAlpha(color, 0.85);
     ctx.fill();
+
+    // Alarm markers: a dark tick per alarmed pixel, darker for higher scores (refs #622)
+    if (event.alarms?.length) {
+      const shadow = ctx.shadowBlur;
+      ctx.shadowBlur = 0;
+      const tickW = Math.max(1, 1.5 * dpr);
+      for (const tick of alarmTicks(event.alarms, viewport)) {
+        ctx.fillStyle = `rgba(0,0,0,${tick.alpha})`;
+        ctx.fillRect(tick.x * dpr - tickW / 2, barY, tickW, barH);
+      }
+      ctx.shadowBlur = shadow;
+    }
 
     // Pulse halo for newly arrived live events (fade-out over TIMELINE.pulseDurationMs)
     if (nowMs !== undefined && event.arrivedAt !== undefined) {

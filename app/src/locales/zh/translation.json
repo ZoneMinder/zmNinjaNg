@@ -1436,7 +1436,8 @@
       "scrubber": "滑动查看事件",
       "center": "适应范围",
       "go_now": "跳到现在",
-      "live": "新事件时自动更新"
+      "live": "新事件时自动更新",
+      "alarm_markers": "在事件上标记报警帧"
     },
     "live": "实时",
     "cause_filter": "事件原因",
@@ -1444,7 +1445,8 @@
     "cause_motion": "检测到移动",
     "cause_continuous": "连续录制",
     "cause_signal": "信号",
-    "cause_forced": "强制"
+    "cause_forced": "强制",
+    "alarm_markers": "报警标记"
   },
   "error": {
     "something_went_wrong": "出错了",

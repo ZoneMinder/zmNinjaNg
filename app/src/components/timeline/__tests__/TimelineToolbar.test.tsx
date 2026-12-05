@@ -18,6 +18,8 @@ const base = {
   onGoToNow: vi.fn(),
   scrollPadOn: false,
   onToggleScrollPad: vi.fn(),
+  alarmMarkersOn: true,
+  onToggleAlarmMarkers: vi.fn(),
 };
 
 describe('TimelineToolbar scroll pad control', () => {
@@ -54,5 +56,32 @@ describe('TimelineToolbar scroll pad control', () => {
       'aria-pressed',
       'true'
     );
+  });
+});
+
+describe('TimelineToolbar alarm markers control', () => {
+  beforeEach(() => {
+    window.matchMedia = vi.fn().mockReturnValue({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }) as unknown as typeof window.matchMedia;
+  });
+
+  it('shows the switch state and flips it on click (refs #622)', async () => {
+    const onToggleAlarmMarkers = vi.fn();
+    const { rerender } = render(
+      <TimelineToolbar {...base} alarmMarkersOn onToggleAlarmMarkers={onToggleAlarmMarkers} />
+    );
+
+    const button = screen.getByTestId('timeline-alarm-markers-toggle');
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    expect(button).toHaveAccessibleName('timeline.alarm_markers');
+
+    await userEvent.click(button);
+    expect(onToggleAlarmMarkers).toHaveBeenCalledTimes(1);
+
+    rerender(<TimelineToolbar {...base} alarmMarkersOn={false} onToggleAlarmMarkers={onToggleAlarmMarkers} />);
+    expect(screen.getByTestId('timeline-alarm-markers-toggle')).toHaveAttribute('aria-pressed', 'false');
   });
 });

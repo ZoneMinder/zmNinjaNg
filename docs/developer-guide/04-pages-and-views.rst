@@ -1002,6 +1002,19 @@ state and filtering live in
 (``TimelineFiltersPanel.tsx``), control row (``TimelineToolbar.tsx``), and
 statistics row (``TimelineStats.tsx``) are separate components.
 
+Alarm markers come from ``src/hooks/useTimelineAlarmFrames.ts``. On a
+monitor set to Record or Mocord, back-to-back 5-10 minute events cover the
+whole day, so the bars alone don't show when motion happened. The hook sends one frames request per
+profile for the filter range (``getAlarmFrames`` in ``api/frames.ts``, which
+keeps frames with ``Score >:0``) and pins each frame to its event at the
+event start plus the frame's ``Delta``. Delta is relative to the event, so
+this needs no timezone conversion. The renderer turns those into dark ticks
+inside the bar through ``alarmTicks`` (``alarm-ticks.ts``), merging frames
+that land on one pixel and darkening the tick with score up to
+``TIMELINE.alarmScoreCap``. The toolbar's siren button flips the
+``timelineAlarmMarkers`` profile setting (on by default). While it is off the
+frames query is disabled, so nothing is fetched.
+
 Toolbar buttons and TV d-pad commands reach the canvas through a single
 ``ViewportAction`` prop shaped ``{ type, seq }``. The canvas runs the named
 action (reset, zoomIn, zoomOut, goToNow, panLeft, panRight, followNow) once

@@ -28,6 +28,7 @@ import { NotificationBadge } from '../components/NotificationBadge';
 import { useTimelineFilters } from '../hooks/useTimelineFilters';
 import { useTimelineData } from '../hooks/useTimelineData';
 import { useScopedTimelineEvents, type ScopedTimelineEvent } from '../hooks/useScopedTimelineEvents';
+import { useTimelineAlarmFrames } from '../hooks/useTimelineAlarmFrames';
 import { useProfileScope } from '../hooks/useProfileScope';
 import { useGroupByServerScope } from '../hooks/useGroupByServerScope';
 import { GroupByServerToggle } from '../components/profiles/GroupByServerToggle';
@@ -281,6 +282,7 @@ export default function Timeline() {
       };
     });
   }, [isAllMode, filteredEvents]);
+  const alarmMarkers = useTimelineAlarmFrames({ events: canvasEvents, startDate, endDate });
 
   // Canvas time range: fit to actual event extent + "now" (with padding), fall back to filter range
   const { startMs, endMs } = useMemo(() => {
@@ -517,6 +519,8 @@ export default function Timeline() {
               <TimelineToolbar
                 scrollPadOn={showScrollPad}
                 onToggleScrollPad={toggleScrollPad}
+                alarmMarkersOn={alarmMarkers.on}
+                onToggleAlarmMarkers={alarmMarkers.toggle}
                 brushMode={brushMode}
                 liveMode={liveMode}
                 onToggleBrush={() => setBrushMode((b) => !b)}
@@ -529,7 +533,7 @@ export default function Timeline() {
               <div ref={canvasAreaRef}>
               <TimelineCanvas
                 monitors={monitorRows}
-                events={canvasEvents}
+                events={alarmMarkers.events}
                 startMs={startMs}
                 endMs={endMs}
                 viewportAction={viewportAction}

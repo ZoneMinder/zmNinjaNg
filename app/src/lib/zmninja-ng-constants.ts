@@ -250,6 +250,12 @@ export const TIMELINE = {
   // Pulse halo duration (ms) for newly arrived live events
   pulseDurationMs: 5000,
 
+  // Alarm markers on event bars (refs #622): a frame's ZoneMinder score sets
+  // how dark its tick is, from min (score 1) to max (score at the cap or above).
+  alarmTickMinAlpha: 0.3,
+  alarmTickMaxAlpha: 0.85,
+  alarmScoreCap: 100,
+
   // Max events for a single (non-fanned-out) timeline query
   eventsLimit: 2000,
 

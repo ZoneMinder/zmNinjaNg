@@ -264,3 +264,50 @@ Then('the timeline should be scrollable', async ({ page }) => {
     return hasContent || hasEmpty || hasContainer;
   }, { timeout: testConfig.timeouts.element }).toBeTruthy();
 });
+
+// Alarm markers (refs #622). The switch is a profile setting, so it survives
+// a reload; while it is off the frames API is never called.
+let alarmFrameRequests: string[] = [];
+
+async function alarmMarkersSwitch(page: Page) {
+  const toggle = page.getByTestId('timeline-alarm-markers-toggle');
+  await expect(toggle).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+  return toggle;
+}
+
+When('I set the alarm markers switch to {string}', async ({ page }, state: string) => {
+  if (!hasTimelineEvents) return;
+  const toggle = await alarmMarkersSwitch(page);
+  const want = state === 'on' ? 'true' : 'false';
+  if ((await toggle.getAttribute('aria-pressed')) !== want) await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', want);
+});
+
+When('I reload the timeline while watching alarm frame requests', async ({ page }) => {
+  if (!hasTimelineEvents) return;
+  alarmFrameRequests = [];
+  page.on('request', (req) => {
+    if (req.url().includes('/frames/index')) alarmFrameRequests.push(req.url());
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('timeline-content')).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+});
+
+Then('the alarm markers switch should be {string}', async ({ page }, state: string) => {
+  if (!hasTimelineEvents) return;
+  const toggle = await alarmMarkersSwitch(page);
+  await expect(toggle).toHaveAttribute('aria-pressed', state === 'on' ? 'true' : 'false');
+});
+
+Then('no alarm frame request should have been made', async ({ page }) => {
+  if (!hasTimelineEvents) return;
+  // The events query has landed (timeline-content is visible); give any
+  // frames query that would run alongside it the same chance to start.
+  await page.waitForLoadState('networkidle');
+  expect(alarmFrameRequests).toEqual([]);
+});
+
+Then('an alarm frame request should be made', async () => {
+  if (!hasTimelineEvents) return;
+  await expect.poll(() => alarmFrameRequests.length, { timeout: testConfig.timeouts.pageLoad }).toBeGreaterThan(0);
+});

@@ -45,6 +45,16 @@ Feature: Timeline Visualization
     Then the timeline should reload
     And I should see the timeline visualization or empty state
 
+  @all
+  Scenario: Alarm markers switch decides whether alarm frames are fetched
+    Given there are events on the timeline
+    When I set the alarm markers switch to "off"
+    And I reload the timeline while watching alarm frame requests
+    Then the alarm markers switch should be "off"
+    And no alarm frame request should have been made
+    When I set the alarm markers switch to "on"
+    Then an alarm frame request should be made
+
   @ios-phone @android
   Scenario: Phone layout has scrollable timeline and accessible controls
     Given the viewport is mobile size

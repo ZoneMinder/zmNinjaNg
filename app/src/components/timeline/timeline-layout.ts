@@ -1,3 +1,9 @@
+/** One alarm frame on the timeline: when it happened and its ZoneMinder score. */
+export interface AlarmMark {
+  ms: number;
+  score: number;
+}
+
 /** Event data used by the timeline renderer and hit-test. */
 export interface TimelineEvent {
   id: string;
@@ -6,6 +12,8 @@ export interface TimelineEvent {
   endMs: number;
   cause: string;
   alarmRatio: number;
+  /** Alarm frames to mark on the bar, when the alarm markers switch is on (refs #622). */
+  alarms?: AlarmMark[];
   notes: string;
   /** Timestamp (ms) when this event was injected in live mode. Used for pulse animation. */
   arrivedAt?: number;

@@ -1010,6 +1010,7 @@ injected the instant they arrive.
        Page->>Data: fetch monitors + events for the range
        Data->>ZM: GET events (fan out per monitor if filtered)
        ZM-->>Data: events, transformed to bars
+       Page->>ZM: GET alarm frames for the range (markers on)
        Data->>Page: live events injected from the store
        Page->>Canvas: viewport + gestures
        Canvas->>Render: paint axis, swimlanes, bars, playhead
@@ -1043,6 +1044,14 @@ injected the instant they arrive.
    `source <https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/src/hooks/useTimelineData.ts>`__
    · → :doc:`05-component-architecture`
 
+#. **Pin alarm frames.** While the toolbar's alarm markers switch is on,
+   ``useTimelineAlarmFrames`` asks each profile for the range's frames with
+   ``Score >:0`` in one request and attaches each one to its bar at the event
+   start plus the frame's ``Delta``. With the switch off the query is disabled
+   and no frames request goes out.
+   `source <https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/src/hooks/useTimelineAlarmFrames.ts>`__
+   · → :doc:`04-pages-and-views`
+
 #. **The canvas orchestrator.** ``TimelineCanvas`` wires the viewport, gestures,
    render loop, and hit-testing, translating one-shot actions (reset, zoom, go-to-now)
    into animated viewport changes.
@@ -1065,7 +1074,7 @@ injected the instant they arrive.
    · → :doc:`12-shared-services-and-components`
 
 #. **Paint the canvas.** ``renderTimeline`` layers swimlanes, a collision-pruned
-   time axis, rounded per-monitor event bars (with a pulse halo for live arrivals),
+   time axis, rounded per-monitor event bars (with alarm ticks and a pulse halo for live arrivals),
    the dashed "NOW" pill, and the scrubber playhead.
    `source <https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/src/components/timeline/timeline-renderer.ts>`__
    · → :doc:`10-key-libraries`

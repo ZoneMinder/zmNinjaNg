@@ -1436,7 +1436,8 @@
       "scrubber": "Scrub pour événements",
       "center": "Ajuster à la plage",
       "go_now": "Aller à maintenant",
-      "live": "Mise à jour auto sur nouveaux événements"
+      "live": "Mise à jour auto sur nouveaux événements",
+      "alarm_markers": "Afficher les images d'alarme comme repères sur les événements"
     },
     "live": "Direct",
     "cause_filter": "Cause",
@@ -1444,7 +1445,8 @@
     "cause_motion": "Mouvement détecté",
     "cause_continuous": "Continu",
     "cause_signal": "Signal",
-    "cause_forced": "Forcé"
+    "cause_forced": "Forcé",
+    "alarm_markers": "Marqueurs d'alarme"
   },
   "error": {
     "something_went_wrong": "Quelque chose s'est mal passé",

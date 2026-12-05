@@ -1436,7 +1436,8 @@
       "scrubber": "Scorri per gli eventi",
       "center": "Adatta all'intervallo",
       "go_now": "Vai a ora",
-      "live": "Aggiornamento automatico sui nuovi eventi"
+      "live": "Aggiornamento automatico sui nuovi eventi",
+      "alarm_markers": "Mostra i fotogrammi di allarme come segni sugli eventi"
     },
     "live": "Live",
     "cause_filter": "Causa evento",
@@ -1444,7 +1445,8 @@
     "cause_motion": "Movimento rilevato",
     "cause_continuous": "Continuo",
     "cause_signal": "Segnale",
-    "cause_forced": "Forzato"
+    "cause_forced": "Forzato",
+    "alarm_markers": "Indicatori di allarme"
   },
   "error": {
     "something_went_wrong": "Qualcosa è andato storto",

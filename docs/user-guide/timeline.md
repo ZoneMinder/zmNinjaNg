@@ -21,7 +21,7 @@ Events are drawn as colored bars on a horizontal time axis. Each monitor gets it
 ```{figure} ../_static/img/screens/timeline/toolbar.jpg
 :align: center
 :width: 348px
-:alt: The timeline toolbar, with scroll pad, zoom in, zoom out, brush, live, center, go to now and help buttons
+:alt: The timeline toolbar, with scroll pad, zoom in, zoom out, brush, alarm markers, live, center, go to now and help buttons
 
 The timeline toolbar
 ```
@@ -32,6 +32,14 @@ on a tablet there can be nothing left to swipe. The up/down arrows in the toolba
 put a column of scroll buttons on the right edge: jump to the top, up one screen,
 down one screen, and jump to the bottom. The choice is remembered for that
 server.
+
+The siren button turns alarm markers on and off. While it's on (the default),
+each event bar gets a dark tick at every moment ZoneMinder scored a frame above
+0, and higher scores draw darker ticks. That matters most with continuous
+recording, where back-to-back events fill the whole row and the bars alone
+don't show when motion happened. Turn it off and the app stops asking
+ZoneMinder for the alarm frames, which saves a request per refresh on a busy
+server. The choice is remembered for that server.
 
 In a {doc}`profiles` group, each monitor's row carries a chip naming its
 server, and the rows run one server after another. The stacking button in the
