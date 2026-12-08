@@ -142,32 +142,25 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
-const mockTruncate = vi.fn().mockResolvedValue(undefined);
-// Mutable so a test can turn on a file-backed log (desktop/mobile) and set
-// what the file holds.
-const fakeFile = vi.hoisted(() => ({
-  flush: vi.fn(),
-  readAll: vi.fn(),
-  capabilities: { share: false, available: false },
-}));
+// The saved log as it is when IndexedDB can't open: only the memory buffer
+// is listed. Logs.saved.test.tsx covers the page against a real database.
+const mockClear = vi.fn().mockResolvedValue(undefined);
 vi.mock('../../lib/log-file', () => ({
   getLogFile: () => ({
-    truncate: mockTruncate,
-    readAll: fakeFile.readAll,
-    flush: fakeFile.flush,
-    append: vi.fn().mockResolvedValue(undefined),
-    revealLocation: vi.fn().mockResolvedValue(undefined),
+    available: false,
+    clear: mockClear,
+    flush: vi.fn().mockResolvedValue(undefined),
+    append: vi.fn(),
+    query: vi.fn().mockResolvedValue({ entries: [], next: null }),
+    oldest: vi.fn().mockResolvedValue(undefined),
+    count: vi.fn().mockResolvedValue(0),
     initialize: vi.fn().mockResolvedValue(undefined),
-    capabilities: fakeFile.capabilities,
   }),
 }));
 
 describe('Logs Page', () => {
   beforeEach(() => {
     seedProfiles(['profile-1']);
-    fakeFile.capabilities.available = false;
-    fakeFile.readAll.mockReset().mockResolvedValue([]);
-    fakeFile.flush.mockReset().mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -184,7 +177,12 @@ describe('Logs Page', () => {
     await user.click(screen.getByTestId('logs-clear-button'));
     await user.click(screen.getByTestId('logs-clear-confirm'));
     expect(clearLogs).toHaveBeenCalled();
-    expect(mockTruncate).toHaveBeenCalled();
+    expect(mockClear).toHaveBeenCalled();
+  });
+
+  it('says saved logs are unavailable when the log database could not open', () => {
+    render(<Logs />);
+    expect(screen.getByTestId('logs-status-line').textContent).toBe('logs.storage_unavailable');
   });
 
   it('filters logs by component', async () => {
@@ -311,64 +309,6 @@ describe('Logs Page', () => {
 
       expect(screen.queryAllByTestId('log-entry')).toHaveLength(0);
       expect(screen.getByTestId('logs-empty-state').textContent).toContain('logs.range_invalid');
-    });
-
-    // The memory buffer holds the newest 1000 entries and starts empty on
-    // reload, so with a log file the range searches the file (refs #627).
-    describe('with a log file', () => {
-      const fileEntry = (id: string, message: string, iso: string) => ({
-        id, timestamp: iso, rawTimestamp: Date.parse(iso), level: 'INFO', message,
-      });
-
-      beforeEach(() => {
-        fakeFile.capabilities.available = true;
-        fakeFile.readAll.mockResolvedValue([
-          fileEntry('f1', 'File entry June', '2023-06-01T10:00:00Z'),
-          fileEntry('f2', 'File entry July', '2023-07-01T10:00:00Z'),
-        ]);
-      });
-
-      it('shows entries older than the memory buffer when a range is set', async () => {
-        const user = userEvent.setup();
-        render(<Logs />);
-
-        await setRange(user, '2023-05-31T00:00:00Z', '2023-06-02T00:00:00Z');
-
-        expect(await screen.findByText('File entry June')).toBeTruthy();
-        expect(screen.queryByText('File entry July')).toBeNull();
-        expect(screen.queryByText('Auth log')).toBeNull();
-      });
-
-      it('flushes buffered entries before reading the file', async () => {
-        const order: string[] = [];
-        fakeFile.flush.mockImplementation(async () => { order.push('flush'); });
-        fakeFile.readAll.mockImplementation(async () => { order.push('read'); return []; });
-        const user = userEvent.setup();
-        render(<Logs />);
-
-        await setRange(user, '2023-05-31T00:00:00Z', '2023-06-02T00:00:00Z');
-
-        await screen.findByTestId('logs-empty-state');
-        expect(order).toEqual(['flush', 'read']);
-      });
-
-      it('keeps showing the memory buffer, without reading the file, when no range is set', () => {
-        render(<Logs />);
-
-        expect(screen.getAllByTestId('log-entry')).toHaveLength(3);
-        expect(fakeFile.readAll).not.toHaveBeenCalled();
-      });
-
-      it('says how far back the saved entries go when the range matches nothing', async () => {
-        const user = userEvent.setup();
-        render(<Logs />);
-
-        await setRange(user, '2022-01-01T00:00:00Z', '2022-01-02T00:00:00Z');
-
-        const empty = await screen.findByTestId('logs-empty-state');
-        expect(empty.textContent).toContain('logs.range_empty');
-        expect(empty.textContent).toContain(shown('2023-06-01T10:00:00Z'));
-      });
     });
 
     it('says how far back the in-memory entries go when there is no file', async () => {

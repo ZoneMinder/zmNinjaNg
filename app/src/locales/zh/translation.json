@@ -768,6 +768,7 @@
     "range_label": "时间范围",
     "range_invalid": "开始时间晚于结束时间",
     "range_empty": "此范围内没有条目。最早的条目时间为 {{date}}。",
+    "storage_unavailable": "无法使用已保存的日志，仅显示本次会话。",
     "load_more": "加载更多"
   },
   "monitor_detail": {

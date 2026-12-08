@@ -610,6 +610,28 @@ export const LOGGING = {
 } as const;
 
 /**
+ * Saved app logs (refs #627)
+ *
+ * The IndexedDB log store in lib/log-file. The cap is a device setting
+ * (stores/logSettings.ts), clamped to minEntries..maxEntries.
+ */
+export const LOG_STORE = {
+  dbName: 'zmninja-ng-logs',
+  storeName: 'entries',
+  // Index on LogEntry.rawTimestamp: range queries, paging, pruning.
+  timeIndex: 'rawTimestamp',
+  defaultEntries: 100_000,
+  minEntries: 1_000,
+  maxEntries: 1_000_000,
+  // Entries per Load more page on the Logs App tab.
+  pageSize: 500,
+  // How often buffered entries are written under continuous logging.
+  flushIntervalMs: 1000,
+  // NDJSON file the mobile builds kept before the database, imported once.
+  legacyFileName: 'zmninja-ng.log',
+} as const;
+
+/**
  * Persistent Storage Keys
  *
  * Keys for localStorage / Capacitor Preferences entries owned by zmNinjaNg.
@@ -637,6 +659,11 @@ export const STORAGE_KEYS = {
 
   // Developer Notice: per-device dismissed-critical-banner ids
   developerNoticeBannerDismissed: 'zmng_developer_notice_banner_dismissed_v1',
+
+  // Saved app logs: the device's entry cap (persisted zustand store), and
+  // the flag set once the old mobile log file is imported (refs #627)
+  logSettingsStore: 'zmng-log-settings',
+  logFileImported: 'zmng-log-file-imported',
 
   // Persisted Zustand store keys. These strings are existing on-disk keys:
   // changing a value orphans every current user's persisted state, so the

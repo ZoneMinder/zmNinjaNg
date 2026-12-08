@@ -768,6 +768,7 @@
     "range_label": "Période",
     "range_invalid": "Le début est après la fin",
     "range_empty": "Aucune entrée dans cette plage. L'entrée la plus ancienne date du {{date}}.",
+    "storage_unavailable": "Journaux enregistrés indisponibles. Session actuelle seulement.",
     "load_more": "Charger plus"
   },
   "monitor_detail": {

@@ -1,43 +1,58 @@
 // app/src/lib/log-file/types.ts
 import type { LogEntry } from '../../stores/logs';
 
-export interface LogFileCapabilities {
-  /** True on Capacitor (mobile). System share sheet available. */
-  share: boolean;
-  /** True when persistence is available at all. False on web. */
-  available: boolean;
+/** Where a page stopped: the next page starts with the entry after this one.
+ *  `time` is the entry's rawTimestamp, `key` its database key. */
+export interface LogCursor {
+  time: number;
+  key: number;
 }
 
+export interface LogQuery {
+  /** Epoch ms, inclusive. NaN or undefined leaves that end open. */
+  startMs?: number;
+  endMs?: number;
+  /** Continue after this entry (the previous page's `next`). */
+  before?: LogCursor;
+  /** Entries per page. All matching entries when undefined. */
+  limit?: number;
+}
+
+export interface LogPage {
+  /** Newest first. */
+  entries: LogEntry[];
+  /** Cursor for the next page; null when this page holds the oldest match. */
+  next: LogCursor | null;
+}
+
+/** The saved app log (refs #627). One IndexedDB database on every platform. */
 export interface LogFileStore {
+  /** True once the database is open. False before that, and for good when it
+   *  can't open: then nothing is saved and the Logs page lists only the
+   *  in-memory buffer. */
+  readonly available: boolean;
+
+  /** Opens the database. Resolves either way; check `available` after. */
   initialize(): Promise<void>;
 
-  /** Fire-and-forget. Buffered internally; flushes on a timer or lifecycle event. */
+  /** Fire-and-forget. Buffered; written on a timer or a lifecycle flush. */
   append(entry: LogEntry): void;
 
-  /** Force-flush the in-memory write buffer to disk. */
+  /** Write buffered entries now, then prune to the cap. */
   flush(): Promise<void>;
 
-  /** Read all persisted entries (parsed from NDJSON). For hydration. */
-  readAll(): Promise<LogEntry[]>;
+  /** Newest-first page of saved entries, optionally inside a range. */
+  query(query: LogQuery): Promise<LogPage>;
 
-  /** Wipe the file (zero bytes). */
-  truncate(): Promise<void>;
+  /** The oldest saved entry. */
+  oldest(): Promise<LogEntry | undefined>;
 
-  /** Human-readable path for the status line. Null if unavailable. */
-  getDisplayPath(): Promise<string | null>;
+  count(): Promise<number>;
 
-  /** Platform-native URI suitable for Capacitor Share. Null if unavailable. */
-  getFileUri(): Promise<string | null>;
+  /** Delete every saved entry and anything still buffered. */
+  clear(): Promise<void>;
 
-  capabilities: LogFileCapabilities;
+  /** Write entries in one transaction. Resolves only after it commits;
+   *  rejects when the database is unavailable or the transaction fails. */
+  importEntries(entries: LogEntry[]): Promise<void>;
 }
-
-/** Cap. When exceeded, file is rewritten with the most recent half. */
-export const LOG_FILE_MAX_ENTRIES = 10_000;
-export const LOG_FILE_TRUNCATE_RETAIN = 5_000;
-
-/** Filename used in app-data/log directories. */
-export const LOG_FILE_NAME = 'zmninja-ng.log';
-
-/** How often (ms) the in-memory buffer is flushed under continuous load. */
-export const LOG_FILE_FLUSH_INTERVAL_MS = 1000;

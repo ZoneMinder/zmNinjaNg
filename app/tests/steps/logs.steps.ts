@@ -64,6 +64,34 @@ When('I clear the Logs range', async ({ page }) => {
   await page.getByTestId('logs-range-clear').click();
 });
 
+When('I trigger {int} sample log entries', async ({ page }, count: number) => {
+  await page.evaluate((n: number) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const w = window as any;
+    for (let i = 0; i < n; i++) w.__zmng_test_log?.('App');
+  }, count);
+});
+
+let appEntriesBefore = 0;
+
+Then('the App tab lists a page of saved entries with Load more', async ({ page }) => {
+  const entries = page.getByTestId('logs-list').locator('[data-testid="log-entry"]');
+  await expect(entries.first()).toBeVisible({ timeout: testConfig.timeouts.element });
+  await expect(page.getByTestId('logs-load-more')).toBeVisible({ timeout: testConfig.timeouts.element });
+  appEntriesBefore = await entries.count();
+  // One page is 500 entries (LOG_STORE.pageSize); the level filter can hide some.
+  expect(appEntriesBefore).toBeLessThanOrEqual(500);
+});
+
+When('I tap Load more on the App tab', async ({ page }) => {
+  await page.getByTestId('logs-load-more').click();
+});
+
+Then('the App tab lists more saved entries than before', async ({ page }) => {
+  const entries = page.getByTestId('logs-list').locator('[data-testid="log-entry"]');
+  await expect.poll(() => entries.count(), { timeout: testConfig.timeouts.element }).toBeGreaterThan(appEntriesBefore);
+});
+
 interface ZMLogsPage {
   logs: Array<{ Log: { TimeKey: string } }>;
   pagination?: { nextPage?: boolean };

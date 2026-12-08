@@ -1,24 +1,13 @@
-import { Platform } from '../platform';
 import { useLogStore } from '../../stores/logs';
-import { NoopLogFileStore } from './noop';
-import { CapacitorLogFileStore } from './capacitor';
-import { ElectronLogFileStore } from './electron';
+import { LOGGING } from '../zmninja-ng-constants';
+import { IndexedDbLogStore } from './indexeddb';
+import { importLegacyLogFile } from './migrate';
 import type { LogFileStore } from './types';
 
 let instance: LogFileStore | null = null;
 
-function detect(): LogFileStore {
-  if (Platform.isNative) {
-    return new CapacitorLogFileStore();
-  }
-  if (Platform.isElectron && typeof window !== 'undefined' && window.electronLogFile) {
-    return new ElectronLogFileStore();
-  }
-  return new NoopLogFileStore();
-}
-
 export function getLogFile(): LogFileStore {
-  if (!instance) instance = detect();
+  if (!instance) instance = new IndexedDbLogStore();
   return instance;
 }
 
@@ -29,14 +18,17 @@ export function __resetLogFileForTests(replacement?: LogFileStore): void {
 
 export async function initializeLogFile(): Promise<void> {
   await getLogFile().initialize();
+  await importLegacyLogFile(getLogFile());
 }
 
+/** Fills the memory buffer with the newest saved entries, so the Logs page
+ *  lists the previous session's lines after a restart. */
 export async function hydrateLogStoreFromFile(): Promise<void> {
-  const entries = await getLogFile().readAll();
+  const store = getLogFile();
+  await store.flush();
+  const { entries } = await store.query({ limit: LOGGING.maxLogEntries });
   if (entries.length === 0) return;
-  // File is appended chronologically (oldest-first); useLogStore expects
-  // newest-first ([0] is newest, set by addLog prepending). Reverse on hydrate.
-  useLogStore.setState({ logs: entries.slice().reverse() });
+  useLogStore.setState({ logs: entries });
 }
 
-export type { LogFileStore } from './types';
+export type { LogFileStore, LogCursor, LogPage, LogQuery } from './types';

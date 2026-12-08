@@ -768,6 +768,7 @@
     "range_label": "Intervallo",
     "range_invalid": "L'inizio è dopo la fine",
     "range_empty": "Nessuna voce in questo intervallo. La voce più antica è del {{date}}.",
+    "storage_unavailable": "Log salvati non disponibili. Solo questa sessione.",
     "load_more": "Carica altro"
   },
   "monitor_detail": {

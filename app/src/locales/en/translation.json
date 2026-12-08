@@ -768,6 +768,7 @@
     "range_label": "Range",
     "range_invalid": "Start is after end",
     "range_empty": "No entries in this range. The oldest entry is from {{date}}.",
+    "storage_unavailable": "Saved logs unavailable here. Showing this session only.",
     "load_more": "Load More"
   },
   "monitor_detail": {

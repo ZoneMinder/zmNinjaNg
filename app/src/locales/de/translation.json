@@ -768,6 +768,7 @@
     "range_label": "Zeitraum",
     "range_invalid": "Start liegt nach dem Ende",
     "range_empty": "Keine Einträge in diesem Zeitraum. Der älteste Eintrag ist vom {{date}}.",
+    "storage_unavailable": "Gespeicherte Logs nicht verfügbar. Nur diese Sitzung.",
     "load_more": "Mehr laden"
   },
   "monitor_detail": {

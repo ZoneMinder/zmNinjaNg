@@ -8,7 +8,6 @@
 
 const { app, BrowserWindow, Menu, nativeImage, net, ipcMain, session, shell, safeStorage, screen } = require('electron');
 const path = require('node:path');
-const fs = require('node:fs');
 const { isBoundsVisible, loadWindowState, saveWindowState } = require('./window-state.cjs');
 
 // Lift Chromium's default 6-connection-per-origin cap so Montage views with
@@ -122,66 +121,6 @@ ipcMain.handle('secure:decrypt', (_event, base64) => {
 // electron/preload.cjs's `electronPaths.getUserDataPath` for the on-device
 // assistant's storage-info display (src/lib/assistant/model-storage.ts).
 ipcMain.handle('app:user-data-path', () => app.getPath('userData'));
-
-// Desktop log file (refs #627). The renderer's ElectronLogFileStore
-// (src/lib/log-file/electron.ts) sends already-redacted NDJSON lines; this
-// process owns the file. The path is fixed under userData and never comes from
-// the renderer. Cap and retain mirror LOG_FILE_MAX_ENTRIES and
-// LOG_FILE_TRUNCATE_RETAIN in src/lib/log-file/types.ts (this file is
-// CommonJS and cannot import them).
-const LOG_FILE_NAME = 'zmninja-ng.log';
-const LOG_FILE_MAX_ENTRIES = 10000;
-const LOG_FILE_TRUNCATE_RETAIN = 5000;
-const logFilePath = () => path.join(app.getPath('userData'), LOG_FILE_NAME);
-// Lazily counted from disk on the first append so a restart keeps the cap.
-let logEntryCount = null;
-const readLogLines = () => {
-  try {
-    return fs.readFileSync(logFilePath(), 'utf8').split('\n').filter(Boolean);
-  } catch {
-    return [];
-  }
-};
-
-ipcMain.handle('logfile:append', (_event, lines) => {
-  // Trust boundary: only an array of single-line strings is written.
-  if (!Array.isArray(lines) || lines.some((l) => typeof l !== 'string' || l.includes('\n'))) {
-    return false;
-  }
-  if (lines.length === 0) return true;
-  try {
-    const file = logFilePath();
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    if (logEntryCount === null) logEntryCount = readLogLines().length;
-    fs.appendFileSync(file, lines.join('\n') + '\n');
-    logEntryCount += lines.length;
-    if (logEntryCount > LOG_FILE_MAX_ENTRIES) {
-      const kept = readLogLines().slice(-LOG_FILE_TRUNCATE_RETAIN);
-      fs.writeFileSync(file, kept.join('\n') + '\n');
-      logEntryCount = kept.length;
-    }
-    return true;
-  } catch {
-    return false;
-  }
-});
-ipcMain.handle('logfile:read', () => {
-  try {
-    return fs.readFileSync(logFilePath(), 'utf8');
-  } catch {
-    return '';
-  }
-});
-ipcMain.handle('logfile:truncate', () => {
-  try {
-    fs.writeFileSync(logFilePath(), '');
-    logEntryCount = 0;
-    return true;
-  } catch {
-    return false;
-  }
-});
-ipcMain.handle('logfile:path', () => logFilePath());
 
 // App icon so the desktop shell shows the zmNinjaNg logo instead of the
 // default Electron logo (window, taskbar, and macOS dock).

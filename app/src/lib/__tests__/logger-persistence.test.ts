@@ -8,14 +8,15 @@ function makeFakeStore(): LogFileStore & { appended: unknown[] } {
   const appended: unknown[] = [];
   return {
     appended,
-    capabilities: { share: false, available: true },
+    available: true,
     initialize: vi.fn().mockResolvedValue(undefined),
     append: vi.fn((entry) => { appended.push(entry); }),
     flush: vi.fn().mockResolvedValue(undefined),
-    readAll: vi.fn().mockResolvedValue([]),
-    truncate: vi.fn().mockResolvedValue(undefined),
-    getDisplayPath: vi.fn().mockResolvedValue('/mock/file.log'),
-    getFileUri: vi.fn().mockResolvedValue(null),
+    query: vi.fn().mockResolvedValue({ entries: [], next: null }),
+    oldest: vi.fn().mockResolvedValue(undefined),
+    count: vi.fn().mockResolvedValue(0),
+    clear: vi.fn().mockResolvedValue(undefined),
+    importEntries: vi.fn().mockResolvedValue(undefined),
   };
 }
 

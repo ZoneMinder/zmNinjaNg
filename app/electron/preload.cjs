@@ -25,12 +25,3 @@ contextBridge.exposeInMainWorld('electronSecure', {
 contextBridge.exposeInMainWorld('electronPaths', {
   getUserDataPath: () => ipcRenderer.invoke('app:user-data-path'),
 });
-
-// Desktop log file (src/lib/log-file/electron.ts). The main process owns the
-// file and its fixed path; the renderer only appends lines, reads, truncates.
-contextBridge.exposeInMainWorld('electronLogFile', {
-  append: (lines) => ipcRenderer.invoke('logfile:append', lines),
-  read: () => ipcRenderer.invoke('logfile:read'),
-  truncate: () => ipcRenderer.invoke('logfile:truncate'),
-  getPath: () => ipcRenderer.invoke('logfile:path'),
-});
