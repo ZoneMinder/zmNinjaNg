@@ -766,7 +766,8 @@
     "clear_confirm_message": "将清空内存缓存和持久化文件。",
     "clear_confirm_action": "清除",
     "range_label": "时间范围",
-    "range_invalid": "开始时间晚于结束时间"
+    "range_invalid": "开始时间晚于结束时间",
+    "load_more": "加载更多"
   },
   "monitor_detail": {
     "recent_events": "最近事件",

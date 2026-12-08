@@ -63,3 +63,44 @@ When('I set the Logs range end to the year 2000', async ({ page }) => {
 When('I clear the Logs range', async ({ page }) => {
   await page.getByTestId('logs-range-clear').click();
 });
+
+interface ZMLogsPage {
+  logs: Array<{ Log: { TimeKey: string } }>;
+  pagination?: { nextPage?: boolean };
+}
+let zmFirstPage: ZMLogsPage | null = null;
+
+When("I open the ZM tab and note the server's first page of logs", async ({ page }) => {
+  const [response] = await Promise.all([
+    page.waitForResponse((resp) => resp.url().includes('/logs.json') && resp.status() === 200, { timeout: testConfig.timeouts.pageLoad }),
+    page.getByTestId('log-source-server').click(),
+  ]);
+  zmFirstPage = (await response.json()) as ZMLogsPage;
+  await expect(page.getByTestId('logs-list').or(page.getByTestId('logs-empty-state'))).toBeVisible({
+    timeout: testConfig.timeouts.pageLoad,
+  });
+});
+
+Then('the ZM logs are listed newest first', async () => {
+  const keys = (zmFirstPage?.logs ?? []).map((row) => parseFloat(row.Log.TimeKey));
+  expect(keys).toEqual([...keys].sort((a, b) => b - a));
+});
+
+Then('Load more fetches the next page when the server has one', async ({ page }) => {
+  const loadMore = page.getByTestId('logs-load-more');
+  if (!zmFirstPage?.pagination?.nextPage) {
+    await expect(loadMore).toHaveCount(0);
+    return;
+  }
+  const entries = page.getByTestId('logs-list').locator('[data-testid="log-entry"]');
+  const before = await entries.count();
+  const [response] = await Promise.all([
+    page.waitForResponse((resp) => resp.url().includes('/logs.json') && resp.url().includes('page=2') && resp.status() === 200, {
+      timeout: testConfig.timeouts.pageLoad,
+    }),
+    loadMore.click(),
+  ]);
+  // The level filter can hide some rows, so only growth is asserted.
+  expect(((await response.json()) as ZMLogsPage).logs.length).toBeGreaterThan(0);
+  await expect.poll(() => entries.count(), { timeout: testConfig.timeouts.element }).toBeGreaterThan(before);
+});

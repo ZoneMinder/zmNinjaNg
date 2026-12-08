@@ -766,7 +766,8 @@
     "clear_confirm_message": "This clears the in-memory buffer and the persisted log file.",
     "clear_confirm_action": "Clear",
     "range_label": "Range",
-    "range_invalid": "Start is after end"
+    "range_invalid": "Start is after end",
+    "load_more": "Load More"
   },
   "monitor_detail": {
     "recent_events": "Recent Events",

@@ -230,16 +230,62 @@ describe('Logs Page', () => {
       expect(screen.getByText('API log')).toBeTruthy();
     });
 
-    it('refetches server logs with the range', async () => {
+    // ZoneMinder's /logs API ignores filter segments, so the ZM tab has no
+    // range and always shows the newest rows.
+    it('offers no range on the ZM tab and fetches the newest rows unfiltered', async () => {
+      const user = userEvent.setup();
+      render(<Logs />);
+      await setRange(user, '2024-01-01T00:00:01Z', '2024-01-01T00:00:01Z');
+      await user.click(screen.getByTestId('log-source-server'));
+
+      expect(screen.queryByTestId('logs-range-trigger')).toBeNull();
+      expect(vi.mocked(getZMLogs).mock.calls.at(-1)![1]).toEqual({ limit: 100 });
+    });
+
+    // /logs returns 100 rows a page; Load more asks for the next page and
+    // appends it, while the server says there is one.
+    it('loads the next page of ZM logs and appends it', async () => {
+      const row = (Id: number, Message: string) => ({
+        Log: { Id, TimeKey: String(1700000000 - Id), Component: 'zmc_m1', Level: 0, Message, File: 'zmc.cpp', Line: '1', Pid: '1' },
+      });
+      const page = (logs: unknown[], nextPage: boolean) =>
+        ({ logs, pagination: { page: 1, current: logs.length, count: 2, prevPage: false, nextPage, pageCount: 2, limit: 100 } }) as never;
+      vi.mocked(getZMLogs)
+        .mockResolvedValueOnce(page([row(1, 'newest row')], true))
+        .mockResolvedValueOnce(page([row(2, 'older row')], false));
       const user = userEvent.setup();
       render(<Logs />);
       await user.click(screen.getByTestId('log-source-server'));
+      await screen.findByText('newest row');
 
-      await setRange(user, '2024-01-01T00:00:00Z', '2024-01-02T00:00:00Z');
+      await user.click(screen.getByTestId('logs-load-more'));
 
-      const last = vi.mocked(getZMLogs).mock.calls.at(-1)![1]!;
-      expect(last.startTime?.toISOString()).toBe('2024-01-01T00:00:00.000Z');
-      expect(last.endTime?.toISOString()).toBe('2024-01-02T00:00:00.000Z');
+      await screen.findByText('older row');
+      expect(screen.getByText('newest row')).toBeTruthy();
+      expect(vi.mocked(getZMLogs).mock.calls.at(-1)![1]).toEqual({ limit: 100, page: 2 });
+      expect(screen.queryByTestId('logs-load-more')).toBeNull();
+    });
+
+    // Pages count from the newest row, so rows ZoneMinder writes between
+    // clicks shift page 2 back over rows already listed.
+    it('does not list a row twice when the next page overlaps the first', async () => {
+      const row = (Id: number, Message: string) => ({
+        Log: { Id, TimeKey: String(1700000000 - Id), Component: 'zmc_m1', Level: 0, Message, File: 'zmc.cpp', Line: '1', Pid: '1' },
+      });
+      const page = (logs: unknown[], nextPage: boolean) =>
+        ({ logs, pagination: { page: 1, current: logs.length, count: 3, prevPage: false, nextPage, pageCount: 2, limit: 100 } }) as never;
+      vi.mocked(getZMLogs)
+        .mockResolvedValueOnce(page([row(1, 'newest row'), row(2, 'middle row')], true))
+        .mockResolvedValueOnce(page([row(2, 'middle row'), row(3, 'oldest row')], false));
+      const user = userEvent.setup();
+      render(<Logs />);
+      await user.click(screen.getByTestId('log-source-server'));
+      await screen.findByText('newest row');
+
+      await user.click(screen.getByTestId('logs-load-more'));
+
+      await screen.findByText('oldest row');
+      expect(screen.getAllByText('middle row')).toHaveLength(1);
     });
 
     it('explains a start after the end and lists nothing', async () => {

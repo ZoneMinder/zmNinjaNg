@@ -766,7 +766,8 @@
     "clear_confirm_message": "Vide le tampon et le fichier persistant.",
     "clear_confirm_action": "Effacer",
     "range_label": "Période",
-    "range_invalid": "Le début est après la fin"
+    "range_invalid": "Le début est après la fin",
+    "load_more": "Charger plus"
   },
   "monitor_detail": {
     "recent_events": "Événements récents",

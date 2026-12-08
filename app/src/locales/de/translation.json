@@ -766,7 +766,8 @@
     "clear_confirm_message": "Speicher und persistierte Datei werden geleert.",
     "clear_confirm_action": "Löschen",
     "range_label": "Zeitraum",
-    "range_invalid": "Start liegt nach dem Ende"
+    "range_invalid": "Start liegt nach dem Ende",
+    "load_more": "Mehr laden"
   },
   "monitor_detail": {
     "recent_events": "Letzte Ereignisse",

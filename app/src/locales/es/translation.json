@@ -766,7 +766,8 @@
     "clear_confirm_message": "Borra el buffer y el archivo persistente.",
     "clear_confirm_action": "Borrar",
     "range_label": "Rango",
-    "range_invalid": "El inicio es posterior al fin"
+    "range_invalid": "El inicio es posterior al fin",
+    "load_more": "Cargar Más"
   },
   "monitor_detail": {
     "recent_events": "Eventos recientes",

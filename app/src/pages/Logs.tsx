@@ -1,5 +1,5 @@
 import { useLogStore } from '../stores/logs';
-import { logger, log, LogLevel } from '../lib/logger';
+import { logger, LogLevel } from '../lib/logger';
 import { useCurrentProfile, useProfileById } from '../hooks/useCurrentProfile';
 import { useProfileScope } from '../hooks/useProfileScope';
 import { useProfileStore } from '../stores/profile';
@@ -17,7 +17,7 @@ import { Platform } from '../lib/platform';
 import { getLogFile } from '../lib/log-file';
 import { LOG_FILE_MAX_ENTRIES } from '../lib/log-file/types';
 import { useToast } from '../hooks/use-toast';
-import { useMemo, useRef, useState, useEffect } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import {
@@ -35,13 +35,12 @@ import { Checkbox } from '../components/ui/checkbox';
 import { Label } from '../components/ui/label';
 import { MoreBelowCue } from '../components/ui/more-below-cue';
 import type { LogEntry } from '../stores/logs';
-import { getZMLogs, getZMLogLevel, getUniqueZMComponents } from '../api/logs';
-import { getSession } from '../services/sessions';
+import { getZMLogLevel, getUniqueZMComponents } from '../api/logs';
 import { sanitizeLogMessage } from '../lib/log-sanitizer';
-import type { ZMLog } from '../api/types';
 import { NotificationBadge } from '../components/NotificationBadge';
 import { formatAppDateTime } from '../lib/format-date-time';
 import { LogsDateRange } from '../components/logs/LogsDateRange';
+import { useZMLogs } from '../hooks/useZMLogs';
 
 function LogCodeBlock({ content }: { content: string }) {
     const [isExpanded, setIsExpanded] = useState(false);
@@ -113,53 +112,22 @@ export default function Logs() {
     const [selectedComponentsZmng, setSelectedComponentsZmng] = useState<string[]>([]);
     const [selectedComponentsServer, setSelectedComponentsServer] = useState<string[]>([]);
     const [logSource, setLogSource] = useState<LogSource>('zmng');
-    const [zmLogs, setZmLogs] = useState<ZMLog[]>([]);
-    const [isLoadingZmLogs, setIsLoadingZmLogs] = useState(false);
     const unassignedComponentValue = 'unassigned';
-    // Page state shared by both tabs (refs #627): datetime-local strings, '' = open end.
+    // App tab only (refs #627): ZoneMinder's /logs API ignores filter
+    // segments, so the ZM tab always shows its newest rows.
+    // datetime-local strings, '' = open end.
     const [rangeStart, setRangeStart] = useState('');
     const [rangeEnd, setRangeEnd] = useState('');
     const rangeStartMs = rangeStart ? new Date(rangeStart).getTime() : NaN;
     const rangeEndMs = rangeEnd ? new Date(rangeEnd).getTime() : NaN;
-    const rangeInvalid = rangeStartMs > rangeEndMs;
+    const rangeInvalid = logSource === 'zmng' && rangeStartMs > rangeEndMs;
 
     // Use the appropriate component filter based on log source
     const selectedComponents = logSource === 'zmng' ? selectedComponentsZmng : selectedComponentsServer;
     const setSelectedComponents = logSource === 'zmng' ? setSelectedComponentsZmng : setSelectedComponentsServer;
 
-    // Fetch ZM logs when switching to server view
-    useEffect(() => {
-        if (logSource === 'server' && currentProfile) {
-            if (rangeInvalid) {
-                setZmLogs([]);
-                return;
-            }
-            setIsLoadingZmLogs(true);
-            getZMLogs(getSession(currentProfile.id).client, {
-                limit: 100,
-                startTime: Number.isNaN(rangeStartMs) ? undefined : new Date(rangeStartMs),
-                endTime: Number.isNaN(rangeEndMs) ? undefined : new Date(rangeEndMs),
-            })
-                .then((response) => {
-                    const logs = response.logs.map((logData) => logData.Log);
-                    setZmLogs(logs);
-                })
-                .catch((error) => {
-                    toast({
-                        title: t('common.error'),
-                        description: t('logs.zm_fetch_failed'),
-                        variant: 'destructive',
-                    });
-                    log.server('Failed to fetch ZM logs', LogLevel.ERROR, { error });
-                })
-                .finally(() => {
-                    setIsLoadingZmLogs(false);
-                });
-        }
-        // Refetch only when the source or the owning profile changes; `t` and
-        // `toast` would cause refetches on language change.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [logSource, currentProfile?.id, rangeStartMs, rangeEndMs]);
+    const { logs: zmLogs, isLoading: isLoadingZmLogs, hasMore: hasMoreZmLogs, loadMore: loadMoreZmLogs } =
+        useZMLogs(currentProfile?.id, logSource === 'server');
 
     const handleLevelChange = (value: string) => {
         const level = parseInt(value, 10) as LogLevel;
@@ -281,8 +249,10 @@ export default function Logs() {
     // a component pinned to DEBUG must remain visible even when global is NONE.
     const currentLevel = logLevel;
     const filteredLogs = rangeInvalid ? [] : (logSource === 'zmng' ? logs : zmLogsAsDisplay).filter((log) => {
-        const at = log.rawTimestamp ?? Date.parse(log.timestamp);
-        if (at < rangeStartMs || at > rangeEndMs) return false;
+        if (logSource === 'zmng') {
+            const at = log.rawTimestamp ?? Date.parse(log.timestamp);
+            if (at < rangeStartMs || at > rangeEndMs) return false;
+        }
         const componentName = log.context?.component;
         const effectiveLevel =
             typeof componentName === 'string' && componentLogLevels?.[componentName] !== undefined
@@ -533,12 +503,14 @@ export default function Logs() {
                             </PopoverContent>
                         </Popover>
                     </div>
-                    <LogsDateRange
-                        start={rangeStart}
-                        end={rangeEnd}
-                        invalid={rangeInvalid}
-                        onChange={(s, e) => { setRangeStart(s); setRangeEnd(e); }}
-                    />
+                    {logSource === 'zmng' && (
+                        <LogsDateRange
+                            start={rangeStart}
+                            end={rangeEnd}
+                            invalid={rangeInvalid}
+                            onChange={(s, e) => { setRangeStart(s); setRangeEnd(e); }}
+                        />
+                    )}
                     {isNative ? (
                         <Button
                             variant="outline"
@@ -613,7 +585,7 @@ export default function Logs() {
                     </div>
                 </CardHeader>
                 <CardContent ref={entriesRef} className="p-0 flex-1 overflow-y-auto font-mono text-xs sm:text-sm">
-                    {isLoadingZmLogs ? (
+                    {isLoadingZmLogs && zmLogs.length === 0 ? (
                         <div className="flex flex-col items-center justify-center h-full text-muted-foreground p-8">
                             <ScrollText className="h-12 w-12 mb-4 opacity-20 animate-pulse" />
                             <p>{t('logs.loading_server_logs')}</p>
@@ -672,6 +644,19 @@ export default function Logs() {
                                     </div>
                                 </div>
                             ))}
+                            {logSource === 'server' && hasMoreZmLogs && (
+                                <div className="p-3 flex justify-center">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={loadMoreZmLogs}
+                                        disabled={isLoadingZmLogs}
+                                        data-testid="logs-load-more"
+                                    >
+                                        {t('logs.load_more')}
+                                    </Button>
+                                </div>
+                            )}
                         </div>
                     )}
                 </CardContent>

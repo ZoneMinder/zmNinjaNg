@@ -23,3 +23,10 @@ Feature: Persistent log file (web)
     Then the Logs page should show no entries
     When I clear the Logs range
     Then the Logs page should show at least one entry
+
+  Scenario: The ZM tab lists server logs newest first and loads older pages
+    Given I am logged into zmNinjaNg
+    When I navigate to the "Logs" page
+    And I open the ZM tab and note the server's first page of logs
+    Then the ZM logs are listed newest first
+    And Load more fetches the next page when the server has one

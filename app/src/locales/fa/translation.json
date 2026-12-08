@@ -766,7 +766,8 @@
     "clear_confirm_message": "این کار بافر حافظه و فایل لاگ ذخیره‌شده را پاک می‌کند.",
     "clear_confirm_action": "پاک کردن",
     "range_label": "بازه",
-    "range_invalid": "شروع بعد از پایان است"
+    "range_invalid": "شروع بعد از پایان است",
+    "load_more": "بارگذاری بیشتر"
   },
   "monitor_detail": {
     "recent_events": "رویدادهای اخیر",
