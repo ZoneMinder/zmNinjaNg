@@ -9,6 +9,8 @@ import type { ReactNode } from 'react';
 import { seedProfiles, resetProfileFixture, asProfileId, makeProfile } from '../../tests/profile-fixture';
 import { resetFakeStoreGates } from '../../tests/fake-store-gates';
 import { useSettingsStore } from '../../stores/settings';
+import { useLogSettingsStore } from '../../stores/logSettings';
+import { LOG_STORE } from '../../lib/zmninja-ng-constants';
 import { getMonitors } from '../../api/monitors';
 import { SELECTION_SCOPED_SETTINGS, SERVER_SCOPED_SETTINGS } from '../../stores/settings-scope';
 import { ThemeProvider, useTheme } from '../../components/theme-provider';
@@ -365,6 +367,25 @@ describe('Settings Page', () => {
     expect(general.getByTestId('settings-log-redaction-warning').textContent).toBe(
       'settings.disable_log_redaction_warning'
     );
+  });
+
+  // A device setting (refs #627): one log database serves every profile.
+  it('Saved log entries row saves the device cap, clamped, when the field is left', () => {
+    useLogSettingsStore.setState({ maxEntries: LOG_STORE.defaultEntries });
+    renderSettings();
+    const general = within(screen.getByTestId('settings-section-general'));
+    const input = general.queryByTestId('settings-log-max-entries') as HTMLInputElement | null;
+    expect(input?.value).toBe('100000');
+
+    fireEvent.change(input!, { target: { value: '50' } });
+    expect(useLogSettingsStore.getState().maxEntries).toBe(LOG_STORE.defaultEntries);
+    fireEvent.blur(input!);
+    expect(useLogSettingsStore.getState().maxEntries).toBe(LOG_STORE.minEntries);
+    expect(input!.value).toBe('1000');
+
+    fireEvent.change(input!, { target: { value: '250000' } });
+    fireEvent.keyDown(input!, { key: 'Enter' });
+    expect(useLogSettingsStore.getState().maxEntries).toBe(250_000);
   });
 
   it('search finds a component inside the folded Component log levels row', () => {

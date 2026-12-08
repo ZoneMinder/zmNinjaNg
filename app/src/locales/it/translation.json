@@ -636,6 +636,8 @@
     "minutes": "minuti",
     "disable_log_redaction_desc": "Mostra password e token nei log",
     "disable_log_redaction_warning": "I log conterranno password e token. Disattiva al termine.",
+    "log_max_entries": "Voci di log salvate",
+    "log_max_entries_desc": "Voci del log dell'app conservate su questo dispositivo, da {{min}} a {{max}}",
     "force_disable_multiport": "Disabilita forzatamente streaming multiporta",
     "force_disable_multiport_desc": "Ignora le porte di streaming del server per ogni monitor e usa la porta predefinita",
     "show_developer_notices": "Mostra avvisi per sviluppatori",

@@ -636,6 +636,8 @@
     "minutes": "دقیقه",
     "disable_log_redaction_desc": "نمایش رمزها/توکن‌ها در لاگ‌ها",
     "disable_log_redaction_warning": "لاگ‌ها شامل رمز و توکن خواهند بود. پس از اتمام خاموش کنید.",
+    "log_max_entries": "ورودی‌های لاگ ذخیره‌شده",
+    "log_max_entries_desc": "ورودی‌های لاگ برنامه که روی این دستگاه نگه داشته می‌شوند، {{min}} تا {{max}}",
     "force_disable_multiport": "اجبار به غیرفعال کردن استریم چندپورته",
     "force_disable_multiport_desc": "پورت‌های استریم هر مانیتور سرور را نادیده بگیرید و از پورت پیش‌فرض استفاده کنید",
     "show_developer_notices": "نمایش اعلان‌های توسعه‌دهنده",

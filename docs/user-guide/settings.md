@@ -53,6 +53,7 @@ The General section
 | **Log level** | DEBUG, INFO, WARN, or ERROR. The lowest level of entry the app records. Changing it also clears every component level below it. This is the same setting as the level picker on the Logs page. See {doc}`logs`. |
 | **Component Logs** | Folded by default. Its summary shows the log level and how many components are set differently. Open it to give one component its own level (DEBUG, INFO, WARN, ERROR, or NONE). **Reset** puts every component back on the log level. |
 | **Disable Log Redaction** | Shows passwords and tokens in logs instead of scrubbing them. An orange warning shows while it is on. Turn it off when you are done. See [What gets redacted](logs.md#what-gets-redacted). |
+| **Saved log entries** | How many app log entries the device keeps, from 1,000 to 1,000,000. 100,000 by default. A number outside that range is changed to the nearest end when you leave the field. Unlike the rows above it, this belongs to the device, not the profile or group, because every profile writes to the same log. See [Where logs are saved](logs.md#where-logs-are-saved). |
 
 ```{figure} ../_static/img/screens/settings/component-logs.jpg
 :align: center
