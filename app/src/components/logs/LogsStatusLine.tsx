@@ -14,17 +14,26 @@ export function LogsStatusLine({ cleared }: { cleared: boolean }) {
   const store = getLogFile();
   const max = useLogSettingsStore((s) => s.maxEntries);
   const [count, setCount] = useState<number | null>(null);
+  // null until the database has had its chance to open: the page can mount
+  // first (it may be the route restored on startup).
+  const [available, setAvailable] = useState<boolean | null>(null);
 
   useEffect(() => {
-    if (!store.available) return;
     let cancelled = false;
-    store.flush()
-      .then(() => store.count())
-      .then((n) => { if (!cancelled) setCount(n); }, () => undefined);
+    store.initialize()
+      .then(async () => {
+        if (cancelled) return;
+        setAvailable(store.available);
+        if (!store.available) return;
+        await store.flush();
+        const n = await store.count();
+        if (!cancelled) setCount(n);
+      })
+      .catch(() => undefined);
     return () => { cancelled = true; };
-  }, [store, store.available, cleared]);
+  }, [store, cleared]);
 
-  const text = !store.available
+  const text = available === false
     ? t('logs.storage_unavailable')
     : count === null
       ? ''

@@ -17,7 +17,7 @@ On iOS and Android, versions before this one kept the log in a file named `zmnin
 ```{figure} ../_static/img/screens/logs/page.jpg
 :align: right
 :width: 240px
-:alt: The Logs page with the App and ZM tabs, level picker, component filter, Range, Save and Clear buttons, and log entries
+:alt: The Logs page with the App and ZM tabs, level picker, component filter, Range, Save and Clear buttons, the saved-entry count, and log entries
 
 The Logs page
 ```

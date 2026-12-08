@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
@@ -180,9 +180,9 @@ describe('Logs Page', () => {
     expect(mockClear).toHaveBeenCalled();
   });
 
-  it('says saved logs are unavailable when the log database could not open', () => {
+  it('says saved logs are unavailable when the log database could not open', async () => {
     render(<Logs />);
-    expect(screen.getByTestId('logs-status-line').textContent).toBe('logs.storage_unavailable');
+    await waitFor(() => expect(screen.getByTestId('logs-status-line').textContent).toBe('logs.storage_unavailable'));
   });
 
   it('filters logs by component', async () => {
