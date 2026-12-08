@@ -181,6 +181,31 @@ describe('Logs page with saved logs', () => {
     expect(text.match(/saved entry \d+/g)).toHaveLength(LOG_STORE.pageSize + 1);
   });
 
+  it('Save applies the component filter to the saved entries it exports', async () => {
+    const tagged = (i: number, component: string): LogEntry => ({ ...entry(i), message: `${component} entry ${i}`, context: { component } });
+    await save([tagged(0, 'Auth'), tagged(1, 'Monitor'), tagged(2, 'Auth')]);
+    const blobs: Blob[] = [];
+    URL.createObjectURL = vi.fn((blob: Blob) => { blobs.push(blob); return 'blob:logs'; });
+    URL.revokeObjectURL = vi.fn();
+    const user = userEvent.setup();
+    renderLogs();
+    await setRange(user, BASE, BASE + 2 * MINUTE);
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    await user.click(screen.getByTestId('log-component-filter-trigger'));
+    await user.click(screen.getByTestId('log-component-filter-checkbox-auth'));
+    await waitFor(() => expect(rows()).toHaveLength(2));
+
+    await user.click(screen.getByTestId('logs-save-button'));
+
+    await waitFor(() => expect(blobs).toHaveLength(1));
+    const text = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.readAsText(blobs[0]);
+    });
+    expect(text.match(/\w+ entry \d+/g)).toEqual(['Auth entry 2', 'Auth entry 0']);
+  });
+
   it('shows how many entries are saved and the device cap', async () => {
     useLogSettingsStore.setState({ maxEntries: 5000 });
     await save(range(2), [entry(1)]);

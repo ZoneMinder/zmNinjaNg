@@ -26,7 +26,7 @@ The Logs page
 - **Save** (desktop and web): downloads the entries as a text file.
 - **Clear**: prompts for confirmation, then deletes every saved entry and empties the list.
 
-On the **App** tab, Save and Share include every saved entry in the date range, or every saved entry when no range is set, not only the ones listed on screen. The level and component filters don't narrow the export. On the **ZM** tab they export the lines listed.
+On the **App** tab, Save and Share include every saved entry in the date range, or every saved entry when no range is set, not only the ones listed on screen. The level and component filters apply to the export the same way they apply to the list. On the **ZM** tab they export the lines listed.
 
 A status line below the action row shows how many entries are saved and the cap (e.g. *4,237 of 100,000 entries*). The count is taken when the page opens and after Clear.
 

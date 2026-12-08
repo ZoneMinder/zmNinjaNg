@@ -252,11 +252,7 @@ export default function Logs() {
     // Per-component overrides beat the global level, matching Logger.createComponentLogger:
     // a component pinned to DEBUG must remain visible even when global is NONE.
     const currentLevel = logLevel;
-    const filteredLogs = rangeInvalid ? [] : (logSource === 'zmng' ? logs : zmLogsAsDisplay).filter((log) => {
-        if (logSource === 'zmng') {
-            const at = entryTime(log as LogEntry);
-            if (at < rangeStartMs || at > rangeEndMs) return false;
-        }
+    const passesFilters = (log: LogEntry) => {
         const componentName = log.context?.component;
         const effectiveLevel =
             typeof componentName === 'string' && componentLogLevels?.[componentName] !== undefined
@@ -269,6 +265,13 @@ export default function Logs() {
             ? getLogComponentValue(log as LogEntry)
             : (log.context?.component as string || '');
         return selectedComponents.includes(componentValue);
+    };
+    const filteredLogs = rangeInvalid ? [] : (logSource === 'zmng' ? logs : zmLogsAsDisplay).filter((log) => {
+        if (logSource === 'zmng') {
+            const at = entryTime(log as LogEntry);
+            if (at < rangeStartMs || at > rangeEndMs) return false;
+        }
+        return passesFilters(log as LogEntry);
     });
 
     const exportLogsAsText = (entries: LogEntry[]) => {
@@ -300,9 +303,12 @@ export default function Logs() {
         return logText || t('logs.no_logs_available');
     };
 
-    // The App tab exports every saved entry in the range; the ZM tab what's listed.
-    const entriesToExport = async () =>
-        (logSource === 'zmng' ? await allSaved().catch(() => null) : null) ?? filteredLogs;
+    // The App tab exports every saved entry in the range that passes the level
+    // and component filters; the ZM tab what's listed.
+    const entriesToExport = async () => {
+        const saved = logSource === 'zmng' ? await allSaved().catch(() => null) : null;
+        return saved ? saved.filter(passesFilters) : filteredLogs;
+    };
 
     const handleSaveLogs = async () => {
         const logText = exportLogsAsText(await entriesToExport());
