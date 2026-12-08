@@ -14,13 +14,20 @@ export interface ZMLogFilters {
   level?: number;
   limit?: number;
   page?: number;
+  /** Inclusive lower bound on TimeKey. */
+  startTime?: Date;
+  /** Inclusive upper bound on TimeKey. */
+  endTime?: Date;
 }
 
 /**
  * Get ZoneMinder server logs with optional filtering.
  *
- * Fetches logs from the ZoneMinder server API endpoint /logs.json.
- * These are server-side logs from ZM components (zmc, zma, zmdc, etc.).
+ * Fetches logs from /logs.json, or from /logs/index/<segment>/<segment>.json
+ * when a component or time range is given. TimeKey is a decimal Unix time in
+ * seconds, so the range goes out as `TimeKey >=:<s>` / `TimeKey <=:<s>`
+ * segments (refs #627). Rows come newest first, so the limit keeps the latest
+ * rows of the window.
  *
  * @param client - API client for the target profile
  * @param filters - Object containing filter criteria
@@ -30,28 +37,22 @@ export async function getZMLogs(client: ApiClient, filters: ZMLogFilters = {}): 
   const params: Record<string, string | number> = {
     limit: filters.limit || 100,
     page: filters.page || 1,
+    sort: 'TimeKey',
+    direction: 'desc',
   };
 
-  // Add component filter if specified
-  if (filters.component) {
-    // ZM API uses filter conditions in the URL
-    // Format: /logs/index/Component:componentName.json
-    const componentFilter = `Component:${filters.component}`;
-    const url = `/logs/index/${encodeURIComponent(componentFilter)}.json`;
+  const segments: string[] = [];
+  if (filters.component) segments.push(`Component:${filters.component}`);
+  if (filters.startTime) segments.push(`TimeKey >=:${filters.startTime.getTime() / 1000}`);
+  if (filters.endTime) segments.push(`TimeKey <=:${filters.endTime.getTime() / 1000}`);
 
-    const response = await client.get(url, { params });
-
-    return validateApiResponse(ZMLogsResponseSchema, response.data, {
-      endpoint: url,
-      method: 'GET',
-    });
-  }
-
-  // No filters, fetch all logs
-  const response = await client.get('/logs.json', { params });
+  const url = segments.length
+    ? `/logs/index/${segments.map((s) => encodeURIComponent(s)).join('/')}.json`
+    : '/logs.json';
+  const response = await client.get(url, { params });
 
   return validateApiResponse(ZMLogsResponseSchema, response.data, {
-    endpoint: '/logs.json',
+    endpoint: url,
     method: 'GET',
   });
 }

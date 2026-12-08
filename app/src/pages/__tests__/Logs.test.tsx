@@ -7,6 +7,8 @@ import Logs from '../Logs';
 import { seedProfiles, resetProfileFixture, asProfileId } from '../../tests/profile-fixture';
 import { resetFakeStoreGates } from '../../tests/fake-store-gates';
 import { useSettingsStore } from '../../stores/settings';
+import { getZMLogs } from '../../api/logs';
+import { formatLocalDateTimeSeconds } from '../../lib/time';
 
 vi.mock('../../api/store-gates', () => import('../../tests/fake-store-gates'));
 vi.mock('../../lib/security/secureStorage', () => import('../../tests/fake-secure-storage'));
@@ -205,5 +207,59 @@ describe('Logs Page', () => {
     const stored = useSettingsStore.getState().getProfileSettings(asProfileId('profile-1'));
     expect(stored.logLevel).toBe(4);
     expect(stored.componentLogLevels).toEqual({});
+  });
+
+  describe('date and time range (refs #627)', () => {
+    // The fixture entries are one second apart from 2024-01-01T00:00:00Z.
+    const local = (iso: string) => formatLocalDateTimeSeconds(new Date(iso));
+
+    const setRange = async (user: ReturnType<typeof userEvent.setup>, start: string, end: string) => {
+      await user.click(screen.getByTestId('logs-range-trigger'));
+      if (start) fireEvent.change(screen.getByTestId('logs-range-start'), { target: { value: local(start) } });
+      if (end) fireEvent.change(screen.getByTestId('logs-range-end'), { target: { value: local(end) } });
+      fireEvent.blur(screen.getByTestId('logs-range-end'));
+    };
+
+    it('narrows app logs to the range', async () => {
+      const user = userEvent.setup();
+      render(<Logs />);
+
+      await setRange(user, '2024-01-01T00:00:01Z', '2024-01-01T00:00:01Z');
+
+      expect(screen.getAllByTestId('log-entry')).toHaveLength(1);
+      expect(screen.getByText('API log')).toBeTruthy();
+    });
+
+    it('refetches server logs with the range', async () => {
+      const user = userEvent.setup();
+      render(<Logs />);
+      await user.click(screen.getByTestId('log-source-server'));
+
+      await setRange(user, '2024-01-01T00:00:00Z', '2024-01-02T00:00:00Z');
+
+      const last = vi.mocked(getZMLogs).mock.calls.at(-1)![1]!;
+      expect(last.startTime?.toISOString()).toBe('2024-01-01T00:00:00.000Z');
+      expect(last.endTime?.toISOString()).toBe('2024-01-02T00:00:00.000Z');
+    });
+
+    it('explains a start after the end and lists nothing', async () => {
+      const user = userEvent.setup();
+      render(<Logs />);
+
+      await setRange(user, '2024-01-02T00:00:00Z', '2024-01-01T00:00:00Z');
+
+      expect(screen.queryAllByTestId('log-entry')).toHaveLength(0);
+      expect(screen.getByTestId('logs-empty-state').textContent).toContain('logs.range_invalid');
+    });
+
+    it('clears the range', async () => {
+      const user = userEvent.setup();
+      render(<Logs />);
+      await setRange(user, '2024-01-01T00:00:01Z', '2024-01-01T00:00:01Z');
+
+      await user.click(screen.getByTestId('logs-range-clear'));
+
+      expect(screen.getAllByTestId('log-entry')).toHaveLength(3);
+    });
   });
 });

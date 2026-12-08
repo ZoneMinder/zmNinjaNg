@@ -780,7 +780,9 @@
     "entries_count": "{{current}} из {{max}} записей",
     "clear_confirm_title": "Очистить журналы?",
     "clear_confirm_message": "Это очистит буфер в памяти и сохранённый файл журнала.",
-    "clear_confirm_action": "Очистить"
+    "clear_confirm_action": "Очистить",
+    "range_label": "Период",
+    "range_invalid": "Начало позже конца"
   },
   "monitor_detail": {
     "recent_events": "Недавние события",

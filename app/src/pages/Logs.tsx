@@ -41,6 +41,7 @@ import { sanitizeLogMessage } from '../lib/log-sanitizer';
 import type { ZMLog } from '../api/types';
 import { NotificationBadge } from '../components/NotificationBadge';
 import { formatAppDateTime } from '../lib/format-date-time';
+import { LogsDateRange } from '../components/logs/LogsDateRange';
 
 function LogCodeBlock({ content }: { content: string }) {
     const [isExpanded, setIsExpanded] = useState(false);
@@ -115,6 +116,12 @@ export default function Logs() {
     const [zmLogs, setZmLogs] = useState<ZMLog[]>([]);
     const [isLoadingZmLogs, setIsLoadingZmLogs] = useState(false);
     const unassignedComponentValue = 'unassigned';
+    // Page state shared by both tabs (refs #627): datetime-local strings, '' = open end.
+    const [rangeStart, setRangeStart] = useState('');
+    const [rangeEnd, setRangeEnd] = useState('');
+    const rangeStartMs = rangeStart ? new Date(rangeStart).getTime() : NaN;
+    const rangeEndMs = rangeEnd ? new Date(rangeEnd).getTime() : NaN;
+    const rangeInvalid = rangeStartMs > rangeEndMs;
 
     // Use the appropriate component filter based on log source
     const selectedComponents = logSource === 'zmng' ? selectedComponentsZmng : selectedComponentsServer;
@@ -123,8 +130,16 @@ export default function Logs() {
     // Fetch ZM logs when switching to server view
     useEffect(() => {
         if (logSource === 'server' && currentProfile) {
+            if (rangeInvalid) {
+                setZmLogs([]);
+                return;
+            }
             setIsLoadingZmLogs(true);
-            getZMLogs(getSession(currentProfile.id).client, { limit: 100 })
+            getZMLogs(getSession(currentProfile.id).client, {
+                limit: 100,
+                startTime: Number.isNaN(rangeStartMs) ? undefined : new Date(rangeStartMs),
+                endTime: Number.isNaN(rangeEndMs) ? undefined : new Date(rangeEndMs),
+            })
                 .then((response) => {
                     const logs = response.logs.map((logData) => logData.Log);
                     setZmLogs(logs);
@@ -144,7 +159,7 @@ export default function Logs() {
         // Refetch only when the source or the owning profile changes; `t` and
         // `toast` would cause refetches on language change.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [logSource, currentProfile?.id]);
+    }, [logSource, currentProfile?.id, rangeStartMs, rangeEndMs]);
 
     const handleLevelChange = (value: string) => {
         const level = parseInt(value, 10) as LogLevel;
@@ -265,7 +280,9 @@ export default function Logs() {
     // Per-component overrides beat the global level, matching Logger.createComponentLogger:
     // a component pinned to DEBUG must remain visible even when global is NONE.
     const currentLevel = logLevel;
-    const filteredLogs = (logSource === 'zmng' ? logs : zmLogsAsDisplay).filter((log) => {
+    const filteredLogs = rangeInvalid ? [] : (logSource === 'zmng' ? logs : zmLogsAsDisplay).filter((log) => {
+        const at = log.rawTimestamp ?? Date.parse(log.timestamp);
+        if (at < rangeStartMs || at > rangeEndMs) return false;
         const componentName = log.context?.component;
         const effectiveLevel =
             typeof componentName === 'string' && componentLogLevels?.[componentName] !== undefined
@@ -516,6 +533,12 @@ export default function Logs() {
                             </PopoverContent>
                         </Popover>
                     </div>
+                    <LogsDateRange
+                        start={rangeStart}
+                        end={rangeEnd}
+                        invalid={rangeInvalid}
+                        onChange={(s, e) => { setRangeStart(s); setRangeEnd(e); }}
+                    />
                     {isNative ? (
                         <Button
                             variant="outline"
@@ -598,7 +621,7 @@ export default function Logs() {
                     ) : filteredLogs.length === 0 ? (
                         <div className="flex flex-col items-center justify-center h-full text-muted-foreground p-8" data-testid="logs-empty-state">
                             <ScrollText className="h-12 w-12 mb-4 opacity-20" />
-                            <p>{logSource === 'zmng' ? t('logs.no_logs_available') : t('logs.no_server_logs')}</p>
+                            <p>{rangeInvalid ? t('logs.range_invalid') : logSource === 'zmng' ? t('logs.no_logs_available') : t('logs.no_server_logs')}</p>
                         </div>
                     ) : (
                         <div className="divide-y" data-testid="logs-list">

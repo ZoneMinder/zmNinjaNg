@@ -764,7 +764,9 @@
     "entries_count": "{{current}} of {{max}} entries",
     "clear_confirm_title": "Clear logs?",
     "clear_confirm_message": "This clears the in-memory buffer and the persisted log file.",
-    "clear_confirm_action": "Clear"
+    "clear_confirm_action": "Clear",
+    "range_label": "Range",
+    "range_invalid": "Start is after end"
   },
   "monitor_detail": {
     "recent_events": "Recent Events",

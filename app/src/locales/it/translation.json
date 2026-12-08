@@ -764,7 +764,9 @@
     "entries_count": "{{current}} di {{max}} voci",
     "clear_confirm_title": "Cancellare i log?",
     "clear_confirm_message": "Cancella il buffer in memoria e il file di log salvato.",
-    "clear_confirm_action": "Cancella"
+    "clear_confirm_action": "Cancella",
+    "range_label": "Intervallo",
+    "range_invalid": "L'inizio è dopo la fine"
   },
   "monitor_detail": {
     "recent_events": "Eventi recenti",

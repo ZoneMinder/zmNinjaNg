@@ -60,6 +60,14 @@ Lowering the level (e.g. to DEBUG for a specific component) writes more to disk;
 
 The level belongs to what is selected in the app, like the other rows in General (see {doc}`settings`). With one profile selected it saves to that profile. With a Virtual Profile Group selected it saves to the group and leaves each server's own value alone. In a group this page also shows a **Profile** picker. That picker chooses which server's ZoneMinder logs the **ZM** tab shows. It has no effect on the level.
 
+## Date and time range
+
+The **Range** button in the toolbar opens a start and end date-time, the same quick ranges the Events filter offers (Today, the past 4 hours, and so on), and a **Clear** button. Leave one end empty for an open-ended range. The button is highlighted while a range is set. The range applies to both tabs and is forgotten when you leave the page.
+
+On the **App** tab the range hides entries outside it. On the **ZM** tab the range goes to the server, which returns the newest 100 log lines inside it. Without a range that tab shows the latest 100 lines, so a window further back than those shows nothing until you set one. If the window holds more than 100 lines you see the newest 100 and can't page back, so narrow the window to reach older ones.
+
+If the start is after the end, the page lists nothing and says so, and the ZM tab doesn't contact the server until you fix it. Times are in your device's local time.
+
 ## What gets redacted
 
 Unless you turn on **Disable Log Redaction** in Settings > General, entries are scrubbed before they are displayed, written to the file, or shared:

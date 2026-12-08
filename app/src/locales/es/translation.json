@@ -764,7 +764,9 @@
     "entries_count": "{{current}} de {{max}} entradas",
     "clear_confirm_title": "¿Borrar logs?",
     "clear_confirm_message": "Borra el buffer y el archivo persistente.",
-    "clear_confirm_action": "Borrar"
+    "clear_confirm_action": "Borrar",
+    "range_label": "Rango",
+    "range_invalid": "El inicio es posterior al fin"
   },
   "monitor_detail": {
     "recent_events": "Eventos recientes",

@@ -764,7 +764,9 @@
     "entries_count": "{{current}} / {{max}} 条",
     "clear_confirm_title": "清除日志？",
     "clear_confirm_message": "将清空内存缓存和持久化文件。",
-    "clear_confirm_action": "清除"
+    "clear_confirm_action": "清除",
+    "range_label": "时间范围",
+    "range_invalid": "开始时间晚于结束时间"
   },
   "monitor_detail": {
     "recent_events": "最近事件",

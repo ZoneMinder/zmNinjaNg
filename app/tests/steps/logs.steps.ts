@@ -47,3 +47,19 @@ Then('the Logs page should show at least one entry', async ({ page }) => {
   const list = page.getByTestId('logs-list');
   await expect(list.locator('[data-testid="log-entry"]').first()).toBeVisible({ timeout: testConfig.timeouts.element });
 });
+
+When('I pick the past 4 hours Logs range', async ({ page }) => {
+  await page.getByTestId('logs-range-trigger').click();
+  await page.getByTestId('quick-range-4').click();
+});
+
+When('I set the Logs range end to the year 2000', async ({ page }) => {
+  const end = page.getByTestId('logs-range-end');
+  await end.fill('2000-01-01T00:00:00');
+  await end.press('Enter');
+  await expect(page.getByTestId('logs-empty-state')).toBeVisible({ timeout: testConfig.timeouts.element });
+});
+
+When('I clear the Logs range', async ({ page }) => {
+  await page.getByTestId('logs-range-clear').click();
+});

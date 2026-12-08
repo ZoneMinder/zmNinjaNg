@@ -12,3 +12,14 @@ Feature: Persistent log file (web)
     Then a Clear confirmation dialog should appear
     When I confirm Clear
     Then the Logs page should show no entries
+
+  Scenario: A date range keeps only entries inside it
+    Given I am logged into zmNinjaNg
+    When I navigate to the "Logs" page
+    And I trigger a sample log entry via the "App" component
+    And I pick the past 4 hours Logs range
+    Then the Logs page should show at least one entry
+    When I set the Logs range end to the year 2000
+    Then the Logs page should show no entries
+    When I clear the Logs range
+    Then the Logs page should show at least one entry

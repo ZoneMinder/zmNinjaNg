@@ -764,7 +764,9 @@
     "entries_count": "{{current}} sur {{max}} entrées",
     "clear_confirm_title": "Effacer les logs ?",
     "clear_confirm_message": "Vide le tampon et le fichier persistant.",
-    "clear_confirm_action": "Effacer"
+    "clear_confirm_action": "Effacer",
+    "range_label": "Période",
+    "range_invalid": "Le début est après la fin"
   },
   "monitor_detail": {
     "recent_events": "Événements récents",
