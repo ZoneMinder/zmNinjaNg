@@ -1094,20 +1094,32 @@ log from a session that has already ended.
   in the app sandbox, resolved at runtime to a ``file://`` URI on iOS and a
   ``content://`` URI on Android. Sharing goes through the system share sheet
   and the recipient gets the file as an attachment.
-- **Electron, web**: no file. ``getLogFile()`` returns ``NoopLogFileStore``
-  unless ``Platform.isNative``, so logs live only in the in-memory store. Both
-  its ``capabilities`` are false, which hides the Logs page status line and
-  turns Share into a blob download of the current session's entries.
-  ``getDisplayPath()`` returns ``null``.
+- **Electron**: ``ElectronLogFileStore`` (``electron.ts``), selected when
+  ``Platform.isElectron`` and the preload exposed ``window.electronLogFile``.
+  The renderer buffers and flushes like the Capacitor store, but the file is
+  written by the main process: ``preload.cjs`` bridges ``logfile:append``,
+  ``logfile:read``, ``logfile:truncate`` and ``logfile:path`` to handlers in
+  ``main.cjs``. The path is fixed at ``<userData>/zmninja-ng.log`` and never
+  comes from the renderer; ``append`` accepts only an array of single-line
+  strings, and the main process does the rotation (it mirrors the two cap
+  constants from ``types.ts``, since ``main.cjs`` is CommonJS). Capabilities are
+  ``{ share: false, available: true }``, so the Logs page shows the status line
+  and keeps Save as a blob download.
+- **Web**: no file. ``getLogFile()`` returns ``NoopLogFileStore``, so logs live
+  only in the in-memory store. Both its ``capabilities`` are false, which hides
+  the Logs page status line. ``getDisplayPath()`` returns ``null``.
 
 ``Logger.formatMessage`` builds each ``LogEntry`` once and hands the same
 object to both ``useLogStore.addLog`` and ``LogFileStore.append``, so the page
 and the file cannot disagree. The file caps at 10,000 entries and is rewritten
 with the last 5,000 on overflow. On app start ``hydrateLogStoreFromFile()``
 reads it back and replaces ``useLogStore.logs``, which is why the Logs page
-shows prior-session entries.
+shows prior-session entries. When a date range is set on the Logs App tab and
+``capabilities.available`` is true, ``useLogRangeSource`` flushes and reads the
+file instead of using the memory buffer (which holds at most 1,000 entries), so
+a range can reach back to the oldest retained entry.
 
-**Used by:** ``lib/logger.ts``, ``pages/Logs.tsx``.
+**Used by:** ``lib/logger.ts``, ``pages/Logs.tsx``, ``hooks/useLogRangeSource.ts``.
 
 Notification services
 ~~~~~~~~~~~~~~~~~~~~~

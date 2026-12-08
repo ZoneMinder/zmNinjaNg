@@ -4,7 +4,7 @@ import type { LogEntry } from '../../stores/logs';
 export interface LogFileCapabilities {
   /** True on Capacitor (mobile). System share sheet available. */
   share: boolean;
-  /** True when persistence is available at all. False on web/Electron. */
+  /** True when persistence is available at all. False on web. */
   available: boolean;
 }
 

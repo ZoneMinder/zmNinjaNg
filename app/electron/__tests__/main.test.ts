@@ -20,7 +20,9 @@
  * These need an Appium/Playwright-for-Electron integration harness per
  * AGENTS.md rule 27 (native/Electron changes need a manual device pass).
  */
-import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown;
 
@@ -353,6 +355,94 @@ describe('secure:available / secure:encrypt / secure:decrypt', () => {
       throw new Error('bad ciphertext');
     });
     expect(ipcHandlers['secure:decrypt'](null, 'not-real-ciphertext')).toBeNull();
+  });
+});
+
+// Desktop log file (refs #627). The main process owns the file: the path is
+// fixed under userData, the renderer only sends lines, and rotation mirrors
+// LOG_FILE_MAX_ENTRIES / LOG_FILE_TRUNCATE_RETAIN in src/lib/log-file/types.ts.
+describe('logfile:* handlers', () => {
+  const userData = '/tmp/zmninja-ng-test-userdata';
+  const logPath = path.join(userData, 'zmninja-ng.log');
+  const MAX = 10_000;
+  const RETAIN = 5_000;
+  const lines = (from: number, count: number) =>
+    Array.from({ length: count }, (_, i) => JSON.stringify({ n: from + i }));
+  const fileLines = () => fs.readFileSync(logPath, 'utf8').split('\n').filter(Boolean);
+
+  afterAll(() => fs.rmSync(logPath, { force: true }));
+
+  // Must stay first: the main process counts a pre-existing file lazily on its
+  // first append, and later tests truncate, which resets that count.
+  it('counts entries already on disk, so the next append past the cap rotates', async () => {
+    fs.mkdirSync(userData, { recursive: true });
+    fs.writeFileSync(logPath, lines(0, MAX).join('\n') + '\n');
+
+    await ipcHandlers['logfile:append'](null, lines(MAX, 1));
+
+    expect(fileLines()).toHaveLength(RETAIN);
+    expect(JSON.parse(fileLines().at(-1)!)).toEqual({ n: MAX });
+  });
+
+  it('path is fixed under userData', async () => {
+    expect(await ipcHandlers['logfile:path'](null)).toBe(logPath);
+  });
+
+  it('append writes the lines and read returns the file text', async () => {
+    await ipcHandlers['logfile:truncate'](null);
+    await ipcHandlers['logfile:append'](null, lines(0, 3));
+    await ipcHandlers['logfile:append'](null, lines(3, 2));
+
+    const text = (await ipcHandlers['logfile:read'](null)) as string;
+    expect(text.split('\n').filter(Boolean).map((l) => JSON.parse(l).n)).toEqual([0, 1, 2, 3, 4]);
+  });
+
+  it('ignores a path argument from the renderer', async () => {
+    await ipcHandlers['logfile:truncate'](null);
+    const elsewhere = path.join(userData, 'elsewhere.log');
+    await ipcHandlers['logfile:append'](null, lines(0, 1), elsewhere);
+
+    expect(fs.existsSync(elsewhere)).toBe(false);
+    expect(fileLines()).toHaveLength(1);
+  });
+
+  it.each([
+    ['a string', 'not an array'],
+    ['an object', { 0: 'x' }],
+    ['an array with a non-string', ['ok', 42]],
+    ['a line with an embedded newline', ['a\nb']],
+    ['nothing', undefined],
+  ])('append rejects %s and writes nothing', async (_label, payload) => {
+    await ipcHandlers['logfile:truncate'](null);
+
+    expect(await ipcHandlers['logfile:append'](null, payload)).toBe(false);
+
+    expect(fileLines()).toHaveLength(0);
+  });
+
+  it('rotates to the newest RETAIN lines when appends pass the cap', async () => {
+    await ipcHandlers['logfile:truncate'](null);
+    await ipcHandlers['logfile:append'](null, lines(0, MAX - 1));
+    expect(fileLines()).toHaveLength(MAX - 1);
+
+    await ipcHandlers['logfile:append'](null, lines(MAX - 1, 3));
+
+    const kept = fileLines();
+    expect(kept).toHaveLength(RETAIN);
+    expect(JSON.parse(kept[0]).n).toBe(MAX + 2 - RETAIN);
+    expect(JSON.parse(kept.at(-1)!).n).toBe(MAX + 1);
+  });
+
+  it('truncate empties the file', async () => {
+    await ipcHandlers['logfile:append'](null, lines(0, 2));
+    await ipcHandlers['logfile:truncate'](null);
+
+    expect(await ipcHandlers['logfile:read'](null)).toBe('');
+  });
+
+  it('read returns an empty string when no file exists', async () => {
+    fs.rmSync(logPath, { force: true });
+    expect(await ipcHandlers['logfile:read'](null)).toBe('');
   });
 });
 

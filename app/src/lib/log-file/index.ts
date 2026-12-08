@@ -2,6 +2,7 @@ import { Platform } from '../platform';
 import { useLogStore } from '../../stores/logs';
 import { NoopLogFileStore } from './noop';
 import { CapacitorLogFileStore } from './capacitor';
+import { ElectronLogFileStore } from './electron';
 import type { LogFileStore } from './types';
 
 let instance: LogFileStore | null = null;
@@ -9,6 +10,9 @@ let instance: LogFileStore | null = null;
 function detect(): LogFileStore {
   if (Platform.isNative) {
     return new CapacitorLogFileStore();
+  }
+  if (Platform.isElectron && typeof window !== 'undefined' && window.electronLogFile) {
+    return new ElectronLogFileStore();
   }
   return new NoopLogFileStore();
 }
