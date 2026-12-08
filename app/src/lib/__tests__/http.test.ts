@@ -419,6 +419,17 @@ describe('HTTP Client - Web Platform', () => {
       });
     });
 
+    // A transport failure has no status, so the headline is the only line a
+    // pasted console log keeps; it must carry the reason, not just "ERR".
+    it('puts the transport error message in the log headline', async () => {
+      vi.mocked(global.fetch).mockRejectedValue(new Error('net::ERR_ADDRESS_UNREACHABLE'));
+
+      await expect(httpRequest('https://example.com/api/host/login.json')).rejects.toThrow();
+
+      const headline = vi.mocked(log.groupCollapsed).mock.calls.at(-1)?.[1];
+      expect(headline).toMatch(/✗ ERR net::ERR_ADDRESS_UNREACHABLE \(\d+ms\)$/);
+    });
+
     it('stamps the host onto a non-2xx error too', async () => {
       vi.mocked(global.fetch).mockResolvedValue({
         ok: false,
