@@ -69,6 +69,19 @@ export function removeProfileQueries(profileId: ProfileId): void {
 }
 
 /**
+ * Refetch one profile's on-screen queries that are in error. Called after a
+ * successful login: 401s are never retried (shouldRetryQuery), so a query
+ * that failed while the login did would otherwise stay failed.
+ */
+export function refetchFailedProfileQueries(profileId: ProfileId): void {
+  if (!queryClient) return;
+  void queryClient.refetchQueries({
+    type: 'active',
+    predicate: (q) => q.state.status === 'error' && q.queryKey.includes(profileId),
+  });
+}
+
+/**
  * Drop one profile's cached data and refetch what is on screen. Used when a
  * profile's addresses change, so nothing fetched from the old server stands
  * in for the new one (refs #613).

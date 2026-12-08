@@ -621,6 +621,14 @@ already run token refresh and a reLogin inside the request (see "Reactive 401
 handling"), so an auth error that surfaces to React Query is final. Retrying it
 adds latency and server load and changes nothing.
 
+The one case where a later attempt does help is a login that failed for a
+transport reason, such as a LAN server that is unreachable for a second after
+the machine wakes. Queries that ran during that second end in an auth error
+and stay there. So every successful ``login`` in the auth store calls
+``refetchFailedProfileQueries(profileId)`` (also in ``stores/query-cache.ts``),
+which refetches that profile's on-screen queries that are in error, and
+nothing else.
+
 Offline behaviour, and the stale-over-error gate
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
