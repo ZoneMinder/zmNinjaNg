@@ -783,6 +783,7 @@
     "clear_confirm_action": "Очистить",
     "range_label": "Период",
     "range_invalid": "Начало позже конца",
+    "range_empty": "Нет записей в этом диапазоне. Самая старая запись от {{date}}.",
     "load_more": "Загрузить ещё"
   },
   "monitor_detail": {

@@ -767,6 +767,7 @@
     "clear_confirm_action": "Borrar",
     "range_label": "Rango",
     "range_invalid": "El inicio es posterior al fin",
+    "range_empty": "No hay entradas en este rango. La entrada más antigua es del {{date}}.",
     "load_more": "Cargar Más"
   },
   "monitor_detail": {

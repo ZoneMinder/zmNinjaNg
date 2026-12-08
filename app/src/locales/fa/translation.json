@@ -767,6 +767,7 @@
     "clear_confirm_action": "پاک کردن",
     "range_label": "بازه",
     "range_invalid": "شروع بعد از پایان است",
+    "range_empty": "هیچ ورودی در این بازه نیست. قدیمی‌ترین ورودی مربوط به {{date}} است.",
     "load_more": "بارگذاری بیشتر"
   },
   "monitor_detail": {

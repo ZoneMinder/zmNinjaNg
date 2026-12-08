@@ -40,7 +40,9 @@ import { sanitizeLogMessage } from '../lib/log-sanitizer';
 import { NotificationBadge } from '../components/NotificationBadge';
 import { formatAppDateTime } from '../lib/format-date-time';
 import { LogsDateRange } from '../components/logs/LogsDateRange';
+import { LogsEmptyState } from '../components/logs/LogsEmptyState';
 import { useZMLogs } from '../hooks/useZMLogs';
+import { entryTime, useLogRangeSource } from '../hooks/useLogRangeSource';
 
 function LogCodeBlock({ content }: { content: string }) {
     const [isExpanded, setIsExpanded] = useState(false);
@@ -82,7 +84,7 @@ function LogCodeBlock({ content }: { content: string }) {
 type LogSource = 'zmng' | 'server';
 
 export default function Logs() {
-    const logs = useLogStore((state) => state.logs);
+    const memoryLogs = useLogStore((state) => state.logs);
     const clearLogs = useLogStore((state) => state.clearLogs);
     const { toast } = useToast();
     const { t } = useTranslation();
@@ -121,6 +123,9 @@ export default function Logs() {
     const rangeStartMs = rangeStart ? new Date(rangeStart).getTime() : NaN;
     const rangeEndMs = rangeEnd ? new Date(rangeEnd).getTime() : NaN;
     const rangeInvalid = logSource === 'zmng' && rangeStartMs > rangeEndMs;
+    const rangeActive = rangeStart !== '' || rangeEnd !== '';
+    // With a range set, the App tab searches the log file, not the memory buffer.
+    const { logs, oldestMs, loading: rangeLoading } = useLogRangeSource(memoryLogs, rangeActive && logSource === 'zmng', `${rangeStart}|${rangeEnd}`);
 
     // Use the appropriate component filter based on log source
     const selectedComponents = logSource === 'zmng' ? selectedComponentsZmng : selectedComponentsServer;
@@ -250,7 +255,7 @@ export default function Logs() {
     const currentLevel = logLevel;
     const filteredLogs = rangeInvalid ? [] : (logSource === 'zmng' ? logs : zmLogsAsDisplay).filter((log) => {
         if (logSource === 'zmng') {
-            const at = log.rawTimestamp ?? Date.parse(log.timestamp);
+            const at = entryTime(log as LogEntry);
             if (at < rangeStartMs || at > rangeEndMs) return false;
         }
         const componentName = log.context?.component;
@@ -591,10 +596,15 @@ export default function Logs() {
                             <p>{t('logs.loading_server_logs')}</p>
                         </div>
                     ) : filteredLogs.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center h-full text-muted-foreground p-8" data-testid="logs-empty-state">
-                            <ScrollText className="h-12 w-12 mb-4 opacity-20" />
-                            <p>{rangeInvalid ? t('logs.range_invalid') : logSource === 'zmng' ? t('logs.no_logs_available') : t('logs.no_server_logs')}</p>
-                        </div>
+                        rangeLoading ? null : (
+                            <LogsEmptyState
+                                rangeInvalid={rangeInvalid}
+                                rangeActive={rangeActive && logSource === 'zmng'}
+                                oldestMs={oldestMs}
+                                source={logSource === 'zmng' ? 'zmng' : 'server'}
+                                settings={selectionSettings}
+                            />
+                        )
                     ) : (
                         <div className="divide-y" data-testid="logs-list">
                             {filteredLogs.map((log) => (

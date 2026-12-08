@@ -19,6 +19,26 @@ button at the end of the list fetches the next page while the server reports
 shift the next page back over rows already listed; appended rows whose `Id` is
 already shown are dropped.
 
+## Range searches the log file
+
+The memory buffer keeps the newest 1,000 entries and is empty after a reload,
+so a range older than a few minutes found nothing. When a range is set and
+`getLogFile().capabilities.available`, the App tab filters the file's entries
+instead: `useLogRangeSource` flushes the store, reads the file, and re-reads
+when the range changes or the memory buffer empties (Clear, or startup before
+hydration). With no range, or on web, the page filters memory as before.
+
+Desktop gets a file for this: `ElectronLogFileStore`, selected when the preload
+bridge `window.electronLogFile` exists. The main process owns the file at the
+fixed path `<userData>/zmninja-ng.log` (IPC `logfile:append|read|truncate|path`),
+validates that `append` gets an array of single-line strings, and rotates to the
+newest 5,000 entries past 10,000. Entries are redacted by the logger before they
+reach any store.
+
+When a range matches nothing, the empty state says how far back the searched
+entries go: "No entries in this range. The oldest entry is from {date}." The
+date is the oldest entry in whichever source was searched.
+
 ## Controls
 
 The same pieces the Events filter uses: `QuickDateRangeButtons` for the
@@ -38,7 +58,9 @@ A time range on the ZM tab, and saving the range between visits.
 
 ## Checks
 
-- Unit: `getZMLogs` asks for newest first; the page filters app logs by
+- Unit: `ElectronLogFileStore` against a fake bridge; the main-process
+  handlers (validation, fixed path, rotation); the page reads the file for a
+  range and words the empty state; `getZMLogs` asks for newest first; the page filters app logs by
   range, hides the range on the ZM tab, appends the next ZM page, and drops
   overlapping rows.
 - e2e: a Logs scenario that sets a range, and one that checks the ZM tab's

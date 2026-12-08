@@ -767,6 +767,7 @@
     "clear_confirm_action": "Clear",
     "range_label": "Range",
     "range_invalid": "Start is after end",
+    "range_empty": "No entries in this range. The oldest entry is from {{date}}.",
     "load_more": "Load More"
   },
   "monitor_detail": {
