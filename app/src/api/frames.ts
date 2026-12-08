@@ -44,11 +44,12 @@ export interface AlarmFrame {
 export async function getAlarmFrames(
   client: ApiClient,
   minEventId: string,
-  maxEventId: string
+  maxEventId: string,
+  signal?: AbortSignal
 ): Promise<AlarmFrame[]> {
   const segments = [`EventId >=:${minEventId}`, `EventId <=:${maxEventId}`, 'Score >:0'];
   const url = `/frames/index${segments.map((s) => `/${encodeURIComponent(s)}`).join('')}.json`;
-  const response = await client.get(url, { intent: 'Load alarm frames for the timeline' });
+  const response = await client.get(url, { intent: 'Load alarm frames for the timeline', signal });
   const data = validateApiResponse(FramesResponseSchema, response.data, { endpoint: '/frames/index', method: 'GET' });
   log.api('Loaded alarm frames', LogLevel.DEBUG, { count: data.frames.length });
   return data.frames.map(({ Frame }) => ({ eventId: Frame.EventId, delta: Frame.Delta, score: Frame.Score }));
