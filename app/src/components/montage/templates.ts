@@ -1,11 +1,17 @@
 /**
  * Montage template layouts.
  *
- * A template is a fixed arrangement: one "big" camera plus a ring of
- * identically sized small cameras that fill the rest of the grid. This is
- * a draft implementation - proportions are approximate, only the
- * top-left position with one column is built. See the issue for the
- * full template matrix.
+ * A template is a fixed arrangement of cameras on a grid: one "big" camera
+ * plus a number of small cameras around it. Each template is described by
+ * explicit cell coordinates in grid units, so the layout is easy to read
+ * and to change: `cols` and `rows` give the grid size, and `cells` lists
+ * every camera with its position and size.
+ *
+ * Coordinates are in grid units, not pixels: `TemplateGrid` turns them into
+ * CSS Grid `span`s over `1fr` tracks, so every cell scales proportionally
+ * when the container is resized. The cell shape follows the container's
+ * aspect ratio (square container -> square cells, wide container -> wider
+ * than tall), the same as any other template.
  */
 
 import type { Layout } from 'react-grid-layout';
@@ -18,109 +24,100 @@ export type TemplatePosition =
   | 'bottom-right'
   | 'center';
 
-/** A template's parameters. */
-export interface TemplateConfig {
-  /** Big camera position. */
-  position: TemplatePosition;
-  /** Number of columns the ring is split into. */
-  cols: number;
-  /** Number of small cameras along the bottom edge. */
-  horizontal: number;
-  /** Number of small cameras down the side edge. */
-  vertical: number;
+/** One camera in a template: id, position and size in grid units. */
+export interface TemplateCell {
+  /** Stable id: 'big', 'right-0', 'bottom-1', ... */
+  i: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
-/** Draft template registry. One entry for now. */
+/** A template's parameters. */
+export interface TemplateConfig {
+  /** Grid size in small-cell units. */
+  cols: number;
+  rows: number;
+  /** Where the big camera sits (informational; cells carry the geometry). */
+  position: TemplatePosition;
+  /** Every camera in the grid, big one included. */
+  cells: TemplateCell[];
+}
+
+/** Template registry. */
 export const TEMPLATES: Record<string, TemplateConfig> = {
+  // One big camera on the left (3x3), a ring of 3 on the right and 4 on
+  // the bottom. Grid 4x4; the bottom-right cell is filled by the bottom
+  // row's last camera, so the right ring stops one row short.
   'tl-1-3-4': {
+    cols: 4,
+    rows: 4,
     position: 'top-left',
-    cols: 1,
-    horizontal: 3,
-    vertical: 4,
+    cells: [
+      { i: 'big', x: 0, y: 0, w: 3, h: 3 },
+      { i: 'right-0', x: 3, y: 0, w: 1, h: 1 },
+      { i: 'right-1', x: 3, y: 1, w: 1, h: 1 },
+      { i: 'right-2', x: 3, y: 2, w: 1, h: 1 },
+      { i: 'bottom-0', x: 0, y: 3, w: 1, h: 1 },
+      { i: 'bottom-1', x: 1, y: 3, w: 1, h: 1 },
+      { i: 'bottom-2', x: 2, y: 3, w: 1, h: 1 },
+      { i: 'bottom-3', x: 3, y: 3, w: 1, h: 1 },
+    ],
+  },
+  // Big camera top-left (3x3). Right column: two cameras, each 1x2 (both
+  // the same size). Bottom row: three 1x1 cameras. The bottom-right cell
+  // belongs to the lower right camera, so the bottom row stops one column
+  // short of the right edge. Grid 4x4.
+  t2: {
+    cols: 4,
+    rows: 4,
+    position: 'top-left',
+    cells: [
+      { i: 'big', x: 0, y: 0, w: 3, h: 3 },
+      { i: 'right-0', x: 3, y: 0, w: 1, h: 2 },
+      { i: 'right-1', x: 3, y: 2, w: 1, h: 2 },
+      { i: 'bottom-0', x: 0, y: 3, w: 1, h: 1 },
+      { i: 'bottom-1', x: 1, y: 3, w: 1, h: 1 },
+      { i: 'bottom-2', x: 2, y: 3, w: 1, h: 1 },
+    ],
+  },
+  // Big camera top-left (2x2). Right column: three small cameras; the
+  // bottom one is shared with the bottom row, which stops one column
+  // short of the right edge. Grid 3x3.
+  t3: {
+    cols: 3,
+    rows: 3,
+    position: 'top-left',
+    cells: [
+      { i: 'big', x: 0, y: 0, w: 2, h: 2 },
+      { i: 'right-0', x: 2, y: 0, w: 1, h: 1 },
+      { i: 'right-1', x: 2, y: 1, w: 1, h: 1 },
+      { i: 'right-2', x: 2, y: 2, w: 1, h: 1 },
+      { i: 'bottom-0', x: 0, y: 2, w: 1, h: 1 },
+      { i: 'bottom-1', x: 1, y: 2, w: 1, h: 1 },
+    ],
   },
 };
-
 /**
  * Build a react-grid-layout Layout[] for a template.
  *
- * Works in grid units (columns and rows). The big camera's size is chosen so
- * that the right ring and the bottom ring end up with IDENTICAL cell sizes:
- * that is the only split where the grid is both fully filled and visually
- * symmetric. The cell shape itself depends on the container's aspect ratio -
- * on a square container the cells are square, on a wide one they are wider
- * than tall, but always uniform within the template.
- *
- * Only the top-left position is implemented in this draft.
+ * The coordinates are already in grid units in the config, so this is just
+ * a copy: the grid size is `config.cols` x `config.rows` and every cell is
+ * placed as written. Keeping it explicit makes each template a small,
+ * readable table and removes the arithmetic that only worked for a ring
+ * around the big camera.
  */
 export function buildTemplateLayout(
   config: TemplateConfig,
-  internalCols: number,
-  totalRows: number
+  _internalCols: number,
+  _totalRows: number
 ): Layout[] {
-  const { position, cols, horizontal, vertical } = config;
-
-  if (position !== 'top-left') {
-    throw new Error(`buildTemplateLayout: position "${position}" is not implemented yet`);
-  }
-
-  // Big camera: chosen so both rings get identical cell sizes.
-  // From width:  (internalCols - bigW) / cols == bigW / horizontal
-  // From height: totalRows / vertical       == totalRows - bigH
-  const bigW = Math.round(internalCols * horizontal / (horizontal + cols));
-
-  // Ring cell size: width comes from the right ring's column width, height
-  // from the right ring's row height. Both rings share these numbers.
-  const cellW = Math.max(1, Math.floor((internalCols - bigW) / cols));
-  const cellH = Math.max(1, Math.floor(totalRows / vertical));
-
-  // Recompute bigW/bigH from the integer cell size so the layout does not
-  // leave a sliver of empty track at the edges.
-  const fittedBigW = internalCols - cols * cellW;
-  const fittedBigH = totalRows - cellH;
-
-  const layouts: Layout[] = [];
-
-  layouts.push({
-    i: 'big',
-    x: 0,
-    y: 0,
-    w: fittedBigW,
-    h: fittedBigH,
-  });
-
-  // Right ring: cols columns by vertical rows.
-  for (let row = 0; row < vertical; row++) {
-    for (let col = 0; col < cols; col++) {
-      layouts.push({
-        i: `right-${row * cols + col}`,
-        x: fittedBigW + col * cellW,
-        y: row * cellH,
-        w: cellW,
-        h: cellH,
-      });
-    }
-  }
-
-  // Bottom row: horizontal cells, shared across the big camera's width.
-  const bottomCellW = Math.max(1, Math.floor(fittedBigW / horizontal));
-  const fittedBottomW = bottomCellW * horizontal;
-
-  for (let i = 0; i < horizontal; i++) {
-    layouts.push({
-      i: `bottom-${i}`,
-      x: i * bottomCellW,
-      y: fittedBigH,
-      w: bottomCellW,
-      h: cellH,
-    });
-  }
-
-  // If fittedBottomW < fittedBigW, the last bottom cell stretches to close
-  // the gap. This keeps the grid fully filled without another visible sliver.
-  if (fittedBottomW < fittedBigW) {
-    const last = layouts[layouts.length - 1];
-    last.w += fittedBigW - fittedBottomW;
-  }
-
-  return layouts;
+  return config.cells.map((cell) => ({
+    i: cell.i,
+    x: cell.x,
+    y: cell.y,
+    w: cell.w,
+    h: cell.h,
+  }));
 }

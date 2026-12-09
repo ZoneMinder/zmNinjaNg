@@ -25,6 +25,7 @@ import { MontageTileErrorBoundary } from './MontageTileErrorBoundary';
 import { ProfileSectionList } from '../profiles/ProfileSectionList';
 import { internalColsForCols, tileIdFor, type MontageTileMonitorData } from './hooks/useMontageGrid';
 import { TemplateGrid } from './TemplateGrid';
+import { TEMPLATES } from './templates';
 import { TemplateSlotPicker } from './TemplateSlotPicker';
 import { monitorCacheKey } from '../../stores/monitors';
 import type { MonitorRef } from '../../stores/dashboard';
@@ -337,8 +338,8 @@ export function MontageGridSections({
           >
             <TemplateGrid
               layout={layout}
-              internalCols={internalColsForCols(gridCols)}
-              totalRows={60}
+              internalCols={activeTemplate && TEMPLATES[activeTemplate] ? TEMPLATES[activeTemplate].cols : internalColsForCols(gridCols)}
+              totalRows={activeTemplate && TEMPLATES[activeTemplate] ? TEMPLATES[activeTemplate].rows : 60}
               isFullscreen={isFullscreen}
               templateSlots={liveSlots}
               onPickSlot={(slotId) => setPickingSlotId(slotId)}
