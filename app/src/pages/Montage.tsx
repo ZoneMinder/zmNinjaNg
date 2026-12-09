@@ -522,7 +522,7 @@ export default function Montage() {
                 aria-pressed={!!activeTemplate}
                 title={t('montage.template')}
                 aria-label={t('montage.template')}
-                onClick={() => setActiveTemplate(activeTemplate ? null : 'tl-1-3-4')}
+                onClick={() => setActiveTemplate(activeTemplate ? null : 't1')}
                 data-testid="montage-template-toggle"
               >
                 <LayoutTemplate className="h-4 w-4 sm:mr-2" />
