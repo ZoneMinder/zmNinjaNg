@@ -276,6 +276,14 @@ first capturing monitor through ``firstAnsweringStreamUrl`` in
 ``lib/zm/zms-probe.ts``, then ``<portal>/cgi-bin/nph-zms`` if that returns no
 image, and keeps the first that does. One request at a time, in that order.
 
+``onApiFound(portalUrl)`` runs as soon as the API answers, before the login
+and the frame check. ``ProfileForm`` passes it on iOS and Android when
+self-signed certificates are on, to read the certificate, ask the user to
+trust it, and pin it, so the frame check loads through the WebView like a
+tile. A ``DiscoveryError`` it throws ends discovery: ``CANCELLED`` when the
+user declines, ``STOPPED`` (with a message for the user) when the certificate
+can't be read.
+
 .. code:: typescript
 
    import { discoverUrls } from '../services/discovery';
@@ -496,24 +504,34 @@ Stream path probe (``lib/zm/zms-probe.ts``)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 A live feed is an ``<img>`` pointed at ``nph-zms``, and an ``<img>`` fires the
-same ``error`` event for a 404, a 403, and a dropped connection. So a profile
-with the wrong CGI path shows a row of feeds that look offline, with nothing to
-say why. ``probeZms(recordingUrl, monitorId, token)`` asks ``nph-zms`` for one
-``mode=single`` frame through ``lib/http.ts`` and reads the answer:
+same ``error`` event for a 404, a 403, a dropped connection, and a refused
+certificate. So a profile with the wrong CGI path shows a row of feeds that
+look offline, with nothing to say why.
 
-* ``ok``: a 2xx with an ``image/*`` content type.
+``probeZms(recordingUrl, monitorId, token)`` loads one ``mode=single`` frame
+the way a tile does: ``loadImage`` (``lib/zm/image-load.ts``) points a
+detached ``<img>`` at the URL, wrapped in the image proxy as
+``getStreamUrl`` in ``api/monitors.ts`` wraps it. That load decides pass or
+fail. It has to be the ``<img>``: on Android, ``lib/http.ts`` requests go
+through the native ``TrustManager`` while images go through the WebView's
+``onReceivedSslError``, so with self-signed trust on and no pinned
+fingerprint a native request gets the frame while every tile fails.
+
+When the load fails, one ``httpGet`` of the same URL (unwrapped, since
+``httpGet`` adds the dev proxy itself) says why:
+
+* ``ok``: the image loaded.
 * ``failed`` with the status and the URL path (never the query string, which
-  holds the token): any other status, or a 2xx that isn't an image, such as an
-  Apache that serves the CGI binary as a download.
-* ``unknown``: no status at all (network error, timeout, CORS). The UI never
-  shows this as red.
+  holds the token): the native request got any status other than a 2xx image,
+  such as a 404, a 403, or an Apache that serves the CGI binary as a download.
+* ``refused`` with the path: the native request got a 2xx image, so the server
+  is fine and the image loader turned it away, usually the certificate.
+* ``unknown``: the load timed out, or the native request got no status
+  (network error, CORS). The UI never shows this as red.
 
 A pass proves the path and the token work, not that a given monitor is
 capturing: ``nph-zms`` answers a "Not connected" JPEG for a monitor id that
-doesn't exist. The probe builds its URL with ``getMonitorStreamUrl`` from the
-URL builder rather than ``getStreamUrl`` in ``api/monitors.ts``, because
-``httpGet`` adds the dev proxy itself and ``getStreamUrl``'s image proxy would
-wrap it a second time.
+doesn't exist.
 
 ``pickProbeTargets`` picks which URLs to probe: one per distinct
 ``recordingUrl``, through the first monitor on it whose ``Capturing`` isn't
@@ -537,7 +555,8 @@ editing the CGI path changes the key, so the next screen probes the new path.
 
 **Used by:** ``components/settings/ZmsProbeRow.tsx`` (one line per URL in
 Settings > Live Streaming) and ``components/monitors/ZmsProbeBanner.tsx`` (an
-``ErrorBanner`` on Monitors, Montage, and Monitor detail when a probe fails).
+``ErrorBanner`` on Monitors, Montage, and Monitor detail when a probe fails or
+is refused).
 
 ``useProfileChecks(profile)`` (``hooks/useProfileChecks.ts``) adds the other
 two addresses for the Profiles screen. Checking a profile that isn't current

@@ -12,6 +12,11 @@ vi.mock('../../../lib/security/secureStorage', () => import('../../../tests/fake
 
 const httpGet = vi.fn();
 vi.mock('../../../lib/http', () => ({ httpGet: (...args: unknown[]) => httpGet(...args) }));
+// Image loads answer from the same fake server as httpGet (refs #629).
+vi.mock('../../../lib/zm/image-load', async () => {
+  const { imageFromHttp } = await import('../../../tests/fake-image-load');
+  return { loadImage: (url: string) => imageFromHttp(httpGet, url) };
+});
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -22,12 +27,14 @@ vi.mock('react-i18next', () => ({
 import { ZmsProbeBanner } from '../ZmsProbeBanner';
 import { seedProfiles, resetProfileFixture, fakeApiClient, makeProfile } from '../../../tests/profile-fixture';
 import { installApiClient, resetFakeStoreGates } from '../../../tests/fake-store-gates';
+import { imageFake } from '../../../tests/fake-image-load';
 
 const monitorsBody = { monitors: [{ Monitor: { Id: '1', Name: 'Door', Function: 'Modect', Enabled: '1' } }] };
 
 describe('ZmsProbeBanner', () => {
   afterEach(() => {
     httpGet.mockReset();
+    imageFake.refuse = false;
     resetProfileFixture();
     resetFakeStoreGates();
   });
@@ -51,5 +58,20 @@ describe('ZmsProbeBanner', () => {
     );
     const banner = await screen.findByTestId('zms-probe-banner');
     expect(banner.textContent).toBe('Shop: monitors.zms_probe_failed:{"status":403,"path":"/cgi-bin/nph-zms"}');
+  });
+
+  it('says the app could not load the frame the server sent', async () => {
+    imageFake.refuse = true;
+    const [p] = seedProfiles([makeProfile('a', { name: 'Home', cgiUrl: 'https://a.test/cgi-bin/nph-zms' })]);
+    installApiClient(p.id, fakeApiClient({ '/monitors.json': monitorsBody }));
+    httpGet.mockResolvedValue({ status: 200, statusText: '', data: '', headers: { 'content-type': 'image/jpeg' } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <ZmsProbeBanner profileIds={[p.id]} />
+      </QueryClientProvider>,
+    );
+    const banner = await screen.findByTestId('zms-probe-banner');
+    expect(banner.textContent).toBe('monitors.zms_probe_refused:{"path":"/cgi-bin/nph-zms"}');
   });
 });

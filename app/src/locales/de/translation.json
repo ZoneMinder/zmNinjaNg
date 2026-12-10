@@ -167,7 +167,8 @@
     "page_previous": "Vorherige Seite",
     "page_next": "Nächste Seite",
     "page_position": "{{page}} / {{pages}}",
-    "zms_probe_failed": "Live-Ansicht kann nicht abspielen: Der Stream-Pfad {{path}} antwortete {{status}}. Prüfe «Streaming URL» im Profil."
+    "zms_probe_failed": "Live-Ansicht kann nicht abspielen: Der Stream-Pfad {{path}} antwortete {{status}}. Prüfe «Streaming URL» im Profil.",
+    "zms_probe_refused": "Live-Ansicht nicht möglich: Der Stream-Pfad {{path}} hat ein Bild gesendet, die App konnte es aber nicht anzeigen. Meist liegt das an einem nicht vertrauenswürdigen Zertifikat - aktiviere \"Selbstsignierte Zertifikate zulassen\" unter Einstellungen > Netzwerk und vertraue ihm."
   },
   "events": {
     "thumbnail_labels": "Beschriftung auf Vorschaubildern",
@@ -713,7 +714,8 @@
     "zms_probe_ok": "{{url}} antwortet",
     "zms_probe_failed": "Stream fehlgeschlagen ({{status}}): {{url}}",
     "zms_probe_unknown": "{{url}} konnte nicht geprüft werden",
-    "zms_probe_checking": "Prüfe {{url}}…"
+    "zms_probe_checking": "Prüfe {{url}}…",
+    "zms_probe_refused": "Bild nicht angezeigt (Zertifikat?): {{url}}"
   },
   "ssl": {
     "trust_dialog_title": "Nicht vertrauenswürdiges Zertifikat",
@@ -1193,7 +1195,8 @@
     "group_no_active_members": "Keine aktiven Server in dieser Gruppe",
     "details": "Details",
     "more_actions": "Weitere Aktionen",
-    "jump_to_server": "Zum Server springen"
+    "jump_to_server": "Zum Server springen",
+    "check_refused": "Bild nicht angezeigt (Zertifikat?)"
   },
   "profile_picker": {
     "label": "Profil"
@@ -1233,7 +1236,8 @@
     "protocol_mismatch": "Protokollkonflikt! Portal verwendet {{portalProtocol}}://, aber API verwendet {{apiProtocol}}://. Beide müssen dasselbe Protokoll verwenden (entweder HTTP oder HTTPS).",
     "cgi_url_guessed": "Der Server hat keinen Stream-Pfad gemeldet, {{cgiUrl}} ist also geraten. Bleibt die Live-Ansicht leer, prüfe «Streaming URL» im Profil.",
     "cgi_url_unverified": "{{cgiUrl}} hat bei der Einrichtung kein Bild geliefert. Bleibt die Live-Ansicht leer, prüfe die „Streaming-URL“ im Profil.",
-    "save_anyway": "Trotzdem speichern"
+    "save_anyway": "Trotzdem speichern",
+    "cert_fetch_failed": "Das Zertifikat des Servers konnte nicht gelesen werden. Prüfe die Adresse oder deaktiviere \"Selbstsignierte Zertifikate zulassen\", wenn der Server ein vertrauenswürdiges Zertifikat hat."
   },
   "live_activity": {
     "title": "Live-Aktivität",

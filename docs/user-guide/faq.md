@@ -31,7 +31,7 @@ When this state is detected the app shows a **Certificate not trusted** banner a
 
 ### Login works but every live feed looks offline
 
-Open Settings > Live Streaming and look at the **Stream path** row. Red with 404 means the profile's **Streaming URL** points at the wrong `nph-zms` path, so fix it under Profiles > Edit. Red with 403 means the server refused the login token. See [Stream path check](settings.md#stream-path-check).
+Open Settings > Live Streaming and look at the **Stream path** row. Red with 404 means the profile's **Streaming URL** points at the wrong `nph-zms` path, so fix it under Profiles > Edit. Red with 403 means the server refused the login token. Red saying the frame wasn't shown means the server is fine but the app couldn't display the picture, which is usually an untrusted certificate. See [Stream path check](settings.md#stream-path-check).
 
 ### Is zmNinjaNg free?
 

@@ -167,7 +167,8 @@
     "page_previous": "上一页",
     "page_next": "下一页",
     "page_position": "{{page}} / {{pages}}",
-    "zms_probe_failed": "实时画面无法播放：流路径 {{path}} 返回 {{status}}。请检查配置文件中的「流媒体 URL」。"
+    "zms_probe_failed": "实时画面无法播放：流路径 {{path}} 返回 {{status}}。请检查配置文件中的「流媒体 URL」。",
+    "zms_probe_refused": "无法播放实时画面：流路径 {{path}} 发送了画面，但应用无法显示。通常是证书不受信任 - 请在 设置 > 网络 中开启“允许自签名证书”并信任该证书。"
   },
   "events": {
     "thumbnail_labels": "在缩略图上显示标签",
@@ -713,7 +714,8 @@
     "zms_probe_ok": "{{url}} 有响应",
     "zms_probe_failed": "流失败（{{status}}）：{{url}}",
     "zms_probe_unknown": "无法检查 {{url}}",
-    "zms_probe_checking": "正在检查 {{url}}…"
+    "zms_probe_checking": "正在检查 {{url}}…",
+    "zms_probe_refused": "画面未显示（证书？）：{{url}}"
   },
   "ssl": {
     "trust_dialog_title": "不受信任的证书",
@@ -1193,7 +1195,8 @@
     "group_no_active_members": "该分组中没有启用的服务器",
     "details": "详情",
     "more_actions": "更多操作",
-    "jump_to_server": "跳转到服务器"
+    "jump_to_server": "跳转到服务器",
+    "check_refused": "图像未显示（证书？）"
   },
   "profile_picker": {
     "label": "配置"
@@ -1233,7 +1236,8 @@
     "protocol_mismatch": "协议不匹配！门户使用 {{portalProtocol}}://，但 API 使用 {{apiProtocol}}://。两者必须使用相同的协议（HTTP 或 HTTPS）。",
     "cgi_url_guessed": "服务器未报告流路径，因此 {{cgiUrl}} 是推测值。如果实时画面一直空白，请检查配置文件中的「流媒体 URL」。",
     "cgi_url_unverified": "{{cgiUrl}} 在设置时没有返回画面。如果实时画面一直空白，请检查配置中的“流媒体 URL”。",
-    "save_anyway": "仍然保存"
+    "save_anyway": "仍然保存",
+    "cert_fetch_failed": "无法读取服务器证书。请检查地址；如果服务器使用受信任的证书，请关闭“允许自签名证书”。"
   },
   "live_activity": {
     "title": "实时动态",

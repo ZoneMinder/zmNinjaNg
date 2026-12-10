@@ -167,7 +167,8 @@
     "page_previous": "Page précédente",
     "page_next": "Page suivante",
     "page_position": "{{page}} / {{pages}}",
-    "zms_probe_failed": "La vue en direct ne peut pas jouer : le chemin du flux {{path}} a répondu {{status}}. Vérifiez «URL de diffusion» dans le profil."
+    "zms_probe_failed": "La vue en direct ne peut pas jouer : le chemin du flux {{path}} a répondu {{status}}. Vérifiez «URL de diffusion» dans le profil.",
+    "zms_probe_refused": "La vue en direct ne peut pas s'afficher : le chemin de flux {{path}} a envoyé une image, mais l'app n'a pas pu l'afficher. C'est généralement un certificat non approuvé - activez « Autoriser les certificats auto-signés » dans Réglages > Réseau et faites-lui confiance."
   },
   "events": {
     "thumbnail_labels": "Libellés sur les vignettes",
@@ -713,7 +714,8 @@
     "zms_probe_ok": "{{url}} répond",
     "zms_probe_failed": "Échec du flux ({{status}}) : {{url}}",
     "zms_probe_unknown": "Impossible de vérifier {{url}}",
-    "zms_probe_checking": "Vérification de {{url}}…"
+    "zms_probe_checking": "Vérification de {{url}}…",
+    "zms_probe_refused": "Image non affichée (certificat ?) : {{url}}"
   },
   "ssl": {
     "trust_dialog_title": "Certificat non fiable",
@@ -1193,7 +1195,8 @@
     "group_no_active_members": "Aucun serveur actif dans ce groupe",
     "details": "Détails",
     "more_actions": "Plus d'actions",
-    "jump_to_server": "Aller au serveur"
+    "jump_to_server": "Aller au serveur",
+    "check_refused": "Image non affichée (certificat ?)"
   },
   "profile_picker": {
     "label": "Profil"
@@ -1233,7 +1236,8 @@
     "protocol_mismatch": "Conflit de protocole ! Le portail utilise {{portalProtocol}}:// mais l'API utilise {{apiProtocol}}://. Les deux doivent utiliser le même protocole (HTTP ou HTTPS).",
     "cgi_url_guessed": "Le serveur n'a pas indiqué son chemin de flux, donc {{cgiUrl}} est une supposition. Si la vue en direct reste vide, vérifiez «URL de diffusion» dans le profil.",
     "cgi_url_unverified": "{{cgiUrl}} n'a renvoyé aucune image pendant la configuration. Si la vue en direct reste vide, vérifiez l'« URL de streaming » du profil.",
-    "save_anyway": "Enregistrer quand même"
+    "save_anyway": "Enregistrer quand même",
+    "cert_fetch_failed": "Impossible de lire le certificat du serveur. Vérifiez l'adresse, ou désactivez « Autoriser les certificats auto-signés » si le serveur a un certificat approuvé."
   },
   "live_activity": {
     "title": "Activité en direct",

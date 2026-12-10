@@ -174,10 +174,11 @@ With one profile selected, switching **Bandwidth Mode** (under Network) resets S
 
 ### Stream path check
 
-Live feeds come from ZoneMinder's `nph-zms`, at the profile's **Streaming URL**. If that address is wrong, or the server refuses the login token, every feed just looks offline. So the app asks `nph-zms` for one still frame, once per address, and the **Stream path** row reports what came back:
+Live feeds come from ZoneMinder's `nph-zms`, at the profile's **Streaming URL**. If that address is wrong, or the server refuses the login token, every feed just looks offline. So the app loads one still frame from `nph-zms`, once per address, the same way a live feed loads, and the **Stream path** row reports what happened:
 
 - Green with a check mark: the server sent a picture, so the address and the login both work.
 - Red, with the HTTP status and the address: the server refused. A 404 usually means the Streaming URL points at the wrong place (some installs use `/cgi-bin-zm/nph-zms` instead of `/cgi-bin/nph-zms`). A 403 means the server turned the login away.
+- Red, saying the frame wasn't shown: the server sent the picture, but the app couldn't display it. On a phone this is usually a self-signed certificate that isn't trusted yet. Turn on **Allow Self-Signed Certificates** in Settings > Network and accept the certificate.
 - Grey: still checking, or the app couldn't reach the server at all. Grey is never treated as a failure.
 
 A profile with several ZoneMinder servers (multi-server) gets one line per server. A pass doesn't mean every camera is recording, only that live video can get through. The result is kept for five minutes. After you change the Streaming URL in the profile, the next screen checks the new address.
