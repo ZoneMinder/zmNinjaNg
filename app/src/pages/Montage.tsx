@@ -17,7 +17,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTvKeyHandler } from '../hooks/useTvKeyHandler';
 import { useTvMode } from '../hooks/useTvMode';
 import { Button } from '../components/ui/button';
-import { Video, Maximize, Pencil, ArrowLeftRight, Layers, LayoutTemplate } from 'lucide-react';
+import { Video, Maximize, Pencil, ArrowLeftRight, Layers } from 'lucide-react';
 import { RefreshButton } from '../components/common/RefreshButton';
 import { ErrorBanner } from '../components/ui/query-state';
 import { ZmsProbeBanner } from '../components/monitors/ZmsProbeBanner';
@@ -43,6 +43,7 @@ import { useInsomnia } from '../hooks/useInsomnia';
 import { NotificationBadge } from '../components/NotificationBadge';
 import type { Layout } from 'react-grid-layout';
 import type { Profile, MonitorData, ProfileId } from '../api/types';
+import { TemplatePicker } from '../components/montage/TemplatePicker';
 
 // Extracted hooks and components
 import {
@@ -515,21 +516,7 @@ export default function Montage() {
                 onLoadLayout={handleLoadLayout}
                 onDeleteLayout={handleDeleteLayout}
               />
-              <Button
-                variant={activeTemplate ? 'default' : 'outline'}
-                size="sm"
-                className="h-8 sm:h-9"
-                aria-pressed={!!activeTemplate}
-                title={t('montage.template')}
-                aria-label={t('montage.template')}
-                onClick={() => setActiveTemplate(activeTemplate ? null : 't1')}
-                data-testid="montage-template-toggle"
-              >
-                <LayoutTemplate className="h-4 w-4 sm:mr-2" />
-                <span className="hidden sm:inline">
-                  {t('montage.template')}
-                </span>
-              </Button>
+              <TemplatePicker activeTemplate={activeTemplate} onSelect={setActiveTemplate} />
               <Button
                 onClick={handleEditModeToggle}
                 variant={isEditMode ? 'default' : 'outline'}

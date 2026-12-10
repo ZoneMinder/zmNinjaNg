@@ -974,8 +974,8 @@
     "template_pick_camera_desc": "Pick a camera for this slot",
     "template_no_monitors": "No cameras available",
     "template_slot_has_monitor": "Taken",
-    "template_change_camera": "Change camera"
-
+    "template_change_camera": "Change camera",
+    "template_none": "No template"
   },
   "notification_history": {
     "title": "Notifications",

@@ -183,8 +183,12 @@ export function MontageGridSections({
   // picker must disable, since a template slot holds one camera. Compare by
   // monitor id alone, the same key the slot map stores, because in single
   // mode monitorCacheKey would prepend a profileId the slot map never has.
+  const currentTemplateCells = activeTemplate ? TEMPLATES[activeTemplate]?.cells ?? [] : [];
+  const currentSlotIds = new Set(currentTemplateCells.map((c) => c.i));
+
   const otherPicks = Object.entries(templateSlots ?? {})
     .filter(([slotId]) => slotId !== pickingSlotId)
+    .filter(([slotId]) => currentSlotIds.has(slotId))
     .map(([, cacheKey]) => {
       const idx = cacheKey.indexOf(':');
       return idx === -1

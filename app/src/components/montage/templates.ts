@@ -358,6 +358,33 @@ export const TEMPLATES: Record<string, TemplateConfig> = {
       { i: 'right-3', x: 7, y: 2, w: 1, h: 1 },
     ],
   },
+  // Two big cameras stacked in the centre (each 4x2). Two columns of
+  // four small cameras on each side. Grid 8x4.
+  t14: {
+    cols: 8,
+    rows: 4,
+    position: 'center',
+    cells: [
+      { i: 'big1', x: 2, y: 0, w: 4, h: 2 },
+      { i: 'big2', x: 2, y: 2, w: 4, h: 2 },
+      { i: 'left-0', x: 0, y: 0, w: 1, h: 1 },
+      { i: 'left-1', x: 1, y: 0, w: 1, h: 1 },
+      { i: 'left-2', x: 0, y: 1, w: 1, h: 1 },
+      { i: 'left-3', x: 1, y: 1, w: 1, h: 1 },
+      { i: 'left-4', x: 0, y: 2, w: 1, h: 1 },
+      { i: 'left-5', x: 1, y: 2, w: 1, h: 1 },
+      { i: 'left-6', x: 0, y: 3, w: 1, h: 1 },
+      { i: 'left-7', x: 1, y: 3, w: 1, h: 1 },
+      { i: 'right-0', x: 6, y: 0, w: 1, h: 1 },
+      { i: 'right-1', x: 7, y: 0, w: 1, h: 1 },
+      { i: 'right-2', x: 6, y: 1, w: 1, h: 1 },
+      { i: 'right-3', x: 7, y: 1, w: 1, h: 1 },
+      { i: 'right-4', x: 6, y: 2, w: 1, h: 1 },
+      { i: 'right-5', x: 7, y: 2, w: 1, h: 1 },
+      { i: 'right-6', x: 6, y: 3, w: 1, h: 1 },
+      { i: 'right-7', x: 7, y: 3, w: 1, h: 1 },
+    ],
+  },
 };
 /**
  * Build a react-grid-layout Layout[] for a template.
