@@ -10,6 +10,10 @@
  * Calling `showPicker()` from inside that same popover does work, so the
  * browser's dead glyph is hidden and this button replaces it. The field stays
  * typable, which a picker bound to the whole input would have taken away.
+ *
+ * iOS WebKit gives the input a native minimum width wider than the popover and
+ * centres the value; dropping the native appearance and the minimum width
+ * keeps it inside the panel.
  */
 import type { KeyboardEvent, RefObject } from 'react';
 import { Calendar } from 'lucide-react';
@@ -52,7 +56,7 @@ export function DateTimeField({ id, label, defaultValue, inputRef, onKeyDown, te
           defaultValue={defaultValue}
           onKeyDown={onKeyDown}
           step="1"
-          className="pr-10 [&::-webkit-calendar-picker-indicator]:hidden"
+          className="pr-10 min-w-0 appearance-none [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-date-and-time-value]:text-left"
           data-testid={testId}
         />
         <button
