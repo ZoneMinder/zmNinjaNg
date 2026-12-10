@@ -205,6 +205,21 @@ describe('ProfileForm add-server', () => {
       expect(useSettingsStore.getState().getProfileSettings(profile.id).trustedCertFingerprint).toBe('AA:BB');
     });
 
+    // The switch shows for any address, and an http server has no certificate.
+    it('skips the certificate question for an http server', async () => {
+      const user = userEvent.setup();
+      render(<ProfileForm />);
+      await user.clear(screen.getByTestId('setup-portal-url'));
+      await user.type(screen.getByTestId('setup-portal-url'), 'http://zm.example.com');
+      await user.type(screen.getByTestId('setup-username'), 'admin');
+      await user.type(screen.getByTestId('setup-password'), 'pw');
+      await user.click(screen.getByTestId('setup-self-signed-certs-switch'));
+      await user.click(screen.getByTestId('connect-button'));
+
+      await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith('/monitors'), { timeout: 3000 });
+      expect(useProfileStore.getState().profiles[0]?.portalUrl).toBe('http://zm.example.com/zm');
+    });
+
     it('stops setup when it cannot read the certificate', async () => {
       await connect();
 

@@ -225,6 +225,8 @@ export default function ProfileForm() {
       // be read.
       const askTrust = allowSelfSignedCerts && Platform.isNative;
       const pinServerCert = async (url: string) => {
+        // Plain http has no certificate to read or pin.
+        if (!url.startsWith('https://')) return;
         const { getServerCertFingerprint, applyTrustedCertificates } = await import('../lib/security/ssl-trust');
         const info = await getServerCertFingerprint(url);
         if (!info) throw new DiscoveryError(t('setup.cert_fetch_failed'), 'STOPPED');
