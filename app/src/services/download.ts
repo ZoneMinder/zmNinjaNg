@@ -247,8 +247,9 @@ async function downloadFileWeb(url: string, filename: string, options?: Download
     // Fix for race condition on some browsers/webviews:
     // Delay cleanup to ensure download starts
     setTimeout(() => {
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(blobUrl);
+      // Not through document or window: the page may be gone by now.
+      link.remove();
+      URL.revokeObjectURL(blobUrl);
     }, DOWNLOAD.webLinkCleanupDelayMs);
 
     log.download('File downloaded via browser', LogLevel.INFO, { filename });
@@ -273,9 +274,7 @@ async function downloadFileWeb(url: string, filename: string, options?: Download
     document.body.appendChild(link);
     link.click();
 
-    setTimeout(() => {
-      document.body.removeChild(link);
-    }, DOWNLOAD.webLinkCleanupDelayMs);
+    setTimeout(() => link.remove(), DOWNLOAD.webLinkCleanupDelayMs);
 
     log.download('Initiated direct download', LogLevel.INFO, { filename });
   }
@@ -375,7 +374,7 @@ async function downloadFromDataUrlWeb(dataUrl: string, filename: string): Promis
   link.download = filename;
   document.body.appendChild(link);
   link.click();
-  setTimeout(() => document.body.removeChild(link), DOWNLOAD.webLinkCleanupDelayMs);
+  setTimeout(() => link.remove(), DOWNLOAD.webLinkCleanupDelayMs);
 }
 
 /**
