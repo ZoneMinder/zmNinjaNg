@@ -199,6 +199,8 @@ describe('settings migration v0 -> v1', () => {
     };
     const p = migrated.profileSettings['profile-a'];
     expect(p.montageByGroup[ALL_GROUPS_KEY]).toEqual({
+      activeTemplate: null,
+      templateSlots: {},
       workingLayout: [{ i: '1', x: 0, y: 0, w: 6, h: 4 }],
       savedLayouts: [{ name: 'Wall', layout: [], displayCols: 3 }],
       activeLayoutName: 'Wall',

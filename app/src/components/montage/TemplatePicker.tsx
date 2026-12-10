@@ -47,7 +47,7 @@ export function TemplatePicker({ activeTemplate, onSelect }: TemplatePickerProps
         className="p-1 grid grid-cols-2 gap-1 w-auto"
         data-testid="montage-template-menu"
       >
-        {/* "No template" — returns to the normal montage grid. */}
+        {/* "No template": returns to the normal montage grid. */}
         <button
           type="button"
           onClick={() => onSelect(null)}
