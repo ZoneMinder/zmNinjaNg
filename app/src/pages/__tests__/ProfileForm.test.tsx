@@ -27,6 +27,29 @@ vi.mock('../../lib/http', async (orig) => ({
   ...(await orig<typeof import('../../lib/http')>()),
   httpGet: (...args: unknown[]) => httpGet(...args),
 }));
+// Image loads answer from the same fake server as httpGet (refs #629).
+vi.mock('../../lib/zm/image-load', async () => {
+  const { imageFromHttp } = await import('../../tests/fake-image-load');
+  return { loadImage: (url: string) => imageFromHttp(httpGet, url) };
+});
+
+// Whether the native layer is trusting any certificate right now, and the
+// certificate the server presents (null: it can't be read).
+const sslTrust = vi.hoisted(() => ({
+  trustAll: false,
+  cert: null as null | { fingerprint: string; subject: string; issuer: string; expiry: string },
+}));
+vi.mock('../../plugins/ssl-trust', () => ({
+  SSLTrust: {
+    enable: async () => { sslTrust.trustAll = true; },
+    disable: async () => { sslTrust.trustAll = false; },
+    setTrustedFingerprints: async () => undefined,
+    getServerCertFingerprint: async () => {
+      if (!sslTrust.cert) throw new Error('no certificate');
+      return sslTrust.cert;
+    },
+  },
+}));
 
 import { toast } from 'sonner';
 import ProfileForm from '../ProfileForm';
@@ -34,6 +57,8 @@ import { seedProfiles, resetProfileFixture, fakeApiClient } from '../../tests/pr
 import { installDefaultApiClient, resetFakeStoreGates } from '../../tests/fake-store-gates';
 import { useProfileStore } from '../../stores/profile';
 import { useAuthStore } from '../../stores/auth';
+import { useSettingsStore } from '../../stores/settings';
+import { imageLoads } from '../../tests/fake-image-load';
 
 const server = (zmsPath = '/zm/cgi-bin/nph-zms', extra: Record<string, unknown> = {}) =>
   fakeApiClient({
@@ -101,6 +126,124 @@ describe('ProfileForm add-server', () => {
     expect(useAuthStore.getState().slices[profile.id]?.accessToken).toBe('tok');
     expect(toast.warning).not.toHaveBeenCalled();
   });
+
+  // The form turns on self-signed trust for the server it is testing before
+  // that server is saved. A test that fails must turn it back off, or the
+  // whole app keeps trusting any certificate and API calls work while images
+  // in the WebView are still refused.
+  it('turns self-signed trust back off when the connection test fails', async () => {
+    const { Platform } = await import('../../lib/platform');
+    const native = vi.spyOn(Platform, 'isNative', 'get').mockReturnValue(true);
+    let enabledDuringTest = false;
+    installDefaultApiClient(fakeApiClient({}));
+    try {
+      const user = userEvent.setup();
+      render(<ProfileForm />);
+      await user.clear(screen.getByTestId('setup-portal-url'));
+      await user.type(screen.getByTestId('setup-portal-url'), 'https://zm.example.com');
+      await user.click(screen.getByTestId('setup-self-signed-certs-switch'));
+      await user.click(screen.getByTestId('connect-button'));
+      await waitFor(() => { if (sslTrust.trustAll) enabledDuringTest = true; expect(enabledDuringTest).toBe(true); });
+
+      // The failed test offers "save anyway" once it has finished.
+      await screen.findByTestId('setup-save-anyway', {}, { timeout: 5000 });
+      expect(navigateSpy).not.toHaveBeenCalled();
+      expect(sslTrust.trustAll).toBe(false);
+    } finally {
+      native.mockRestore();
+    }
+  });
+
+  // Android loads tile images in the WebView, which refuses a self-signed
+  // certificate until its fingerprint is pinned. So the trust question comes
+  // as soon as the API answers: before the login sends the password and
+  // before the stream path is checked with an image (refs #629).
+  describe('with "Allow Self-Signed Certificates" on a phone', () => {
+    const frame = { status: 200, statusText: '', data: '', headers: { 'content-type': 'image/jpeg' } };
+    let native: { mockRestore: () => void };
+    beforeEach(async () => {
+      const { Platform } = await import('../../lib/platform');
+      native = vi.spyOn(Platform, 'isNative', 'get').mockReturnValue(true);
+      client = server('/zm/cgi-bin/nph-zms', {
+        '/monitors.json': { monitors: [{ Monitor: { Id: '4', Capturing: 'Always' } }] },
+      });
+      installDefaultApiClient(client);
+      httpGet.mockResolvedValue(frame);
+      imageLoads.length = 0;
+    });
+    afterEach(() => {
+      native.mockRestore();
+      sslTrust.cert = null;
+      httpGet.mockReset();
+    });
+
+    const connect = async () => {
+      const user = userEvent.setup();
+      render(<ProfileForm />);
+      await user.clear(screen.getByTestId('setup-portal-url'));
+      await user.type(screen.getByTestId('setup-portal-url'), 'https://zm.example.com');
+      await user.type(screen.getByTestId('setup-username'), 'admin');
+      await user.type(screen.getByTestId('setup-password'), 'pw');
+      await user.click(screen.getByTestId('setup-self-signed-certs-switch'));
+      await user.click(screen.getByTestId('connect-button'));
+      return user;
+    };
+    const logins = () => client.calls.filter((c) => c.method === 'POST' && c.url.includes('/host/login.json'));
+
+    it('asks to trust the certificate before logging in or checking the stream', async () => {
+      sslTrust.cert = { fingerprint: 'AA:BB', subject: 'CN=zm', issuer: 'CN=zm', expiry: '2030-01-01' };
+      const user = await connect();
+
+      await screen.findByTestId('cert-trust-dialog');
+      expect(logins()).toEqual([]);
+      expect(imageLoads).toEqual([]);
+
+      await user.click(screen.getByTestId('cert-trust-confirm'));
+      await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith('/monitors'), { timeout: 3000 });
+      expect(imageLoads.length).toBeGreaterThan(0);
+      const profile = useProfileStore.getState().profiles[0];
+      expect(useSettingsStore.getState().getProfileSettings(profile.id).trustedCertFingerprint).toBe('AA:BB');
+    });
+
+    // The switch shows for any address, and an http server has no certificate.
+    it('skips the certificate question for an http server', async () => {
+      const user = userEvent.setup();
+      render(<ProfileForm />);
+      await user.clear(screen.getByTestId('setup-portal-url'));
+      await user.type(screen.getByTestId('setup-portal-url'), 'http://zm.example.com');
+      await user.type(screen.getByTestId('setup-username'), 'admin');
+      await user.type(screen.getByTestId('setup-password'), 'pw');
+      await user.click(screen.getByTestId('setup-self-signed-certs-switch'));
+      await user.click(screen.getByTestId('connect-button'));
+
+      await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith('/monitors'), { timeout: 3000 });
+      expect(useProfileStore.getState().profiles[0]?.portalUrl).toBe('http://zm.example.com/zm');
+    });
+
+    it('stops setup when it cannot read the certificate', async () => {
+      await connect();
+
+      expect((await screen.findByText('setup.cert_fetch_failed')).textContent).toBe('setup.cert_fetch_failed');
+      expect(navigateSpy).not.toHaveBeenCalled();
+      expect(logins()).toEqual([]);
+      expect(useProfileStore.getState().profiles).toEqual([]);
+      expect(sslTrust.trustAll).toBe(false);
+    });
+  });
+
+  // A self-signed certificate with the switch off fails every API probe, which
+  // reads as "API not found". The error says what to try (refs #629).
+  it('suggests the self-signed switch when no API answers an https address', async () => {
+    installDefaultApiClient(fakeApiClient({}));
+    const user = userEvent.setup();
+    render(<ProfileForm />);
+    await user.clear(screen.getByTestId('setup-portal-url'));
+    await user.type(screen.getByTestId('setup-portal-url'), 'https://zm.example.com');
+    await user.click(screen.getByTestId('connect-button'));
+
+    const hint = await screen.findByText(/setup\.self_signed_hint/, {}, { timeout: 8000 });
+    expect(hint.textContent).toMatch(/^Could not find ZoneMinder API.* setup\.self_signed_hint$/);
+   }, 10_000);
 
   // ZM 1.39.45 answers an empty ZM_PATH_ZMS (refs #584, #603): the saved path
   // is a guess, and the user hears so after the form moves on.

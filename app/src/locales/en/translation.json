@@ -167,7 +167,8 @@
     "page_previous": "Previous page",
     "page_next": "Next page",
     "page_position": "{{page}} / {{pages}}",
-    "zms_probe_failed": "Live view can't play: the stream path {{path}} answered {{status}}. Check the \"Streaming URL\" in the profile."
+    "zms_probe_failed": "Live view can't play: the stream path {{path}} answered {{status}}. Check the \"Streaming URL\" in the profile.",
+    "zms_probe_refused": "Live view can't play: the stream path {{path}} sent a frame, but the app couldn't show it. This is usually an untrusted certificate - turn on \"Allow Self-Signed Certificates\" in Settings > Network and trust it."
   },
   "events": {
     "thumbnail_labels": "Show labels on thumbnails",
@@ -713,7 +714,8 @@
     "zms_probe_ok": "{{url}} answers",
     "zms_probe_failed": "Stream failed ({{status}}): {{url}}",
     "zms_probe_unknown": "Couldn't check {{url}}",
-    "zms_probe_checking": "Checking {{url}}…"
+    "zms_probe_checking": "Checking {{url}}…",
+    "zms_probe_refused": "Frame not shown (certificate?): {{url}}"
   },
   "ssl": {
     "trust_dialog_title": "Untrusted Certificate",
@@ -1193,7 +1195,8 @@
     "group_no_active_members": "No enabled servers in this group",
     "details": "Details",
     "more_actions": "More actions",
-    "jump_to_server": "Jump to server"
+    "jump_to_server": "Jump to server",
+    "check_refused": "Image not shown (certificate?)"
   },
   "profile_picker": {
     "label": "Profile"
@@ -1233,7 +1236,9 @@
     "protocol_mismatch": "Protocol mismatch! Portal uses {{portalProtocol}}:// but API uses {{apiProtocol}}://. Both must use the same protocol (either both HTTP or both HTTPS).",
     "cgi_url_guessed": "The server didn't report its stream path, so {{cgiUrl}} is a guess. If live view stays blank, check the \"Streaming URL\" in the profile.",
     "cgi_url_unverified": "{{cgiUrl}} didn't return a picture during setup. If live view stays blank, check the \"Streaming URL\" in the profile.",
-    "save_anyway": "Save anyway"
+    "save_anyway": "Save anyway",
+    "cert_fetch_failed": "Couldn't read the server's certificate. Check the address, or turn off \"Allow Self-Signed Certificates\" if the server has a trusted one.",
+    "self_signed_hint": "If your server uses a self-signed certificate, turn on \"Allow Self-Signed Certificates\" and try again."
   },
   "live_activity": {
     "title": "Live Activity",

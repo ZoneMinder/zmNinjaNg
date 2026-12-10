@@ -21,7 +21,7 @@ const LOOKS = {
 export function ProfileHealthIcon({ profile }: { profile: Profile }) {
   const { t } = useTranslation();
   const checks = Object.values(useProfileChecks(profile));
-  const failed = checks.filter((c) => c?.state === 'failed').length;
+  const failed = checks.filter((c) => c?.state === 'failed' || c?.state === 'refused').length;
   const ok = checks.filter((c) => c?.state === 'ok').length;
 
   const health =

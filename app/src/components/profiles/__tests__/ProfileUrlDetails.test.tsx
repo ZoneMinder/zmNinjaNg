@@ -15,6 +15,11 @@ vi.mock('../../../lib/security/secureStorage', () => import('../../../tests/fake
 
 const httpGet = vi.fn();
 vi.mock('../../../lib/http', () => ({ httpGet: (...args: unknown[]) => httpGet(...args) }));
+// Image loads answer from the same fake server as httpGet (refs #629).
+vi.mock('../../../lib/zm/image-load', async () => {
+  const { imageFromHttp } = await import('../../../tests/fake-image-load');
+  return { loadImage: (url: string) => imageFromHttp(httpGet, url) };
+});
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -27,6 +32,7 @@ import { seedProfiles, resetProfileFixture, fakeApiClient, makeProfile } from '.
 import { installApiClient, resetFakeStoreGates } from '../../../tests/fake-store-gates';
 import { setServerMap, clearAllServerMaps } from '../../../lib/zm/server-resolver';
 import { asProfileId } from '../../../api/types';
+import { imageLoads, imageFake } from '../../../tests/fake-image-load';
 
 const monitorsBody = {
   monitors: [{ Monitor: { Id: '7', Name: 'Door', Function: 'Modect', Enabled: '1', Capturing: 'Always' } }],
@@ -63,6 +69,8 @@ async function renderDetails(monitors: unknown = monitorsBody, open = true, clie
 describe('ProfileUrlDetails', () => {
   afterEach(() => {
     httpGet.mockReset();
+    imageLoads.length = 0;
+    imageFake.refuse = false;
     clearAllServerMaps();
     resetProfileFixture();
     resetFakeStoreGates();
@@ -84,7 +92,7 @@ describe('ProfileUrlDetails', () => {
     const first = await renderDetails(monitorsBody, true, client);
     await screen.findByTestId('profile-url-check-streaming-ok');
     first.unmount();
-    const probes = () => httpGet.mock.calls.filter(([u]) => String(u).includes('nph-zms')).length;
+    const probes = () => imageLoads.filter((u) => u.includes('nph-zms')).length;
     const portals = () => httpGet.mock.calls.filter(([u]) => !String(u).includes('nph-zms')).length;
     expect([probes(), portals()]).toEqual([1, 1]);
 
@@ -132,6 +140,17 @@ describe('ProfileUrlDetails', () => {
       'profiles.check_failed:{"status":404}',
     );
     expect(await screen.findByTestId('profile-url-check-portal-ok')).toHaveAttribute('aria-label', 'profiles.check_ok');
+  });
+
+  // The server sends the frame but tiles can't show it (refs #629).
+  it('marks streaming red when the app could not load the frame nph-zms sent', async () => {
+    imageFake.refuse = true;
+    answer(200, 200);
+    await renderDetails();
+    expect(await screen.findByTestId('profile-url-check-streaming-failed')).toHaveAttribute(
+      'aria-label',
+      'profiles.check_refused',
+    );
   });
 
   it('marks the API red with the status the monitor list failed with', async () => {

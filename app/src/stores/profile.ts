@@ -346,6 +346,10 @@ export const useProfileStore = create<ProfileState>()(
 
             return { profiles, currentProfileId, virtualProfiles };
           });
+
+          // Its self-signed trust goes with it (dynamic: ssl-trust reads this store).
+          const { applyTrustedCertificates } = await import('../lib/security/ssl-trust');
+          await applyTrustedCertificates();
         },
 
         /**
@@ -379,6 +383,10 @@ export const useProfileStore = create<ProfileState>()(
           // poller, through the store (refs #337 I5).
           const { useNotificationStore } = await import('./notifications');
           useNotificationStore.getState().disconnectAll();
+
+          // No profile is left to ask for self-signed trust.
+          const { applyTrustedCertificates } = await import('../lib/security/ssl-trust');
+          await applyTrustedCertificates();
 
           log.profileService('All profiles deleted', LogLevel.INFO);
         },

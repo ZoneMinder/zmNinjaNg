@@ -13,6 +13,11 @@ vi.mock('../../../lib/security/secureStorage', () => import('../../../tests/fake
 
 const httpGet = vi.fn();
 vi.mock('../../../lib/http', () => ({ httpGet: (...args: unknown[]) => httpGet(...args) }));
+// Image loads answer from the same fake server as httpGet (refs #629).
+vi.mock('../../../lib/zm/image-load', async () => {
+  const { imageFromHttp } = await import('../../../tests/fake-image-load');
+  return { loadImage: (url: string) => imageFromHttp(httpGet, url) };
+});
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({

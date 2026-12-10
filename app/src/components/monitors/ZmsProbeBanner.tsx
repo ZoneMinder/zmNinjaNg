@@ -14,12 +14,15 @@ import type { ProfileId } from '../../api/types';
 export function ZmsProbeBanner({ profileIds, className }: { profileIds: readonly ProfileId[]; className?: string }) {
   const { t } = useTranslation();
   const probes = useZmsProbes(profileIds);
-  const failed = probes.flatMap((e) => (e.result?.state === 'failed' ? [{ ...e, result: e.result }] : []));
+  const failed = probes.flatMap((e) =>
+    e.result?.state === 'failed' || e.result?.state === 'refused' ? [{ ...e, result: e.result }] : []);
   if (failed.length === 0) return null;
   return (
     <div className={cn('space-y-2', className)} data-testid="zms-probe-banner">
       {failed.map((e) => {
-        const message = t('monitors.zms_probe_failed', { status: e.result.status, path: e.result.path });
+        const message = e.result.state === 'refused'
+          ? t('monitors.zms_probe_refused', { path: e.result.path })
+          : t('monitors.zms_probe_failed', { status: e.result.status, path: e.result.path });
         return (
           <ErrorBanner
             key={`${e.profileId}|${e.recordingUrl}`}

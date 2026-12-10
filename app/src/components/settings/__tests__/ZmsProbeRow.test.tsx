@@ -13,6 +13,11 @@ vi.mock('../../../lib/security/secureStorage', () => import('../../../tests/fake
 
 const httpGet = vi.fn();
 vi.mock('../../../lib/http', () => ({ httpGet: (...args: unknown[]) => httpGet(...args) }));
+// Image loads answer from the same fake server as httpGet (refs #629).
+vi.mock('../../../lib/zm/image-load', async () => {
+  const { imageFromHttp } = await import('../../../tests/fake-image-load');
+  return { loadImage: (url: string) => imageFromHttp(httpGet, url) };
+});
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -23,6 +28,7 @@ vi.mock('react-i18next', () => ({
 import { ZmsProbeRow } from '../ZmsProbeRow';
 import { seedProfiles, resetProfileFixture, fakeApiClient, makeProfile } from '../../../tests/profile-fixture';
 import { installApiClient, resetFakeStoreGates } from '../../../tests/fake-store-gates';
+import { imageLoads, imageFake } from '../../../tests/fake-image-load';
 
 const monitorsBody = {
   monitors: [{ Monitor: { Id: '7', Name: 'Door', Function: 'Modect', Enabled: '1', Capturing: 'Always' } }],
@@ -43,6 +49,8 @@ function renderRow(status: number, contentType: string) {
 describe('ZmsProbeRow', () => {
   afterEach(() => {
     httpGet.mockReset();
+    imageLoads.length = 0;
+    imageFake.refuse = false;
     resetProfileFixture();
     resetFakeStoreGates();
   });
@@ -51,9 +59,19 @@ describe('ZmsProbeRow', () => {
     renderRow(200, 'image/jpeg');
     const line = await screen.findByTestId('settings-zms-probe-ok');
     expect(line.textContent).toContain('p1.test/cgi-bin-zm/nph-zms');
-    const url = new URL(httpGet.mock.calls[0][0] as string);
+    const url = new URL(imageLoads[0]);
     expect(url.searchParams.get('monitor')).toBe('7');
     expect(url.searchParams.get('token')).toBe('access-p1');
+  });
+
+  // Android with an unpinned self-signed certificate: the server sends the
+  // frame, but the WebView won't load it, so tiles stay blank (refs #629).
+  it('shows the path on red when nph-zms sends a frame the app could not load', async () => {
+    imageFake.refuse = true;
+    renderRow(200, 'image/jpeg');
+    const line = await screen.findByTestId('settings-zms-probe-refused');
+    expect(line.textContent).toBe('settings.zms_probe_refused:{"url":"p1.test/cgi-bin-zm/nph-zms"}');
+    expect(line.className).toContain('bg-destructive');
   });
 
   it('shows the status and path on red when nph-zms answers 404', async () => {

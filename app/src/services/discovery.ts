@@ -27,6 +27,8 @@ export interface DiscoverUrlsOptions {
   signal?: AbortSignal;
   /** Called once an API client has been created for the discovered URL. */
   onClientCreated?: (client: ApiClient) => void;
+  /** See DiscoveryOptions.onApiFound. */
+  onApiFound?: (portalUrl: string) => Promise<void>;
 }
 
 /**
@@ -63,15 +65,23 @@ export interface DiscoveryOptions {
     username?: string;
     password?: string;
     signal?: AbortSignal;
+    /**
+     * Runs once the API answers, before the login and the stream frame check.
+     * The add-server form asks the user to trust a self-signed certificate
+     * here, since an unpinned one fails the frame check on Android (refs #629).
+     * A DiscoveryError it throws (CANCELLED or STOPPED) ends discovery.
+     */
+    onApiFound?: (portalUrl: string) => Promise<void>;
 }
 
 /**
  * Errors that can occur during discovery
  */
 export class DiscoveryError extends Error {
-    public code: 'PORTAL_UNREACHABLE' | 'API_NOT_FOUND' | 'CANCELLED' | 'UNKNOWN';
+    /** STOPPED: a caller's onApiFound ended discovery; the message is for the user. */
+    public code: 'PORTAL_UNREACHABLE' | 'API_NOT_FOUND' | 'CANCELLED' | 'STOPPED' | 'UNKNOWN';
 
-    constructor(message: string, code: 'PORTAL_UNREACHABLE' | 'API_NOT_FOUND' | 'CANCELLED' | 'UNKNOWN') {
+    constructor(message: string, code: DiscoveryError['code']) {
         super(message);
         this.name = 'DiscoveryError';
         this.code = code;
@@ -329,6 +339,9 @@ export async function discoverZoneminder(inputUrl: string, options: DiscoveryOpt
                     // portalUrl = API URL minus "/api" suffix
                     const portalUrl = fullApiUrl.replace(/\/api$/, '');
 
+                    await options.onApiFound?.(portalUrl);
+                    if (signal?.aborted) throw new DiscoveryError('Discovery cancelled', 'CANCELLED');
+
                     const fetched = await fetchCgiUrl(fullApiUrl, portalUrl, options, profileId);
                     // The server's path first, then the usual one; the first
                     // that returns a frame wins (refs #613).
@@ -353,8 +366,8 @@ export async function discoverZoneminder(inputUrl: string, options: DiscoveryOpt
                     };
                 }
             } catch (error) {
-                // Re-throw cancel errors
-                if (error instanceof DiscoveryError && error.code === 'CANCELLED') {
+                // Re-throw cancel errors, and a stop from onApiFound
+                if (error instanceof DiscoveryError && (error.code === 'CANCELLED' || error.code === 'STOPPED')) {
                     throw error;
                 }
                 log.discovery(`API probe error for ${fullApiUrl}`, LogLevel.DEBUG, {
@@ -382,11 +395,11 @@ export async function discoverZoneminder(inputUrl: string, options: DiscoveryOpt
  */
 export async function discoverUrls(
     portal: string,
-    { credentials, signal, onClientCreated, profileId }: DiscoverUrlsOptions = {}
+    { credentials, signal, onClientCreated, onApiFound, profileId }: DiscoverUrlsOptions = {}
 ): Promise<DiscoveryResult> {
     const resolvedProfileId = profileId ?? PROBE_PROFILE_ID;
     const attempt = async () => {
-        const result = await discoverZoneminder(portal, { ...credentials, signal, profileId: resolvedProfileId });
+        const result = await discoverZoneminder(portal, { ...credentials, signal, onApiFound, profileId: resolvedProfileId });
         const client = createStoreApiClient(result.apiUrl, undefined, resolvedProfileId);
         onClientCreated?.(client);
         return result;

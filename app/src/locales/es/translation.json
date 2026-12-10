@@ -167,7 +167,8 @@
     "page_previous": "Página anterior",
     "page_next": "Página siguiente",
     "page_position": "{{page}} / {{pages}}",
-    "zms_probe_failed": "La vista en vivo no se reproduce: la ruta del stream {{path}} respondió {{status}}. Revisa «URL de Transmisión» en el perfil."
+    "zms_probe_failed": "La vista en vivo no se reproduce: la ruta del stream {{path}} respondió {{status}}. Revisa «URL de Transmisión» en el perfil.",
+    "zms_probe_refused": "La vista en vivo no puede reproducirse: la ruta de stream {{path}} envió una imagen, pero la app no pudo mostrarla. Suele deberse a un certificado no confiable: activa \"Permitir certificados autofirmados\" en Ajustes > Red y confía en él."
   },
   "events": {
     "thumbnail_labels": "Etiquetas en miniaturas",
@@ -713,7 +714,8 @@
     "zms_probe_ok": "{{url}} responde",
     "zms_probe_failed": "Stream fallido ({{status}}): {{url}}",
     "zms_probe_unknown": "No se pudo comprobar {{url}}",
-    "zms_probe_checking": "Comprobando {{url}}…"
+    "zms_probe_checking": "Comprobando {{url}}…",
+    "zms_probe_refused": "Imagen no mostrada (¿certificado?): {{url}}"
   },
   "ssl": {
     "trust_dialog_title": "Certificado no confiable",
@@ -1193,7 +1195,8 @@
     "group_no_active_members": "Ningún servidor activo en este grupo",
     "details": "Detalles",
     "more_actions": "Más acciones",
-    "jump_to_server": "Ir al servidor"
+    "jump_to_server": "Ir al servidor",
+    "check_refused": "Imagen no mostrada (¿certificado?)"
   },
   "profile_picker": {
     "label": "Perfil"
@@ -1233,7 +1236,9 @@
     "protocol_mismatch": "¡Conflicto de protocolo! El portal usa {{portalProtocol}}:// pero la API usa {{apiProtocol}}://. Ambos deben usar el mismo protocolo (HTTP o HTTPS).",
     "cgi_url_guessed": "El servidor no informó su ruta de stream, así que {{cgiUrl}} es una suposición. Si la vista en vivo sigue en blanco, revisa «URL de Transmisión» en el perfil.",
     "cgi_url_unverified": "{{cgiUrl}} no devolvió ninguna imagen durante la configuración. Si la vista en directo sigue en blanco, revisa la \"URL de streaming\" del perfil.",
-    "save_anyway": "Guardar de todos modos"
+    "save_anyway": "Guardar de todos modos",
+    "cert_fetch_failed": "No se pudo leer el certificado del servidor. Revisa la dirección o desactiva \"Permitir certificados autofirmados\" si el servidor tiene uno de confianza.",
+    "self_signed_hint": "Si tu servidor usa un certificado autofirmado, activa \"Permitir certificados autofirmados\" e inténtalo de nuevo."
   },
   "live_activity": {
     "title": "Actividad en vivo",

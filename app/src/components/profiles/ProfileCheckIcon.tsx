@@ -11,7 +11,9 @@ export function ProfileCheckIcon({ check, testId }: { check: ProfileCheck; testI
   const { t } = useTranslation();
   if (!check) return null;
   const ok = check.state === 'ok';
-  const label = ok ? t('profiles.check_ok') : t('profiles.check_failed', { status: check.status });
+  const label = ok
+    ? t('profiles.check_ok')
+    : check.state === 'refused' ? t('profiles.check_refused') : t('profiles.check_failed', { status: check.status });
   const Icon = ok ? CheckCircle2 : XCircle;
   return (
     <Icon

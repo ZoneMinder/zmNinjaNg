@@ -167,7 +167,8 @@
     "page_previous": "Pagina precedente",
     "page_next": "Pagina successiva",
     "page_position": "{{page}} / {{pages}}",
-    "zms_probe_failed": "La vista live non parte: il percorso dello stream {{path}} ha risposto {{status}}. Controlla «URL streaming» nel profilo."
+    "zms_probe_failed": "La vista live non parte: il percorso dello stream {{path}} ha risposto {{status}}. Controlla «URL streaming» nel profilo.",
+    "zms_probe_refused": "La vista live non può essere riprodotta: il percorso dello stream {{path}} ha inviato un'immagine, ma l'app non è riuscita a mostrarla. Di solito è un certificato non attendibile - attiva \"Consenti certificati autofirmati\" in Impostazioni > Rete e consideralo attendibile."
   },
   "events": {
     "thumbnail_labels": "Etichette sulle miniature",
@@ -713,7 +714,8 @@
     "zms_probe_ok": "{{url}} risponde",
     "zms_probe_failed": "Stream non riuscito ({{status}}): {{url}}",
     "zms_probe_unknown": "Impossibile verificare {{url}}",
-    "zms_probe_checking": "Verifica di {{url}}…"
+    "zms_probe_checking": "Verifica di {{url}}…",
+    "zms_probe_refused": "Immagine non mostrata (certificato?): {{url}}"
   },
   "ssl": {
     "trust_dialog_title": "Certificato non attendibile",
@@ -1193,7 +1195,8 @@
     "group_no_active_members": "Nessun server abilitato in questo gruppo",
     "details": "Dettagli",
     "more_actions": "Altre azioni",
-    "jump_to_server": "Vai al server"
+    "jump_to_server": "Vai al server",
+    "check_refused": "Immagine non mostrata (certificato?)"
   },
   "profile_picker": {
     "label": "Profile"
@@ -1233,7 +1236,9 @@
     "protocol_mismatch": "Protocollo non corrispondente! Il portale usa {{portalProtocol}}:// ma l'API usa {{apiProtocol}}://. Entrambi devono usare lo stesso protocollo (entrambi HTTP o entrambi HTTPS).",
     "cgi_url_guessed": "Il server non ha indicato il percorso dello stream, quindi {{cgiUrl}} è un'ipotesi. Se la vista live resta vuota, controlla «URL streaming» nel profilo.",
     "cgi_url_unverified": "{{cgiUrl}} non ha restituito alcuna immagine durante la configurazione. Se la vista live resta vuota, controlla l'\"URL di streaming\" nel profilo.",
-    "save_anyway": "Salva comunque"
+    "save_anyway": "Salva comunque",
+    "cert_fetch_failed": "Impossibile leggere il certificato del server. Controlla l'indirizzo, oppure disattiva \"Consenti certificati autofirmati\" se il server ne ha uno attendibile.",
+    "self_signed_hint": "Se il server usa un certificato autofirmato, attiva \"Consenti certificati autofirmati\" e riprova."
   },
   "live_activity": {
     "title": "Attività live",
