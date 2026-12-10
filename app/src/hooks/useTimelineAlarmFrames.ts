@@ -80,10 +80,13 @@ export function useTimelineAlarmFrames({ events }: { events: TimelineEvent[] }) 
       const blockKey = `${pid}:${bucket}`;
       return {
         queryKey: queryKeys.timelineAlarmFrames(pid, bucket, `${n}:${alarms}`),
-        queryFn: async () => {
-          const rows = await framesLimit(() =>
-            getAlarmFrames(getSession(pid).client, String(bucket * size), String(bucket * size + size - 1))
-          );
+        // The signal aborts when the Timeline unmounts (a profile switch), so
+        // blocks still queued behind the limiter never reach the old server.
+        queryFn: async ({ signal }: { signal: AbortSignal }) => {
+          const rows = await framesLimit(() => {
+            signal.throwIfAborted();
+            return getAlarmFrames(getSession(pid).client, String(bucket * size), String(bucket * size + size - 1), signal);
+          });
           lastByBucket.current.set(blockKey, rows);
           return rows;
         },

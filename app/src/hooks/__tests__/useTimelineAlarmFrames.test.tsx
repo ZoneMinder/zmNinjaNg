@@ -127,6 +127,29 @@ describe('useTimelineAlarmFrames', () => {
     act(() => gates.forEach((g) => g()));
   });
 
+  // A profile switch unmounts the old Timeline; its queued blocks must not go
+  // on to hit the old server for seconds afterwards.
+  it('drops queued buckets once the Timeline unmounts', async () => {
+    seedProfiles(['a']);
+    const gates: Array<() => void> = [];
+    const client = fakeApiClient({
+      '/frames/index': () => new Promise((r) => gates.push(() => r({ frames: [] }))),
+      '/servers.json': { servers: [] },
+    });
+    installApiClient(asProfileId('a'), client);
+
+    const { unmount } = renderHook(
+      () => useTimelineAlarmFrames({ events: [ev('10', 0), ev('60', 600), ev('110', 1200)] }),
+      { wrapper }
+    );
+    await waitFor(() => expect(framesUrls(client)).toHaveLength(2));
+
+    unmount();
+    act(() => gates.splice(0).forEach((g) => g()));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(framesUrls(client)).toHaveLength(2);
+  });
+
   it('does not retry a frames request that failed', async () => {
     seedProfiles(['a']);
     queryClient = new QueryClient(); // library defaults, retries included
