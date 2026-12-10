@@ -1,5 +1,5 @@
 import { useLogStore } from '../stores/logs';
-import { logger, log, LogLevel } from '../lib/logger';
+import { logger, LogLevel } from '../lib/logger';
 import { useCurrentProfile, useProfileById } from '../hooks/useCurrentProfile';
 import { useProfileScope } from '../hooks/useProfileScope';
 import { useProfileStore } from '../stores/profile';
@@ -15,9 +15,8 @@ import { PageContainer } from '../components/common/PageContainer';
 import { cn } from '../lib/utils';
 import { Platform } from '../lib/platform';
 import { getLogFile } from '../lib/log-file';
-import { LOG_FILE_MAX_ENTRIES } from '../lib/log-file/types';
 import { useToast } from '../hooks/use-toast';
-import { useMemo, useRef, useState, useEffect } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Popover, PopoverContent, PopoverTrigger } from '../components/ui/popover';
 import {
@@ -35,12 +34,15 @@ import { Checkbox } from '../components/ui/checkbox';
 import { Label } from '../components/ui/label';
 import { MoreBelowCue } from '../components/ui/more-below-cue';
 import type { LogEntry } from '../stores/logs';
-import { getZMLogs, getZMLogLevel, getUniqueZMComponents } from '../api/logs';
-import { getSession } from '../services/sessions';
+import { getZMLogLevel, getUniqueZMComponents } from '../api/logs';
 import { sanitizeLogMessage } from '../lib/log-sanitizer';
-import type { ZMLog } from '../api/types';
 import { NotificationBadge } from '../components/NotificationBadge';
 import { formatAppDateTime } from '../lib/format-date-time';
+import { LogsDateRange } from '../components/logs/LogsDateRange';
+import { LogsEmptyState } from '../components/logs/LogsEmptyState';
+import { LogsStatusLine } from '../components/logs/LogsStatusLine';
+import { useZMLogs } from '../hooks/useZMLogs';
+import { entryTime, useLogRangeSource } from '../hooks/useLogRangeSource';
 
 function LogCodeBlock({ content }: { content: string }) {
     const [isExpanded, setIsExpanded] = useState(false);
@@ -82,14 +84,12 @@ function LogCodeBlock({ content }: { content: string }) {
 type LogSource = 'zmng' | 'server';
 
 export default function Logs() {
-    const logs = useLogStore((state) => state.logs);
+    const memoryLogs = useLogStore((state) => state.logs);
     const clearLogs = useLogStore((state) => state.clearLogs);
     const { toast } = useToast();
     const { t } = useTranslation();
     const entriesRef = useRef<HTMLDivElement>(null);
     const isNative = Platform.isNative;
-    const logFile = getLogFile();
-    const showShareFile = logFile.capabilities.share;      // Capacitor only
     const { currentProfile: singleProfile, settings: selectionSettings } = useCurrentProfile();
     const currentProfileId = useProfileStore((state) => state.currentProfileId);
     const scope = useProfileScope();
@@ -112,39 +112,26 @@ export default function Logs() {
     const [selectedComponentsZmng, setSelectedComponentsZmng] = useState<string[]>([]);
     const [selectedComponentsServer, setSelectedComponentsServer] = useState<string[]>([]);
     const [logSource, setLogSource] = useState<LogSource>('zmng');
-    const [zmLogs, setZmLogs] = useState<ZMLog[]>([]);
-    const [isLoadingZmLogs, setIsLoadingZmLogs] = useState(false);
     const unassignedComponentValue = 'unassigned';
+    // App tab only (refs #627): ZoneMinder's /logs API ignores filter
+    // segments, so the ZM tab always shows its newest rows.
+    // datetime-local strings, '' = open end.
+    const [rangeStart, setRangeStart] = useState('');
+    const [rangeEnd, setRangeEnd] = useState('');
+    const rangeStartMs = rangeStart ? new Date(rangeStart).getTime() : NaN;
+    const rangeEndMs = rangeEnd ? new Date(rangeEnd).getTime() : NaN;
+    const rangeInvalid = logSource === 'zmng' && rangeStartMs > rangeEndMs;
+    const rangeActive = rangeStart !== '' || rangeEnd !== '';
+    // With a range set, or after Load more, the App tab pages through the saved log.
+    const { logs, oldestMs, loading: rangeLoading, hasMore: hasMoreAppLogs, loadMore: loadMoreAppLogs, loadingMore, allSaved } =
+        useLogRangeSource(memoryLogs, logSource === 'zmng', rangeStartMs, rangeEndMs);
 
     // Use the appropriate component filter based on log source
     const selectedComponents = logSource === 'zmng' ? selectedComponentsZmng : selectedComponentsServer;
     const setSelectedComponents = logSource === 'zmng' ? setSelectedComponentsZmng : setSelectedComponentsServer;
 
-    // Fetch ZM logs when switching to server view
-    useEffect(() => {
-        if (logSource === 'server' && currentProfile) {
-            setIsLoadingZmLogs(true);
-            getZMLogs(getSession(currentProfile.id).client, { limit: 100 })
-                .then((response) => {
-                    const logs = response.logs.map((logData) => logData.Log);
-                    setZmLogs(logs);
-                })
-                .catch((error) => {
-                    toast({
-                        title: t('common.error'),
-                        description: t('logs.zm_fetch_failed'),
-                        variant: 'destructive',
-                    });
-                    log.server('Failed to fetch ZM logs', LogLevel.ERROR, { error });
-                })
-                .finally(() => {
-                    setIsLoadingZmLogs(false);
-                });
-        }
-        // Refetch only when the source or the owning profile changes; `t` and
-        // `toast` would cause refetches on language change.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [logSource, currentProfile?.id]);
+    const { logs: zmLogs, isLoading: isLoadingZmLogs, hasMore: hasMoreZmLogs, loadMore: loadMoreZmLogs } =
+        useZMLogs(currentProfile?.id, logSource === 'server');
 
     const handleLevelChange = (value: string) => {
         const level = parseInt(value, 10) as LogLevel;
@@ -265,7 +252,7 @@ export default function Logs() {
     // Per-component overrides beat the global level, matching Logger.createComponentLogger:
     // a component pinned to DEBUG must remain visible even when global is NONE.
     const currentLevel = logLevel;
-    const filteredLogs = (logSource === 'zmng' ? logs : zmLogsAsDisplay).filter((log) => {
+    const passesFilters = (log: LogEntry) => {
         const componentName = log.context?.component;
         const effectiveLevel =
             typeof componentName === 'string' && componentLogLevels?.[componentName] !== undefined
@@ -278,6 +265,13 @@ export default function Logs() {
             ? getLogComponentValue(log as LogEntry)
             : (log.context?.component as string || '');
         return selectedComponents.includes(componentValue);
+    };
+    const filteredLogs = rangeInvalid ? [] : (logSource === 'zmng' ? logs : zmLogsAsDisplay).filter((log) => {
+        if (logSource === 'zmng') {
+            const at = entryTime(log as LogEntry);
+            if (at < rangeStartMs || at > rangeEndMs) return false;
+        }
+        return passesFilters(log as LogEntry);
     });
 
     const exportLogsAsText = (entries: LogEntry[]) => {
@@ -309,8 +303,15 @@ export default function Logs() {
         return logText || t('logs.no_logs_available');
     };
 
-    const handleSaveLogs = () => {
-        const logText = exportLogsAsText(filteredLogs);
+    // The App tab exports every saved entry in the range that passes the level
+    // and component filters; the ZM tab what's listed.
+    const entriesToExport = async () => {
+        const saved = logSource === 'zmng' ? await allSaved().catch(() => null) : null;
+        return saved ? saved.filter(passesFilters) : filteredLogs;
+    };
+
+    const handleSaveLogs = async () => {
+        const logText = exportLogsAsText(await entriesToExport());
         const blob = new Blob([logText], { type: 'text/plain' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -331,48 +332,31 @@ export default function Logs() {
         });
     };
 
+    // Mobile only (the Share button shows on native): the text goes to a
+    // temporary file in Directory.Cache, attached through the share sheet.
     const handleShareLogs = async () => {
-        // Capacitor mobile: share the rendered .log as a file attachment.
-        if (showShareFile) {
-            try {
-                const persistedEntries = await logFile.readAll();
-                const sourceEntries = persistedEntries.length > 0 ? persistedEntries : filteredLogs;
-                const text = exportLogsAsText(sourceEntries);
-
-                const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
-                const tempName = `zmninja-ng-${Date.now()}.log`;
-                const wrote = await Filesystem.writeFile({
-                    path: tempName,
-                    directory: Directory.Cache,
-                    data: text,
-                    encoding: Encoding.UTF8,
-                });
-
-                const { Share } = await import('@capacitor/share');
-                await Share.share({
-                    title: t('logs.share_title'),
-                    dialogTitle: t('logs.share_dialog_title'),
-                    files: [wrote.uri],
-                });
-            } catch {
-                toast({
-                    variant: 'destructive',
-                    title: t('logs.share_failed'),
-                    description: t('logs.share_failed'),
-                });
-            }
-            return;
+        try {
+            const text = exportLogsAsText(await entriesToExport());
+            const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
+            const wrote = await Filesystem.writeFile({
+                path: `zmninja-ng-${Date.now()}.log`,
+                directory: Directory.Cache,
+                data: text,
+                encoding: Encoding.UTF8,
+            });
+            const { Share } = await import('@capacitor/share');
+            await Share.share({
+                title: t('logs.share_title'),
+                dialogTitle: t('logs.share_dialog_title'),
+                files: [wrote.uri],
+            });
+        } catch {
+            toast({
+                variant: 'destructive',
+                title: t('logs.share_failed'),
+                description: t('logs.share_failed'),
+            });
         }
-
-        // Web fallback: blob download (preserves existing dev-environment behavior).
-        const text = exportLogsAsText(filteredLogs);
-        const blob = new Blob([text], { type: 'text/plain' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `zmninja-ng-${Date.now()}.log`;
-        a.click();
-        URL.revokeObjectURL(url);
     };
 
     const [confirmClearOpen, setConfirmClearOpen] = useState(false);
@@ -380,7 +364,7 @@ export default function Logs() {
     const handleConfirmedClear = async () => {
         clearLogs();
         try {
-            await getLogFile().truncate();
+            await getLogFile().clear();
         } catch (err) {
             toast({
                 variant: 'destructive',
@@ -516,6 +500,14 @@ export default function Logs() {
                             </PopoverContent>
                         </Popover>
                     </div>
+                    {logSource === 'zmng' && (
+                        <LogsDateRange
+                            start={rangeStart}
+                            end={rangeEnd}
+                            invalid={rangeInvalid}
+                            onChange={(s, e) => { setRangeStart(s); setRangeEnd(e); }}
+                        />
+                    )}
                     {isNative ? (
                         <Button
                             variant="outline"
@@ -568,19 +560,7 @@ export default function Logs() {
                     )}
                 </div>
             </div>
-            {logFile.capabilities.available && (
-                <div
-                    className="text-xs text-muted-foreground px-1 py-1 flex flex-col gap-0.5 shrink-0"
-                    data-testid="logs-status-line"
-                >
-                    <span>
-                        {t('logs.entries_count', {
-                            current: logs.length.toLocaleString(),
-                            max: LOG_FILE_MAX_ENTRIES.toLocaleString(),
-                        })}
-                    </span>
-                </div>
-            )}
+            <LogsStatusLine cleared={memoryLogs.length === 0} />
 
             <Card className="flex-1 overflow-hidden flex flex-col">
                 <CardHeader className="py-3 px-4 border-b shrink-0">
@@ -590,16 +570,21 @@ export default function Logs() {
                     </div>
                 </CardHeader>
                 <CardContent ref={entriesRef} className="p-0 flex-1 overflow-y-auto font-mono text-xs sm:text-sm">
-                    {isLoadingZmLogs ? (
+                    {isLoadingZmLogs && zmLogs.length === 0 ? (
                         <div className="flex flex-col items-center justify-center h-full text-muted-foreground p-8">
                             <ScrollText className="h-12 w-12 mb-4 opacity-20 animate-pulse" />
                             <p>{t('logs.loading_server_logs')}</p>
                         </div>
                     ) : filteredLogs.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center h-full text-muted-foreground p-8" data-testid="logs-empty-state">
-                            <ScrollText className="h-12 w-12 mb-4 opacity-20" />
-                            <p>{logSource === 'zmng' ? t('logs.no_logs_available') : t('logs.no_server_logs')}</p>
-                        </div>
+                        rangeLoading ? null : (
+                            <LogsEmptyState
+                                rangeInvalid={rangeInvalid}
+                                rangeActive={rangeActive && logSource === 'zmng'}
+                                oldestMs={oldestMs}
+                                source={logSource === 'zmng' ? 'zmng' : 'server'}
+                                settings={selectionSettings}
+                            />
+                        )
                     ) : (
                         <div className="divide-y" data-testid="logs-list">
                             {filteredLogs.map((log) => (
@@ -649,6 +634,19 @@ export default function Logs() {
                                     </div>
                                 </div>
                             ))}
+                            {(logSource === 'server' ? hasMoreZmLogs : hasMoreAppLogs) && (
+                                <div className="p-3 flex justify-center">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={logSource === 'server' ? loadMoreZmLogs : loadMoreAppLogs}
+                                        disabled={logSource === 'server' ? isLoadingZmLogs : loadingMore}
+                                        data-testid="logs-load-more"
+                                    >
+                                        {t('logs.load_more')}
+                                    </Button>
+                                </div>
+                            )}
                         </div>
                     )}
                 </CardContent>

@@ -4,8 +4,9 @@
  *
  * Every row above the sub-card is selection-scoped and saves through the
  * page's `update`. Theme goes through useTheme, the same state as the header
- * theme toggle; Kiosk PIN and developer notices keep their own storage. The
- * log rows set the same keys as the Logs page's level dropdown.
+ * theme toggle; Kiosk PIN, developer notices, and saved log entries keep their
+ * own device storage. The log level rows set the same keys as the Logs page's
+ * level dropdown.
  */
 
 import { useTranslation } from 'react-i18next';
@@ -23,6 +24,7 @@ import { HoverPreviewEditor } from './HoverPreviewEditor';
 import { KioskPinRow } from './KioskPinRow';
 import { HiddenMonitorsSection } from './HiddenMonitorsSection';
 import { ComponentLogLevels } from './ComponentLogLevels';
+import { LogCapRow } from './LogCapRow';
 import { useTheme } from '../theme-provider';
 import { useLanguageOptions } from '../../hooks/useLanguageOptions';
 import { useDeveloperNoticeStore } from '../../stores/developerNotices';
@@ -243,6 +245,8 @@ export function GeneralSection({
               data-testid="settings-log-redaction-switch"
             />
           </SettingsRow>
+
+          <LogCapRow />
 
           <SettingsSubCard name={serverProfile?.name ?? ''} testId="settings-server-subcard">
             <HiddenMonitorsSection

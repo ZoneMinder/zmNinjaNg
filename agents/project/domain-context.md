@@ -14,6 +14,11 @@ matching reality, fixing it is a protocol change like any rule edit.
   `Tags.Id` accepts a single value only and cannot combine with `Id IN`.
   Repeating `MonitorId` params ORs them. Filter URLs cap out near 8KB;
   batch long id lists.
+- `/logs.json` and `/logs/index/<segments>.json` ignore filter segments
+  (`TimeKey >=:`, `Component:`, `Level:` all return every row on 1.39.41)
+  and return oldest first. Only `sort`, `direction`, `limit` and `page`
+  apply, so the Logs page sends `sort=TimeKey&direction=desc` and pages
+  back (refs #627).
 - `monitors.json` returns the full monitor row to any account that can view
   the monitor: `Path`, `User`, `Pass`, `ONVIF_Password`, `Options`. There is
   no per-field ACL, so an unprivileged account reads every camera's

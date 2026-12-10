@@ -30,6 +30,9 @@ export async function getZMLogs(client: ApiClient, filters: ZMLogFilters = {}): 
   const params: Record<string, string | number> = {
     limit: filters.limit || 100,
     page: filters.page || 1,
+    // ZoneMinder returns the oldest rows first unless told otherwise.
+    sort: 'TimeKey',
+    direction: 'desc',
   };
 
   // Add component filter if specified

@@ -636,6 +636,8 @@
     "minutes": "分钟",
     "disable_log_redaction_desc": "在日志中显示密码/令牌",
     "disable_log_redaction_warning": "日志将包含密码和令牌。用完请关闭。",
+    "log_max_entries": "保存的日志条目",
+    "log_max_entries_desc": "本设备保留的应用日志条目，{{min}} 到 {{max}}",
     "force_disable_multiport": "强制禁用多端口流",
     "force_disable_multiport_desc": "忽略服务器的每监视器流端口，使用默认端口",
     "show_developer_notices": "显示开发者通知",
@@ -764,7 +766,12 @@
     "entries_count": "{{current}} / {{max}} 条",
     "clear_confirm_title": "清除日志？",
     "clear_confirm_message": "将清空内存缓存和持久化文件。",
-    "clear_confirm_action": "清除"
+    "clear_confirm_action": "清除",
+    "range_label": "时间范围",
+    "range_invalid": "开始时间晚于结束时间",
+    "range_empty": "此范围内没有条目。最早的条目时间为 {{date}}。",
+    "storage_unavailable": "无法使用已保存的日志，仅显示本次会话。",
+    "load_more": "加载更多"
   },
   "monitor_detail": {
     "recent_events": "最近事件",

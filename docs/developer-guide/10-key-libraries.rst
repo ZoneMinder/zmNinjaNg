@@ -181,8 +181,9 @@ Native device feature access for iOS and Android. The plugins imported by
 - **App** (``@capacitor/app``): the ``appStateChange`` and ``pause`` lifecycle
   events. Used to flush the log buffer on background and to clear the
   notification badge on resume.
-- **Filesystem**: writes the persistent log file (``lib/log-file/capacitor.ts``)
-  and exports logs from the Logs page.
+- **Filesystem**: imports the old NDJSON log file into the IndexedDB log once
+  (``lib/log-file/migrate.ts``) and writes the temporary file the Logs page
+  shares.
 - **Network**: detects network status changes on native platforms
   (WiFi/cellular transitions). Used by ``useNotificationAutoConnect`` to
   trigger an immediate WebSocket reconnect when connectivity is restored.

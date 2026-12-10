@@ -652,6 +652,8 @@
     "minutes": "минут",
     "disable_log_redaction_desc": "Показывать пароли/токены в журналах",
     "disable_log_redaction_warning": "Журналы будут содержать пароли и токены. Выключите, когда закончите.",
+    "log_max_entries": "Сохраняемые записи журнала",
+    "log_max_entries_desc": "Записи журнала приложения на этом устройстве, от {{min}} до {{max}}",
     "force_disable_multiport": "Принудительно отключить многопортовый поток",
     "force_disable_multiport_desc": "Игнорировать порты потоков каждого монитора и использовать порт по умолчанию",
     "show_developer_notices": "Показывать уведомления разработчиков",
@@ -780,7 +782,12 @@
     "entries_count": "{{current}} из {{max}} записей",
     "clear_confirm_title": "Очистить журналы?",
     "clear_confirm_message": "Это очистит буфер в памяти и сохранённый файл журнала.",
-    "clear_confirm_action": "Очистить"
+    "clear_confirm_action": "Очистить",
+    "range_label": "Период",
+    "range_invalid": "Начало позже конца",
+    "range_empty": "Нет записей в этом диапазоне. Самая старая запись от {{date}}.",
+    "storage_unavailable": "Сохранённые журналы недоступны. Только этот сеанс.",
+    "load_more": "Загрузить ещё"
   },
   "monitor_detail": {
     "recent_events": "Недавние события",

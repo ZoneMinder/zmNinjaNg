@@ -636,6 +636,8 @@
     "minutes": "دقیقه",
     "disable_log_redaction_desc": "نمایش رمزها/توکن‌ها در لاگ‌ها",
     "disable_log_redaction_warning": "لاگ‌ها شامل رمز و توکن خواهند بود. پس از اتمام خاموش کنید.",
+    "log_max_entries": "ورودی‌های لاگ ذخیره‌شده",
+    "log_max_entries_desc": "ورودی‌های لاگ برنامه که روی این دستگاه نگه داشته می‌شوند، {{min}} تا {{max}}",
     "force_disable_multiport": "اجبار به غیرفعال کردن استریم چندپورته",
     "force_disable_multiport_desc": "پورت‌های استریم هر مانیتور سرور را نادیده بگیرید و از پورت پیش‌فرض استفاده کنید",
     "show_developer_notices": "نمایش اعلان‌های توسعه‌دهنده",
@@ -764,7 +766,12 @@
     "entries_count": "{{current}} از {{max}} ورودی",
     "clear_confirm_title": "پاک کردن لاگ‌ها؟",
     "clear_confirm_message": "این کار بافر حافظه و فایل لاگ ذخیره‌شده را پاک می‌کند.",
-    "clear_confirm_action": "پاک کردن"
+    "clear_confirm_action": "پاک کردن",
+    "range_label": "بازه",
+    "range_invalid": "شروع بعد از پایان است",
+    "range_empty": "هیچ ورودی در این بازه نیست. قدیمی‌ترین ورودی مربوط به {{date}} است.",
+    "storage_unavailable": "لاگ‌های ذخیره‌شده در دسترس نیست. فقط این نشست.",
+    "load_more": "بارگذاری بیشتر"
   },
   "monitor_detail": {
     "recent_events": "رویدادهای اخیر",

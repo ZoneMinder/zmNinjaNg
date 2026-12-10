@@ -636,6 +636,8 @@
     "minutes": "Minuten",
     "disable_log_redaction_desc": "Passwörter/Token in Logs anzeigen",
     "disable_log_redaction_warning": "Logs enthalten Passwörter und Token. Danach wieder ausschalten.",
+    "log_max_entries": "Gespeicherte Logeinträge",
+    "log_max_entries_desc": "Auf diesem Gerät behaltene App-Logeinträge, {{min}} bis {{max}}",
     "force_disable_multiport": "Multi-Port-Streaming deaktivieren",
     "force_disable_multiport_desc": "Die Stream-Ports pro Monitor des Servers ignorieren und den Standard-Port verwenden",
     "show_developer_notices": "Entwicklerhinweise anzeigen",
@@ -764,7 +766,12 @@
     "entries_count": "{{current}} von {{max}} Einträgen",
     "clear_confirm_title": "Logs löschen?",
     "clear_confirm_message": "Speicher und persistierte Datei werden geleert.",
-    "clear_confirm_action": "Löschen"
+    "clear_confirm_action": "Löschen",
+    "range_label": "Zeitraum",
+    "range_invalid": "Start liegt nach dem Ende",
+    "range_empty": "Keine Einträge in diesem Zeitraum. Der älteste Eintrag ist vom {{date}}.",
+    "storage_unavailable": "Gespeicherte Logs nicht verfügbar. Nur diese Sitzung.",
+    "load_more": "Mehr laden"
   },
   "monitor_detail": {
     "recent_events": "Letzte Ereignisse",

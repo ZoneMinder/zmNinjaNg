@@ -39,7 +39,7 @@ Logger (``lib/logger.ts``)
 
 Structured logging with sanitization and component-scoped helpers. Every
 entry goes to ``useLogStore`` (which backs the ``/logs`` page) and, where
-the platform allows, to a file (see Log file below).
+to the saved log in IndexedDB (see Saved log below).
 
 .. code:: typescript
 
@@ -1084,30 +1084,71 @@ exported for tests and not normally called directly.
 ``components/kiosk/KioskOverlay.tsx`` (unlock),
 ``components/settings/KioskPinRow.tsx`` (set, change, clear).
 
-Log file (``lib/log-file/``)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Saved log (``lib/log-file/``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Mirrors entries from ``useLogStore`` to a file on disk, so a user can send a
-log from a session that has already ended.
+Keeps every app log entry on the device, so a user can send a log from a
+session that has already ended, and so the Logs page can search further back
+than the 1,000-entry memory buffer. ``getLogFile()`` returns one
+``IndexedDbLogStore`` (``indexeddb.ts``) on every platform, since Electron,
+iOS WKWebView, Android WebView, and browsers all have IndexedDB. There is no
+native module and no Electron IPC.
 
-- **Capacitor (iOS, Android)**: NDJSON at ``Directory.Data/zmninja-ng.log``
-  in the app sandbox, resolved at runtime to a ``file://`` URI on iOS and a
-  ``content://`` URI on Android. Sharing goes through the system share sheet
-  and the recipient gets the file as an attachment.
-- **Electron, web**: no file. ``getLogFile()`` returns ``NoopLogFileStore``
-  unless ``Platform.isNative``, so logs live only in the in-memory store. Both
-  its ``capabilities`` are false, which hides the Logs page status line and
-  turns Share into a blob download of the current session's entries.
-  ``getDisplayPath()`` returns ``null``.
+The database is ``LOG_STORE.dbName`` with one object store,
+``LOG_STORE.storeName``. Records are the ``LogEntry`` objects the logger
+builds, under an auto-increment key, with an index on ``rawTimestamp`` that
+serves range queries, paging, and pruning. Each record is a JSON copy of the
+entry, so an argument IndexedDB can't clone (a function) can't fail a batch.
 
-``Logger.formatMessage`` builds each ``LogEntry`` once and hands the same
-object to both ``useLogStore.addLog`` and ``LogFileStore.append``, so the page
-and the file cannot disagree. The file caps at 10,000 entries and is rewritten
-with the last 5,000 on overflow. On app start ``hydrateLogStoreFromFile()``
-reads it back and replaces ``useLogStore.logs``, which is why the Logs page
-shows prior-session entries.
+- **Writes**: ``append`` buffers. ``flush`` writes the buffer in one
+  transaction, on a ``LOG_STORE.flushIntervalMs`` timer, and from ``App.tsx``
+  on ``beforeunload``, ``visibilitychange`` and the Capacitor ``pause`` event.
+- **Pruning**: after a write takes the cached count past
+  ``useLogSettingsStore``'s ``maxEntries`` (``stores/logSettings.ts``, a
+  device setting persisted in ``localStorage`` and clamped by
+  ``clampLogCap``), the store counts and deletes the oldest records down to
+  the cap, walking the time index. Requests in that transaction chain from
+  callbacks rather than ``await``, so the transaction stays active on webviews
+  that close it between microtasks.
+- **Queries**: ``query({ startMs, endMs, before, limit })`` walks the time
+  index newest first and returns ``{ entries, next }``. ``next`` is a
+  ``LogCursor`` (the last entry's time and key), and passing it back as
+  ``before`` continues after that entry, so entries sharing a millisecond are
+  neither skipped nor repeated. ``oldest()``, ``count()`` and ``clear()`` do
+  what they say.
+- **Fallback**: when ``indexedDB.open`` throws or fails, ``available`` stays
+  false, appended entries are dropped, and queries return nothing. The Logs
+  page then lists only the memory buffer and ``LogsStatusLine`` says nothing
+  is saved.
 
-**Used by:** ``lib/logger.ts``, ``pages/Logs.tsx``.
+On start, ``App.tsx`` calls ``initializeLogFile()``, which opens the database
+and, on iOS and Android, runs ``importLegacyLogFile`` (``migrate.ts``). That
+reads the old ``zmninja-ng.log`` NDJSON file from ``Directory.Data``, skips
+malformed lines, and writes the rest with ``importEntries``, which resolves
+only after its transaction commits. Only then does it set
+``STORAGE_KEYS.logFileImported`` and delete the file. If the read or the write
+fails, the file stays and the import runs again on the next start. The flag is
+set before the delete, so a failed delete can't import the same entries twice.
+``hydrateLogStoreFromFile()`` then flushes and loads the newest
+``LOGGING.maxLogEntries`` entries into ``useLogStore``, which is why the Logs
+page shows prior-session entries.
+
+``Logger.formatMessage`` builds each ``LogEntry`` once, redacted, and hands
+the same object to ``useLogStore.addLog`` and ``LogFileStore.append``, so the
+page and the saved log cannot disagree.
+
+On the Logs page, ``useLogRangeSource`` decides what the App tab lists. With
+no range it returns the memory buffer, so new lines appear as they're logged.
+With a range, or after Load more past a full buffer, it flushes and queries
+``LOG_STORE.pageSize`` entries a page, and ``loadMore`` passes the last page's
+``next`` back. Its state is keyed by the range, the tab, and whether the
+buffer is empty (Clear), so a change starts over and a late response for an
+old range is ignored. ``allSaved()`` returns every saved entry in the range
+for Save and Share. The list is not virtualized; paging keeps the DOM small
+(see the virtualization notes in ``agents/project/domain-context.md``).
+
+**Used by:** ``lib/logger.ts``, ``App.tsx``, ``pages/Logs.tsx``,
+``hooks/useLogRangeSource.ts``, ``components/logs/LogsStatusLine.tsx``.
 
 Notification services
 ~~~~~~~~~~~~~~~~~~~~~

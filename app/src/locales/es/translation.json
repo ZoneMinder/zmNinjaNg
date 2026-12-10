@@ -636,6 +636,8 @@
     "minutes": "minutos",
     "disable_log_redaction_desc": "Mostrar contraseñas/tokens en registros",
     "disable_log_redaction_warning": "Los registros incluirán contraseñas y tokens. Desactive al terminar.",
+    "log_max_entries": "Entradas de registro guardadas",
+    "log_max_entries_desc": "Entradas del registro de la app en este dispositivo, de {{min}} a {{max}}",
     "force_disable_multiport": "Desactivar streaming multipuerto",
     "force_disable_multiport_desc": "Ignorar los puertos de stream por monitor del servidor y usar el puerto predeterminado",
     "show_developer_notices": "Mostrar avisos del desarrollador",
@@ -764,7 +766,12 @@
     "entries_count": "{{current}} de {{max}} entradas",
     "clear_confirm_title": "¿Borrar logs?",
     "clear_confirm_message": "Borra el buffer y el archivo persistente.",
-    "clear_confirm_action": "Borrar"
+    "clear_confirm_action": "Borrar",
+    "range_label": "Rango",
+    "range_invalid": "El inicio es posterior al fin",
+    "range_empty": "No hay entradas en este rango. La entrada más antigua es del {{date}}.",
+    "storage_unavailable": "Registros guardados no disponibles. Solo esta sesión.",
+    "load_more": "Cargar Más"
   },
   "monitor_detail": {
     "recent_events": "Eventos recientes",

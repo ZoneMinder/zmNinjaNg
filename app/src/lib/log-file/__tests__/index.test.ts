@@ -2,15 +2,14 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 beforeEach(() => {
   vi.resetModules();
-  // Default test env: no __TAURI_INTERNALS__, Capacitor mock returns isNativePlatform=false
 });
 
 describe('log-file selector', () => {
-  it('returns NoopLogFileStore on web', async () => {
+  // One IndexedDB store on every platform (refs #627).
+  it('returns the IndexedDB store', async () => {
     const { getLogFile } = await import('../index');
-    const { NoopLogFileStore } = await import('../noop');
-    const store = getLogFile();
-    expect(store).toBeInstanceOf(NoopLogFileStore);
+    const { IndexedDbLogStore } = await import('../indexeddb');
+    expect(getLogFile()).toBeInstanceOf(IndexedDbLogStore);
   });
 
   it('returns the same singleton on repeat calls', async () => {
