@@ -401,6 +401,14 @@ export default function ProfileForm() {
       const { useAuthStore } = await import('../stores/auth');
       useAuthStore.getState().logout(profileId);
 
+      // The attempt may have turned on self-signed trust for this unsaved
+      // server. Put trust back to what the saved profiles ask for, or the
+      // native layer keeps accepting any certificate.
+      if (allowSelfSignedCerts) {
+        const { applyTrustedCertificates } = await import('../lib/security/ssl-trust');
+        await applyTrustedCertificates();
+      }
+
       // Don't show error if cancelled by user
       if (err instanceof DiscoveryError && err.code === 'CANCELLED') {
         log.profileForm('Discovery cancelled by user', LogLevel.INFO);

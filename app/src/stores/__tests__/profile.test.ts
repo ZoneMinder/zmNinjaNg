@@ -31,6 +31,7 @@ vi.mock('../../lib/logger', () => ({
   log: {
     profile: vi.fn(),
     profileService: vi.fn(),
+    sslTrust: vi.fn(),
     auth: vi.fn(),
     notifications: vi.fn(),
     warn: vi.fn(),

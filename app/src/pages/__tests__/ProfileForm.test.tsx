@@ -28,6 +28,17 @@ vi.mock('../../lib/http', async (orig) => ({
   httpGet: (...args: unknown[]) => httpGet(...args),
 }));
 
+// Whether the native layer is trusting any certificate right now.
+const sslTrust = vi.hoisted(() => ({ trustAll: false }));
+vi.mock('../../plugins/ssl-trust', () => ({
+  SSLTrust: {
+    enable: async () => { sslTrust.trustAll = true; },
+    disable: async () => { sslTrust.trustAll = false; },
+    setTrustedFingerprints: async () => undefined,
+    getServerCertFingerprint: async () => { throw new Error('no cert in tests'); },
+  },
+}));
+
 import { toast } from 'sonner';
 import ProfileForm from '../ProfileForm';
 import { seedProfiles, resetProfileFixture, fakeApiClient } from '../../tests/profile-fixture';
@@ -100,6 +111,33 @@ describe('ProfileForm add-server', () => {
     expect(profile?.cgiUrl).toBe('http://zm.example.com/zm/cgi-bin/nph-zms');
     expect(useAuthStore.getState().slices[profile.id]?.accessToken).toBe('tok');
     expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  // The form turns on self-signed trust for the server it is testing before
+  // that server is saved. A test that fails must turn it back off, or the
+  // whole app keeps trusting any certificate and API calls work while images
+  // in the WebView are still refused.
+  it('turns self-signed trust back off when the connection test fails', async () => {
+    const { Platform } = await import('../../lib/platform');
+    const native = vi.spyOn(Platform, 'isNative', 'get').mockReturnValue(true);
+    let enabledDuringTest = false;
+    installDefaultApiClient(fakeApiClient({}));
+    try {
+      const user = userEvent.setup();
+      render(<ProfileForm />);
+      await user.clear(screen.getByTestId('setup-portal-url'));
+      await user.type(screen.getByTestId('setup-portal-url'), 'https://zm.example.com');
+      await user.click(screen.getByTestId('setup-self-signed-certs-switch'));
+      await user.click(screen.getByTestId('connect-button'));
+      await waitFor(() => { if (sslTrust.trustAll) enabledDuringTest = true; expect(enabledDuringTest).toBe(true); });
+
+      // The failed test offers "save anyway" once it has finished.
+      await screen.findByTestId('setup-save-anyway', {}, { timeout: 5000 });
+      expect(navigateSpy).not.toHaveBeenCalled();
+      expect(sslTrust.trustAll).toBe(false);
+    } finally {
+      native.mockRestore();
+    }
   });
 
   // ZM 1.39.45 answers an empty ZM_PATH_ZMS (refs #584, #603): the saved path

@@ -158,6 +158,8 @@ certificate that does not match it is rejected.
 
    // A profile not yet saved (test-connection in progress) is folded in as
    // the candidate, so the probe can reach it before it exists in the store.
+   // If the test fails or is cancelled, call it again with no candidate:
+   // native trust stays as set until someone re-applies it.
    await applyTrustedCertificates({ urls: [portalUrl], fingerprint, enabled });
 
    // Fetch the cert for the TOFU dialog. No fingerprint yet, so this enables
@@ -167,6 +169,9 @@ certificate that does not match it is rejected.
    // Pin after the user accepts: store the fingerprint, then re-apply.
    updateProfileSettings(profileId, { allowSelfSignedCerts: true, trustedCertFingerprint: certInfo.fingerprint });
    await applyTrustedCertificates();
+
+Deleting a profile, or all of them, re-applies trust from the profiles that
+remain (``deleteProfile`` and ``deleteAllProfiles`` in ``stores/profile.ts``).
 
 The five plugin methods behind those calls (``plugins/ssl-trust/definitions.ts``):
 ``enable()`` / ``disable()`` activate the ``TrustManager`` used by HTTP
