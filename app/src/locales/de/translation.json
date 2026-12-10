@@ -1237,7 +1237,8 @@
     "cgi_url_guessed": "Der Server hat keinen Stream-Pfad gemeldet, {{cgiUrl}} ist also geraten. Bleibt die Live-Ansicht leer, prüfe «Streaming URL» im Profil.",
     "cgi_url_unverified": "{{cgiUrl}} hat bei der Einrichtung kein Bild geliefert. Bleibt die Live-Ansicht leer, prüfe die „Streaming-URL“ im Profil.",
     "save_anyway": "Trotzdem speichern",
-    "cert_fetch_failed": "Das Zertifikat des Servers konnte nicht gelesen werden. Prüfe die Adresse oder deaktiviere \"Selbstsignierte Zertifikate zulassen\", wenn der Server ein vertrauenswürdiges Zertifikat hat."
+    "cert_fetch_failed": "Das Zertifikat des Servers konnte nicht gelesen werden. Prüfe die Adresse oder deaktiviere \"Selbstsignierte Zertifikate zulassen\", wenn der Server ein vertrauenswürdiges Zertifikat hat.",
+    "self_signed_hint": "Wenn dein Server ein selbstsigniertes Zertifikat verwendet, aktiviere \"Selbstsignierte Zertifikate zulassen\" und versuche es erneut."
   },
   "live_activity": {
     "title": "Live-Aktivität",

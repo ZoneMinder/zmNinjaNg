@@ -421,7 +421,12 @@ export default function ProfileForm() {
         log.profileForm('Discovery cancelled by user', LogLevel.INFO);
         return;
       }
-      setError((err as Error).message || t('setup.connection_failed'));
+      const message = (err as Error).message || t('setup.connection_failed');
+      // An untrusted self-signed certificate fails every probe, so it reads as
+      // "API not found". Plain http has no certificate, so no hint there.
+      const maybeCert = !allowSelfSignedCerts && !portalUrl.startsWith('http://')
+        && err instanceof DiscoveryError && (err.code === 'API_NOT_FOUND' || err.code === 'PORTAL_UNREACHABLE');
+      setError(maybeCert ? `${message} ${t('setup.self_signed_hint')}` : message);
       setSuccess(false);
     } finally {
       abortControllerRef.current = null;

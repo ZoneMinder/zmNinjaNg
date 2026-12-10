@@ -1237,7 +1237,8 @@
     "cgi_url_guessed": "Il server non ha indicato il percorso dello stream, quindi {{cgiUrl}} è un'ipotesi. Se la vista live resta vuota, controlla «URL streaming» nel profilo.",
     "cgi_url_unverified": "{{cgiUrl}} non ha restituito alcuna immagine durante la configurazione. Se la vista live resta vuota, controlla l'\"URL di streaming\" nel profilo.",
     "save_anyway": "Salva comunque",
-    "cert_fetch_failed": "Impossibile leggere il certificato del server. Controlla l'indirizzo, oppure disattiva \"Consenti certificati autofirmati\" se il server ne ha uno attendibile."
+    "cert_fetch_failed": "Impossibile leggere il certificato del server. Controlla l'indirizzo, oppure disattiva \"Consenti certificati autofirmati\" se il server ne ha uno attendibile.",
+    "self_signed_hint": "Se il server usa un certificato autofirmato, attiva \"Consenti certificati autofirmati\" e riprova."
   },
   "live_activity": {
     "title": "Attività live",

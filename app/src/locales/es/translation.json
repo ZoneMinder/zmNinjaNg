@@ -1237,7 +1237,8 @@
     "cgi_url_guessed": "El servidor no informó su ruta de stream, así que {{cgiUrl}} es una suposición. Si la vista en vivo sigue en blanco, revisa «URL de Transmisión» en el perfil.",
     "cgi_url_unverified": "{{cgiUrl}} no devolvió ninguna imagen durante la configuración. Si la vista en directo sigue en blanco, revisa la \"URL de streaming\" del perfil.",
     "save_anyway": "Guardar de todos modos",
-    "cert_fetch_failed": "No se pudo leer el certificado del servidor. Revisa la dirección o desactiva \"Permitir certificados autofirmados\" si el servidor tiene uno de confianza."
+    "cert_fetch_failed": "No se pudo leer el certificado del servidor. Revisa la dirección o desactiva \"Permitir certificados autofirmados\" si el servidor tiene uno de confianza.",
+    "self_signed_hint": "Si tu servidor usa un certificado autofirmado, activa \"Permitir certificados autofirmados\" e inténtalo de nuevo."
   },
   "live_activity": {
     "title": "Actividad en vivo",

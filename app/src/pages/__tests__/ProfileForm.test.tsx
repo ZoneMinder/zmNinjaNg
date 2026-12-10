@@ -231,6 +231,20 @@ describe('ProfileForm add-server', () => {
     });
   });
 
+  // A self-signed certificate with the switch off fails every API probe, which
+  // reads as "API not found". The error says what to try (refs #629).
+  it('suggests the self-signed switch when no API answers an https address', async () => {
+    installDefaultApiClient(fakeApiClient({}));
+    const user = userEvent.setup();
+    render(<ProfileForm />);
+    await user.clear(screen.getByTestId('setup-portal-url'));
+    await user.type(screen.getByTestId('setup-portal-url'), 'https://zm.example.com');
+    await user.click(screen.getByTestId('connect-button'));
+
+    const hint = await screen.findByText(/setup\.self_signed_hint/, {}, { timeout: 8000 });
+    expect(hint.textContent).toMatch(/^Could not find ZoneMinder API.* setup\.self_signed_hint$/);
+   }, 10_000);
+
   // ZM 1.39.45 answers an empty ZM_PATH_ZMS (refs #584, #603): the saved path
   // is a guess, and the user hears so after the form moves on.
   it('warns that the stream path is a guess when the server reports none', async () => {

@@ -1237,7 +1237,8 @@
     "cgi_url_guessed": "Le serveur n'a pas indiqué son chemin de flux, donc {{cgiUrl}} est une supposition. Si la vue en direct reste vide, vérifiez «URL de diffusion» dans le profil.",
     "cgi_url_unverified": "{{cgiUrl}} n'a renvoyé aucune image pendant la configuration. Si la vue en direct reste vide, vérifiez l'« URL de streaming » du profil.",
     "save_anyway": "Enregistrer quand même",
-    "cert_fetch_failed": "Impossible de lire le certificat du serveur. Vérifiez l'adresse, ou désactivez « Autoriser les certificats auto-signés » si le serveur a un certificat approuvé."
+    "cert_fetch_failed": "Impossible de lire le certificat du serveur. Vérifiez l'adresse, ou désactivez « Autoriser les certificats auto-signés » si le serveur a un certificat approuvé.",
+    "self_signed_hint": "Si votre serveur utilise un certificat auto-signé, activez « Autoriser les certificats auto-signés » et réessayez."
   },
   "live_activity": {
     "title": "Activité en direct",
