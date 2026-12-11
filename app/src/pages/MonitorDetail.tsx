@@ -103,8 +103,10 @@ export default function MonitorDetail() {
   // Navigation state
   const referrer = location.state?.from as string | undefined;
   const canGoBack = referrer || window.history.length > 1;
-  const goBack = () => referrer ? navigate(referrer) : canGoBack ? navigate(-1) : navigate('/monitors');
-
+  const goBack = useCallback(
+    () => (referrer ? navigate(referrer) : canGoBack ? navigate(-1) : navigate('/monitors')),
+    [referrer, canGoBack, navigate]
+  );
   // Profile and settings: routeProfileId when present (All-mode deep route),
   // else the current profile - useProfileById already implements that
   // fallback. ownerProfile stays null (same as today's !currentProfile) both

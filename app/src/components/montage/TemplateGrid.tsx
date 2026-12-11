@@ -96,10 +96,17 @@ export function TemplateGrid({
                 {rendered}
               </div>
             ) : (
-
                <div
+                 role="button"
+                 tabIndex={0}
                  className="w-full h-full flex items-center justify-center cursor-pointer"
                  onClick={() => onPickSlot?.(slotId)}
+                 onKeyDown={(e) => {
+                   if (e.key === 'Enter' || e.key === ' ') {
+                     e.preventDefault();
+                     onPickSlot?.(slotId);
+                   }
+                 }}
                  data-testid={`montage-template-slot-empty-${slotId}`}
                >
                 <span
