@@ -139,8 +139,8 @@ export default function Montage() {
 
   const [isEditMode, setIsEditMode] = useState(false);
 
-  const activeTemplate = bucket.activeTemplate ?? null;
-  const templateSlots = bucket.templateSlots ?? {};
+  const activeTemplate = bucket.activeTemplate;
+  const templateSlots = bucket.templateSlots;
 
   const setActiveTemplate = useCallback((next: string | null) => {
     updateGroupLayout({ activeTemplate: next });

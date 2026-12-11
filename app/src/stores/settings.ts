@@ -711,7 +711,7 @@ export function mergeProfileSettings(raw: Partial<ProfileSettings> | undefined):
  * number, so a change added without a bump never reaches anyone who already
  * ran the app.
  */
-export const SETTINGS_VERSION = 13;
+export const SETTINGS_VERSION = 14;
 
 
 /** Fills the template keys added to every montage bucket after a profile was
