@@ -510,9 +510,9 @@ export function useMontageGrid({
     return pinnedIds.has(monitorId);
   }, [pinnedIds]);
 
-  // Click-to-swap in edit mode (refs #631): two tiles trade places (x, y, w),
-  // each height then follows its own camera, and the result persists like a
-  // drag. A pinned tile stays where it is.
+  // Click-to-swap in edit mode (refs #631): two tiles trade whole rectangles,
+  // so the layout keeps its shape (a fixed template's included), and the
+  // result persists like a drag. A pinned tile stays where it is.
   const swapTiles = useCallback((aId: string, bId: string) => {
     const profileId = profileIdRef.current;
     if (!isEditModeRef.current || !profileId) return;
@@ -521,16 +521,15 @@ export function useMontageGrid({
       const a = prev.find((item) => item.i === aId);
       const b = prev.find((item) => item.i === bId);
       if (!a || !b || a === b) return prev;
-      const swapped = prev.map((item) => {
-        if (item.i === aId) return { ...item, x: b.x, y: b.y, w: b.w };
-        if (item.i === bId) return { ...item, x: a.x, y: a.y, w: a.w };
+      const nextLayout = prev.map((item) => {
+        if (item.i === aId) return { ...item, x: b.x, y: b.y, w: b.w, h: b.h };
+        if (item.i === bId) return { ...item, x: a.x, y: a.y, w: a.w, h: a.h };
         return item;
       });
-      const nextLayout = recalcHeights(swapped, currentWidthRef.current, displayColsRef.current);
       updateMontageGroupLayout(profileId, groupKeyRef.current, { workingLayout: nextLayout });
       return nextLayout;
     });
-  }, [pinnedIds, recalcHeights, updateMontageGroupLayout]);
+  }, [pinnedIds, updateMontageGroupLayout]);
 
   return {
     layout,

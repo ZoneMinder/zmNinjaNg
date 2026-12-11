@@ -734,7 +734,7 @@ describe('fixed template shape', () => {
   });
 });
 
-// refs #631: click-to-swap in edit mode trades two tiles' places.
+// refs #631: click-to-swap in edit mode trades two tiles' rectangles.
 describe('swapTiles', () => {
   const profileId = 'swap-profile';
   // Tile 2 is rotated, so it is taller than tile 1 at the same width.
@@ -769,9 +769,9 @@ describe('swapTiles', () => {
 
   const storedLayout = () =>
     useSettingsStore.getState().getProfileSettings(profileId).montageByGroup.A.workingLayout;
-  const rect = (item: Layout) => ({ x: item.x, y: item.y, w: item.w });
+  const rect = (item: Layout) => ({ x: item.x, y: item.y, w: item.w, h: item.h });
 
-  it('trades the two tiles places, sizes each to its own camera, and persists', () => {
+  it('trades the two tiles whole rectangles, so the layout keeps its shape, and persists', () => {
     const result = renderSwap();
     const [one, two] = result.current.layout;
 
@@ -780,8 +780,6 @@ describe('swapTiles', () => {
 
     expect(rect(byId.get('1')!)).toEqual(rect(two));
     expect(rect(byId.get('2')!)).toEqual(rect(one));
-    // The rotated camera, now two columns wide, is taller than it was.
-    expect(byId.get('2')!.h).toBeGreaterThan(two.h);
     expect(storedLayout()).toEqual(result.current.layout);
   });
 
