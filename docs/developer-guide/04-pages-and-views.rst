@@ -443,8 +443,9 @@ tiles its slots name (``templateTiles``) to page, with paging off, so the stream
 counts and viewport gating above apply unchanged. ``MontageGridSections``
 then renders ``TemplateGrid`` (CSS Grid over ``1fr`` tracks) and puts each
 slot's tile through the same ``renderTile``, whose optional second argument
-adds Change camera, the edit-mode ``TemplateDragHandle`` and no pin. A slot
-whose camera did not survive that path renders empty.
+adds the tile menu's ``onChangeCamera`` item, the edit-mode
+``TemplateDragHandle`` and no pin. A slot whose monitor did not survive that
+path renders empty.
 
 ``useMontageGrid`` takes ``activeTemplate`` and leaves ``layout`` alone while
 it is set, because ``monitors`` then holds only the slotted tiles; turning
