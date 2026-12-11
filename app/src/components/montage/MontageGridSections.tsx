@@ -83,7 +83,6 @@ interface MontageGridSectionsProps {
   activeTemplate?: string | null;
   templateSlots?: Record<string, string>;
   onTemplateSlotsChange?: (next: Record<string, string>) => void;
-  scrollRect?: { top: number; left: number; width: number; height: number };
   layout: Layout[];
   gridCols: number;
   isEditMode: boolean;
@@ -119,7 +118,6 @@ export function MontageGridSections({
   activeTemplate,
   templateSlots,
   onTemplateSlotsChange,
-  scrollRect,
   layout,
   gridCols,
   isEditMode,
@@ -308,7 +306,7 @@ export function MontageGridSections({
       <div
         className={cn(
           'w-full',
-          activeTemplate && 'relative flex-1',
+          activeTemplate && 'relative h-full',
           isFullscreen && 'pl-[var(--sai-left,env(safe-area-inset-left))] pr-[var(--sai-right,env(safe-area-inset-right))]'
         )}
         data-testid="montage-grid"
@@ -330,16 +328,8 @@ export function MontageGridSections({
               );
             }}
           />
-        ) : activeTemplate && scrollRect ? (
-          <div
-            className="fixed z-30"
-            style={{
-              top: scrollRect.top,
-              left: scrollRect.left,
-              right: 0,
-              bottom: 0,
-            }}
-          >
+        ) : activeTemplate ? (
+          <div className="absolute inset-0">
             <TemplateGrid
               layout={layout}
               internalCols={activeTemplate && TEMPLATES[activeTemplate] ? TEMPLATES[activeTemplate].cols : internalColsForCols(gridCols)}

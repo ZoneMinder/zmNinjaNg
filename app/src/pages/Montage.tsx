@@ -150,8 +150,6 @@ export default function Montage() {
     updateGroupLayout({ templateSlots: next });
   }, [updateGroupLayout]);
 
-  const [scrollRect, setScrollRect] = useState({ top: 0, left: 0, width: 0, height: 0 });
-
   const paging = useMonitorPaging({
     items: visibleMonitors,
     pageSize: isEditMode ? MONITOR_PAGING.off : settings.monitorsPerPage,
@@ -281,33 +279,6 @@ export default function Montage() {
   useEffect(() => {
     scrollContainerRef.current = scrollContainer;
   }, [scrollContainer]);
-
-  useEffect(() => {
-    if (!scrollContainer || !activeTemplate) return;
-    const update = () => {
-      const r = scrollContainer.getBoundingClientRect();
-      // In fullscreen the toolbar is a fixed overlay drawn on top of the scroll
-      // container. scrollRect must start below it, or the template grid covers
-      // the toolbar's buttons and its own top row is unclickable. The toolbar
-      // publishes its own testid.
-      const fullscreenToolbarPx = isFullscreen
-        ? (document.querySelector('[data-testid="montage-fullscreen-toolbar"]') as HTMLElement | null)?.offsetHeight ?? 48
-        : 0;
-      setScrollRect({
-        top: r.top + fullscreenToolbarPx,
-        left: r.left,
-        width: r.width,
-        height: r.height - fullscreenToolbarPx,
-      });
-    };
-    update();
-    window.addEventListener('resize', update);
-    const interval = window.setInterval(update, 500);
-    return () => {
-      window.removeEventListener('resize', update);
-      window.clearInterval(interval);
-    };
-  }, [scrollContainer, isFullscreen, activeTemplate]);
 
   const { isTileGated, registerTile } = useViewportGating({
     enabled: isAllMode && settings.allModeViewportGating,
@@ -630,7 +601,6 @@ export default function Montage() {
             activeTemplate={activeTemplate}
             templateSlots={templateSlots}
             onTemplateSlotsChange={setTemplateSlots}
-            scrollRect={scrollRect}
             layout={layout}
             gridCols={gridCols}
             isEditMode={isEditMode}
