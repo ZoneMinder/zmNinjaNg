@@ -9,14 +9,14 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
-import { GRID_LAYOUT, MONTAGE_GRID } from '../../../lib/zmninja-ng-constants';
+import { MONTAGE_GRID } from '../../../lib/zmninja-ng-constants';
 import { useSettingsStore, DEFAULT_MONTAGE_GROUP_LAYOUT } from '../../../stores/settings';
-import { getMonitorAspectRatio } from '../../../lib/monitor/monitor-rotation';
 import { monitorCacheKey } from '../../../stores/monitors';
 import type { Layout } from 'react-grid-layout';
 import type { Monitor, MonitorData, ProfileId } from '../../../api/types';
 import type { ProfileSettings } from '../../../stores/settings';
 import { templateItems, type TemplateConfig } from '../templates';
+import { calculateHeightUnits } from './tileHeights';
 
 /** A montage tile's monitor data, plus its owning profile in All mode
  *  (undefined in single mode, where the tile id degrades to the bare
@@ -43,46 +43,6 @@ export const COL_SUBDIVISION = MONTAGE_GRID.colSubdivision;
  */
 export const internalColsForCols = (displayCols: number): number =>
   Math.max(1, Math.round(displayCols)) * COL_SUBDIVISION;
-
-const parseAspectRatioValue = (monitor: Monitor): number => {
-  const ratio = getMonitorAspectRatio(monitor.Width, monitor.Height, monitor.Orientation);
-
-  if (!ratio) return 9 / 16;
-
-  const match = ratio.match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/);
-  if (!match) return 9 / 16;
-
-  const width = Number(match[1]);
-  const height = Number(match[2]);
-
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
-    return 9 / 16;
-  }
-
-  return height / width;
-};
-
-const calculateHeightUnits = (
-  monitorMap: Map<string, Monitor>,
-  monitorId: string,
-  widthUnits: number,
-  gridWidth: number,
-  margin: number,
-  internalCols: number,
-  headerPx: number
-): number => {
-  const monitor = monitorMap.get(monitorId);
-  if (!monitor) return 200;
-
-  const aspectRatio = parseAspectRatioValue(monitor);
-  const columnWidth = (gridWidth - margin * (internalCols - 1)) / internalCols;
-  const itemWidth = columnWidth * widthUnits + margin * (widthUnits - 1);
-  const videoPx = itemWidth * aspectRatio;
-  const heightPx = videoPx + headerPx;
-  const unit = (heightPx + margin) / (GRID_LAYOUT.montageRowHeight + margin);
-
-  return Math.max(2, Math.ceil(unit));
-};
 
 /**
  * Detect layouts saved before the internal grid became proportional to the
