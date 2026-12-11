@@ -58,6 +58,43 @@ from each profile's own, so rearranging the combined grid leaves each
 server's single-profile layout alone. Tiles are tracked per server, so two
 servers with a camera on the same ID keep separate cells.
 
+## Templates
+
+```{figure} ../_static/img/screens/montage/template-picker.png
+:align: right
+:width: 240px
+:alt: The template picker open in the montage toolbar: a grid of numbered thumbnail icons, with "No template" on top
+
+The template picker
+```
+
+Instead of arranging every tile by hand, pick a fixed layout from the
+**Templates** dropdown in the toolbar. Each template is a grid of camera slots
+in a fixed arrangement: one or more large cameras and the rest small, at
+positions the template defines. Fourteen layouts are built in, each shown as a
+small thumbnail in the picker. The first entry, **No template**, returns to the
+normal free-form montage without losing the layout you built there.
+
+Pick a template, then fill its slots:
+
+- **Click an empty slot** to open the camera picker and choose a camera for it.
+  A slot holds one camera, so cameras already used in the current template are
+  greyed out in the list.
+- **Drag a tile by its header** onto another slot to swap the two cameras.
+- **Use the ⋮ menu on a tile** and choose **Change camera** to replace the
+  camera in that slot.
+
+Hidden cameras stay hidden in templates too: they are removed from the camera
+picker and do not render in a slot. The same **Show monitors** list from the
+⋮ menu controls which cameras are available.
+
+A template keeps its own slot assignments, so switching between templates does
+not overwrite the cameras you placed in another one. The free-form layout you
+had before is untouched, so **No template** returns to it exactly as it was.
+
+Templates are drawn with CSS Grid inside the normal scroll container, so they
+resize with the window like any other montage.
+
 ## Edit Mode
 
 ```{figure} ../_static/img/screens/montage/edit.jpg
