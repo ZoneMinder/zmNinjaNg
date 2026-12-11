@@ -11,7 +11,7 @@ import { useScopedMonitors } from '../hooks/useScopedMonitors';
 import { useMonitorNewEvents, useScopedMonitorNewEvents, scopedMonitorEventKey } from '../hooks/useMonitorNewEvents';
 import { useAuthSlice } from '../stores/auth';
 import { useProfileStore } from '../stores/profile';
-import { useSettingsStore } from '../stores/settings';
+import { useSettingsStore, type MontageSavedLayout } from '../stores/settings';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTvKeyHandler } from '../hooks/useTvKeyHandler';
@@ -41,7 +41,6 @@ import { useTranslation } from 'react-i18next';
 import { usePinchZoom } from '../hooks/usePinchZoom';
 import { useInsomnia } from '../hooks/useInsomnia';
 import { NotificationBadge } from '../components/NotificationBadge';
-import type { Layout } from 'react-grid-layout';
 import type { TemplateConfig } from '../components/montage/templates';
 import type { Profile, MonitorData, ProfileId } from '../api/types';
 
@@ -303,6 +302,7 @@ export default function Montage() {
     currentWidthRef,
     handleApplyGridLayout,
     handleLoadSavedLayout,
+    layoutSize,
     applyTemplate,
     handleLayoutChange,
     handleDragStop,
@@ -481,15 +481,15 @@ export default function Montage() {
 
   // Saved layout handlers
   const handleSaveLayout = (name: string) => {
-    const entry = { name, layout: [...layout], displayCols: gridCols };
+    const entry = { name, layout: [...layout], displayCols: gridCols, sizedAt: layoutSize() };
     updateGroupLayout({
       savedLayouts: [...bucket.savedLayouts, entry],
       activeLayoutName: name,
     });
   };
 
-  const handleLoadLayout = (saved: { name: string; layout: Layout[]; displayCols: number }) => {
-    handleLoadSavedLayout(saved.layout, saved.displayCols);
+  const handleLoadLayout = (saved: MontageSavedLayout) => {
+    handleLoadSavedLayout(saved.layout, saved.displayCols, saved.sizedAt);
     updateGroupLayout({ activeLayoutName: saved.name });
   };
 

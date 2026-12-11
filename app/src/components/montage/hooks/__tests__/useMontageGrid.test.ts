@@ -695,6 +695,28 @@ describe('fixed template shape', () => {
     expectTemplateShape('t6', result.current.layout);
   });
 
+  it('keeps the t6 shape when the page opens again at another width', () => {
+    const { result, props } = renderTemplate('t6', 12);
+    act(() => { result.current.handleWidthChange(900); });
+    const settings = useSettingsStore.getState().getProfileSettings(profileId);
+
+    const reopened = renderHook((p: HookProps) => useMontageGrid(p), { initialProps: { ...props, settings } });
+    act(() => { reopened.result.current.handleWidthChange(900); });
+
+    expectTemplateShape('t6', reopened.result.current.layout);
+    expect(reopened.result.current.layout).toEqual(result.current.layout);
+  });
+
+  it('keeps the t6 shape when a saved copy loads at another width', () => {
+    const { result } = renderTemplate('t6', 12);
+    const saved = { layout: result.current.layout, size: result.current.layoutSize() };
+    act(() => { result.current.handleApplyGridLayout(2); });
+    act(() => { result.current.handleWidthChange(900); });
+
+    act(() => { result.current.handleLoadSavedLayout(saved.layout, TEMPLATES.t6.cols, saved.size); });
+    expectTemplateShape('t6', result.current.layout);
+  });
+
   it.each(['t1', 't11', 't14'])('sizes every %s cell from the template', (id) => {
     const { result } = renderTemplate(id, 20);
     expectTemplateShape(id, result.current.layout);

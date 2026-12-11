@@ -345,6 +345,7 @@ describe('Montage Page', () => {
       currentWidthRef: { current: 800 },
       handleApplyGridLayout: vi.fn(),
       handleLoadSavedLayout: vi.fn(),
+      layoutSize: () => ({ width: 800, headerPx: 32 }),
       applyTemplate: applyTemplateMock,
       handleLayoutChange: vi.fn(),
       handleDragStop: vi.fn(),
@@ -620,7 +621,11 @@ describe('Montage Page', () => {
       expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith(
         ALL_PROFILES_ID,
         'ALL',
-        expect.objectContaining({ activeLayoutName: 'Wall' })
+        expect.objectContaining({
+          activeLayoutName: 'Wall',
+          // The size its heights were made for, so it loads at any width.
+          savedLayouts: [expect.objectContaining({ name: 'Wall', sizedAt: { width: 800, headerPx: 32 } })],
+        })
       );
     });
 

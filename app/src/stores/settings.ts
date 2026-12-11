@@ -115,15 +115,25 @@ export const DEFAULT_THUMBNAIL_FALLBACK_CHAIN: ThumbnailFallbackEntry[] = [
 /** Sentinel group key for the "no group / All monitors" montage bucket. */
 export const ALL_GROUPS_KEY = '__all__';
 
+/** Grid width and in-flow tile header height, in px, a montage layout's
+ *  row heights were calculated for. Layouts stored before this was recorded
+ *  have none and are re-sized from their cameras. */
+export interface MontageLayoutSize {
+  width: number;
+  headerPx: number;
+}
+
 export interface MontageSavedLayout {
   name: string;
   layout: Layout[];
   displayCols: number;
+  sizedAt?: MontageLayoutSize;
 }
 
 /** Per-group live montage state. Keyed by group ID or ALL_GROUPS_KEY. */
 export interface MontageGroupLayout {
   workingLayout: Layout[];
+  sizedAt?: MontageLayoutSize;
   savedLayouts: MontageSavedLayout[];
   activeLayoutName: string | null;
   gridCols: number;

@@ -14,9 +14,9 @@ import { useSettingsStore, DEFAULT_MONTAGE_GROUP_LAYOUT } from '../../../stores/
 import { monitorCacheKey } from '../../../stores/monitors';
 import type { Layout } from 'react-grid-layout';
 import type { Monitor, MonitorData, ProfileId } from '../../../api/types';
-import type { ProfileSettings } from '../../../stores/settings';
+import type { MontageGroupLayout, MontageLayoutSize, ProfileSettings } from '../../../stores/settings';
 import { templateItems, type TemplateConfig } from '../templates';
-import { calculateHeightUnits, rescaleLayout, templateRowUnits } from './tileHeights';
+import { calculateHeightUnits, isLayoutSize, rescaleLayout, templateRowUnits } from './tileHeights';
 
 /** A montage tile's monitor data, plus its owning profile in All mode
  *  (undefined in single mode, where the tile id degrades to the bare
@@ -99,7 +99,8 @@ interface UseMontageGridReturn {
   gridCols: number;
   currentWidthRef: React.MutableRefObject<number>;
   handleApplyGridLayout: (cols: number) => void;
-  handleLoadSavedLayout: (savedLayout: Layout[], displayCols: number) => void;
+  handleLoadSavedLayout: (savedLayout: Layout[], displayCols: number, sizedAt?: MontageLayoutSize) => void;
+  layoutSize: () => MontageLayoutSize;
   applyTemplate: (config: TemplateConfig) => void;
   handleLayoutChange: (nextLayout: Layout[]) => void;
   handleResizeStop: (layout: Layout[], oldItem: Layout, newItem: Layout) => void;
@@ -120,7 +121,7 @@ export function useMontageGrid({
   tileHeaderPx = MONTAGE_GRID.cardHeaderHeightPx,
 }: UseMontageGridOptions): UseMontageGridReturn {
   const { t } = useTranslation();
-  const updateMontageGroupLayout = useSettingsStore(
+  const updateStoredLayout = useSettingsStore(
     (state) => state.updateMontageGroupLayout
   );
 
@@ -156,6 +157,19 @@ export function useMontageGrid({
   useEffect(() => { groupKeyRef.current = groupKey; }, [groupKey]);
 
   const tileHeaderPxRef = useRef(tileHeaderPx);
+
+  // The size the in-memory layout's heights are for. Every layout write
+  // records it, so a later load can scale the stored layout to the size it
+  // opens at instead of rebuilding its heights (refs #631).
+  const layoutSize = useCallback(
+    (): MontageLayoutSize => ({ width: lastCalcWidthRef.current, headerPx: tileHeaderPxRef.current }),
+    []
+  );
+  const updateMontageGroupLayout = useCallback(
+    (profileId: ProfileId, key: string, patch: Partial<MontageGroupLayout>) =>
+      updateStoredLayout(profileId, key, { ...patch, sizedAt: layoutSize() }),
+    [updateStoredLayout, layoutSize]
+  );
 
   const monitorMap = useMemo(() => {
     return new Map(monitors.map((item) => [tileIdFor(item), item.Monitor]));
@@ -202,6 +216,16 @@ export function useMontageGrid({
     [] // Uses ref, stable identity
   );
 
+  // A stored layout sized for a known size scales to the current one; one
+  // stored without a size is rebuilt from its cameras.
+  const fitStoredLayout = useCallback(
+    (stored: Layout[], size: unknown, cols: number): Layout[] =>
+      isLayoutSize(size)
+        ? rescaleLayout(stored, monitorMapRef.current, internalColsForCols(cols), size, layoutSize())
+        : recalcHeights(stored, currentWidthRef.current, cols),
+    [recalcHeights, layoutSize]
+  );
+
   // Re-fit the layout when the in-flow header allowance changes (fullscreen
   // toggle), same as a width change: the ref updates first so every later
   // recalc path uses the new value.
@@ -235,8 +259,9 @@ export function useMontageGrid({
       return;
     }
 
-    const stored = settingsRef.current.montageByGroup?.[groupKeyRef.current]?.workingLayout;
-    let nextLayout: Layout[];
+    const bucket = settingsRef.current.montageByGroup?.[groupKeyRef.current];
+    const stored = bucket?.workingLayout;
+    let normalized: Layout[];
     // Layouts saved on the old fixed 12-column grid are rebuilt once: their
     // arrangement can encode the wrong column count (issue #220), so the
     // rebuilt layout is persisted to replace the stale coordinates.
@@ -248,12 +273,11 @@ export function useMontageGrid({
       const presentIds = new Set(filtered.map((item) => item.i));
       const missing = monitors.filter((item) => !presentIds.has(tileIdFor(item)));
       const defaults = buildDefaultLayout(missing, displayCols, currentWidthRef.current);
-      nextLayout = [...filtered, ...defaults];
+      normalized = [...fitStoredLayout(filtered, bucket?.sizedAt, displayCols), ...defaults];
     } else {
-      nextLayout = buildDefaultLayout(monitors, displayCols, currentWidthRef.current);
+      normalized = buildDefaultLayout(monitors, displayCols, currentWidthRef.current);
     }
 
-    const normalized = recalcHeights(nextLayout, currentWidthRef.current, displayCols);
     setLayout((prev) => (areLayoutsEqual(prev, normalized) ? prev : normalized));
     if (legacy && profileIdRef.current) {
       updateMontageGroupLayout(profileIdRef.current, groupKeyRef.current, {
@@ -306,12 +330,12 @@ export function useMontageGrid({
   );
 
   const handleLoadSavedLayout = useCallback(
-    (savedLayout: Layout[], cols: number) => {
+    (savedLayout: Layout[], cols: number, sizedAt?: MontageLayoutSize) => {
       const profileId = profileIdRef.current;
       if (!profileId) return;
 
       skipRestoreRef.current = true;
-      const normalized = recalcHeights(savedLayout, currentWidthRef.current, cols);
+      const normalized = fitStoredLayout(savedLayout, sizedAt, cols);
       setDisplayCols(cols);
       setLayout(normalized);
 
@@ -320,7 +344,7 @@ export function useMontageGrid({
         workingLayout: normalized,
       });
     },
-    [updateMontageGroupLayout, recalcHeights]
+    [updateMontageGroupLayout, fitStoredLayout]
   );
 
   // A fixed template is only a starting layout (refs #631): monitors take its
@@ -514,6 +538,7 @@ export function useMontageGrid({
     currentWidthRef,
     handleApplyGridLayout,
     handleLoadSavedLayout,
+    layoutSize,
     applyTemplate,
     handleLayoutChange,
     handleDragStop,
