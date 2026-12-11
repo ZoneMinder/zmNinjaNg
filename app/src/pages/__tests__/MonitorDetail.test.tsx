@@ -33,12 +33,11 @@ const h = vi.hoisted(() => ({
   routeParams: { id: '1' } as Record<string, string | undefined>,
   locationState: {} as Record<string, unknown>,
   zoomReset: vi.fn(),
-  navigate: vi.fn(),
 }));
 
 vi.mock('react-router-dom', () => ({
   useParams: () => h.routeParams,
-  useNavigate: () => h.navigate,
+  useNavigate: () => vi.fn(),
   useLocation: () => ({ state: h.locationState, key: 'k1' }),
 }));
 
@@ -142,7 +141,6 @@ describe('MonitorDetail All-mode deep route (refs #337)', () => {
     useQueryMock.mockReset();
     liveMonitorPlayerMock.mockClear();
     h.zoomReset.mockClear();
-    h.navigate.mockClear();
     seedProfiles(['profile-1', 'profile-b'], { current: 'profile-1' });
   });
 
@@ -242,12 +240,8 @@ describe('MonitorDetail All-mode deep route (refs #337)', () => {
     render(<MonitorDetail />);
     expect(screen.getByTestId('monitor-detail-exit-fullscreen')).toHaveAttribute('aria-label', 'monitor_detail.exit_fullscreen');
 
-    h.navigate.mockClear();
     fireEvent.click(screen.getByTestId('monitor-detail-exit-fullscreen'));
-    // Exiting a fullscreen that came from a setting navigates back to the
-    // caller instead of just flipping the flag (see MonitorDetail.tsx).
-    // There is no route history here, so goBack falls through to /monitors.
-    expect(h.navigate).toHaveBeenCalledWith('/monitors');
+    expect(screen.queryByTestId('monitor-detail-exit-fullscreen')).toBeNull();
     expect(useSettingsStore.getState().getProfileSettings('profile-1').fullscreenMonitorIds).toEqual(['1']);
   });
 

@@ -103,10 +103,8 @@ export default function MonitorDetail() {
   // Navigation state
   const referrer = location.state?.from as string | undefined;
   const canGoBack = referrer || window.history.length > 1;
-  const goBack = useCallback(
-    () => (referrer ? navigate(referrer) : canGoBack ? navigate(-1) : navigate('/monitors')),
-    [referrer, canGoBack, navigate]
-  );
+  const goBack = () => referrer ? navigate(referrer) : canGoBack ? navigate(-1) : navigate('/monitors');
+
   // Profile and settings: routeProfileId when present (All-mode deep route),
   // else the current profile - useProfileById already implements that
   // fallback. ownerProfile stays null (same as today's !currentProfile) both
@@ -124,14 +122,6 @@ export default function MonitorDetail() {
     resetKey: id,
     landscape: selectionSettings.landscapeFullscreen,
   });
-  // True when fullscreen comes from a persistent setting (per-monitor
-  // "Open in fullscreen" or the global "Open live view in fullscreen"),
-  // as opposed to a device rotation. Only the setting form means "this is
-  // a live-view session": closing it should return to wherever the user
-  // came from, while a rotated phone that the user un-rotated should stay
-  // on the page (refs #montage-template-click).
-  const fullscreenBySetting = selectionSettings.monitorDetailFullscreen || openFullscreen;
-
   // One value for the picture and the zone overlay on top of it: the overlay
   // has to be letterboxed or cropped exactly as the feed is, or the zones sit
   // at a different scale than what they outline.
@@ -283,28 +273,9 @@ export default function MonitorDetail() {
   // The dialog's "Open in fullscreen" and the global live-view setting are
   // the persistent form; the button beside them does not need to be one.
   const handleToggleFullscreen = useCallback(() => {
-    // Entering fullscreen is a session change: just flip the flag.
-    if (!isFullscreen) {
-      setFullscreen(true);
-      zoomPan.reset();
-      return;
-    }
-    // Leaving fullscreen has two meanings:
-    //  - it came from a persistent setting (per-monitor "Open in fullscreen"
-    //    or the global live-view setting), so closing it means "I am done
-    //    watching", and the user expects to land back where they came from
-    //    (the montage grid, the monitors list, ...). Navigate back.
-    //  - it came from the device being sideways, so closing it means "put the
-    //    page back to normal, I am still here". Stay on the page.
-    // Distinguishing them is the whole point of fullscreenBySetting: one
-    // close button, two expectations (refs #montage-template-click).
+    setFullscreen(!isFullscreen);
     zoomPan.reset();
-    if (fullscreenBySetting) {
-      goBack();
-      return;
-    }
-    setFullscreen(false);
-  }, [zoomPan, isFullscreen, setFullscreen, fullscreenBySetting, goBack]);
+  }, [zoomPan, isFullscreen, setFullscreen]);
 
   // Settings handlers - write to the OWNING profile's settings bucket, not
   // whichever profile is globally current (refs #337).
