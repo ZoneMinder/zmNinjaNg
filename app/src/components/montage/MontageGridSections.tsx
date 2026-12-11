@@ -307,26 +307,8 @@ export function MontageGridSections({
         )}
         data-testid="montage-grid"
       >
-        {groupedSections && scopeId ? (
-          <ProfileSectionList
-            sections={groupedSections}
-            surface="montage-group"
-            scopeId={scopeId}
-            className="space-y-6"
-            renderItems={(items) => {
-              // Collapsing unmounts the section's tiles, which stops those
-              // streams - the point of folding a server away (refs #503).
-              const sectionLayout = items
-                .map((item) => layoutByTileId.get(tileIdFor(item)))
-                .filter((item): item is Layout => !!item);
-              return (
-                <WrappedGridLayout layout={sectionLayout} {...sharedGridLayoutProps}>
-                  {items.map((item) => renderTile(item))}
-                </WrappedGridLayout>
-              );
-            }}
-          />
-        ) : template ? (
+        {/* A template replaces the free-form grid, server sections included. */}
+        {template ? (
           <div className="absolute inset-0">
             <TemplateGrid
               config={template}
@@ -345,6 +327,25 @@ export function MontageGridSections({
               onSwapSlots={(from, to) => onTemplateSlotsChange?.(swapSlots(slots, from, to))}
             />
           </div>
+        ) : groupedSections && scopeId ? (
+          <ProfileSectionList
+            sections={groupedSections}
+            surface="montage-group"
+            scopeId={scopeId}
+            className="space-y-6"
+            renderItems={(items) => {
+              // Collapsing unmounts the section's tiles, which stops those
+              // streams - the point of folding a server away (refs #503).
+              const sectionLayout = items
+                .map((item) => layoutByTileId.get(tileIdFor(item)))
+                .filter((item): item is Layout => !!item);
+              return (
+                <WrappedGridLayout layout={sectionLayout} {...sharedGridLayoutProps}>
+                  {items.map((item) => renderTile(item))}
+                </WrappedGridLayout>
+              );
+            }}
+          />
         ) : (
           <WrappedGridLayout layout={layout} {...sharedGridLayoutProps}>
             {cappedMonitors.map((item) => renderTile(item))}

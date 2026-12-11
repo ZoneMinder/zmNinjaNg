@@ -1747,6 +1747,17 @@ describe('Montage templates', () => {
     expect(screen.getByTestId('montage-stream-cap-overflow')).toHaveTextContent('montage.stream_cap_overflow-1');
   });
 
+  it('renders the template, not the server sections, while grouping by server', () => {
+    allMode([{ id: 'profile-1', name: 'Home' }, { id: 'profile-2', name: 'Office' }], { monitorsGroupByServer: true });
+    templateSlots = { t1: { big: 'profile-2:1' } };
+    returnMonitors([...scoped(['1']), ...scoped(['1'], 'profile-2', 'Office')]);
+
+    render(<Montage />);
+
+    expect(within(screen.getByTestId('montage-template-slot-big')).getByTestId('montage-monitor-profile-2:1'))
+      .toHaveTextContent('Cam Office 1');
+  });
+
   it('writes a pick into the active template\'s map only', () => {
     singleProfile();
     templateSlots = { t1: { big: '2' }, t11: { big: '1' } };
