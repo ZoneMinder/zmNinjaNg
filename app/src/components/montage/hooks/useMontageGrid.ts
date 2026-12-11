@@ -227,19 +227,13 @@ export function useMontageGrid({
     if (!config) return;
 
     const internalCols = internalColsForCols(displayColsRef.current);
-
-    // Fixed generous row count for the draft; exact pixel geometry comes later.
-    //const totalRows = Math.max(20, internalCols);
-
-    // Fixed row count for the draft; the geometry does not depend on it.
     const totalRows = 60;
-    
+
     const templateLayout = buildTemplateLayout(config, internalCols, totalRows);
 
     initializedRef.current = true;
     setLayout(templateLayout);
   }, [activeTemplate, hasWidth, monitors.length]);
-
 
   useEffect(() => {
     // DRAFT: an active template owns the layout; the normal path stays out.

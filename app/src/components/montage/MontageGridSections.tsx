@@ -237,7 +237,7 @@ export function MontageGridSections({
     rowHeight: GRID_LAYOUT.montageRowHeight,
     margin: [0, 0] as [number, number],
     containerPadding: [0, 0] as [number, number],
-    compactType: activeTemplate ? ('horizontal' as const) : ('vertical' as const),
+    compactType: 'vertical' as const,
     preventCollision: true,
     isResizable: isEditMode,
     isDraggable: isEditMode,
