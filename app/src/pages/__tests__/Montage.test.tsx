@@ -142,7 +142,7 @@ vi.mock('../../components/montage', async (importOriginal) => {
       onSaveLayout: (name: string) => void;
       onLoadLayout: (saved: { name: string; layout: unknown[]; displayCols: number }) => void;
       onDeleteLayout: (index: number) => void;
-      onApplyTemplate: (config: { cols: number }) => void;
+      onApplyTemplate: (config: { cols: number }, name: string) => void;
     }) => (
       <div data-testid="grid-layout-controls-stub">
         <button data-testid="grid-apply-stub" onClick={() => onApplyGridLayout(3)} />
@@ -152,7 +152,7 @@ vi.mock('../../components/montage', async (importOriginal) => {
           onClick={() => onLoadLayout({ name: 'Wall', layout: [], displayCols: 3 })}
         />
         <button data-testid="grid-delete-stub" onClick={() => onDeleteLayout(0)} />
-        <button data-testid="grid-template-stub" onClick={() => onApplyTemplate({ cols: 4 })} />
+        <button data-testid="grid-template-stub" onClick={() => onApplyTemplate({ cols: 4 }, 'Template 4')} />
       </div>
     ),
     FullscreenControls: () => <div data-testid="fullscreen-controls-stub" />,
@@ -604,14 +604,14 @@ describe('Montage Page', () => {
       });
     });
 
-    // refs #631: a template is a new starting layout, so it is no longer the
-    // saved layout the trigger was named after.
-    it('applies a fixed template and clears the active saved-layout name', () => {
+    // refs #631: the Layout button is named after the template, the way it is
+    // named after a loaded saved layout.
+    it('applies a fixed template and names the layout after it', () => {
       renderAllMode();
       fireEvent.click(screen.getByTestId('grid-template-stub'));
       expect(applyTemplateMock).toHaveBeenCalledWith({ cols: 4 });
       expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith(ALL_PROFILES_ID, 'ALL', {
-        activeLayoutName: null,
+        activeLayoutName: 'Template 4',
       });
     });
 

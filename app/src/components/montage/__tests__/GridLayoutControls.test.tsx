@@ -147,7 +147,7 @@ describe('GridLayoutControls', () => {
       const group = screen.getByRole('group', { name: 'montage.fixed_templates' });
       await user.click(within(group).getByRole('menuitem', { name: 'montage.template_number 3' }));
 
-      expect(baseProps.onApplyTemplate).toHaveBeenLastCalledWith(TEMPLATES.t3);
+      expect(baseProps.onApplyTemplate).toHaveBeenLastCalledWith(TEMPLATES.t3, 'montage.template_number 3');
       expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     });
 
@@ -164,7 +164,7 @@ describe('GridLayoutControls', () => {
       await user.click(screen.getByTestId('montage-layout-trigger'));
 
       await user.click(await screen.findByRole('button', { name: 'montage.template_number 2' }));
-      expect(baseProps.onApplyTemplate).toHaveBeenLastCalledWith(TEMPLATES.t2);
+      expect(baseProps.onApplyTemplate).toHaveBeenLastCalledWith(TEMPLATES.t2, 'montage.template_number 2');
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
   });

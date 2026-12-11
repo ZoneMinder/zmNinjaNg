@@ -4,7 +4,8 @@
  * Montage wrapper around GridColumnsMenu.
  * Adds save/load/delete layout menu sections and dialogs, and the fixed
  * templates (refs #631). A template is a one-shot starting layout, so no
- * template item is ever shown as the active one.
+ * template item is ever shown as checked; the page names the Layout button
+ * after the last one applied, as it does for a loaded saved layout.
  */
 
 import { useState } from 'react';
@@ -54,7 +55,8 @@ interface GridLayoutControlsProps {
   onSaveLayout: (name: string) => void;
   onLoadLayout: (saved: SavedLayout) => void;
   onDeleteLayout: (index: number) => void;
-  onApplyTemplate: (config: TemplateConfig) => void;
+  /** `name` is the template's translated name, for the Layout button. */
+  onApplyTemplate: (config: TemplateConfig, name: string) => void;
 }
 
 export function GridLayoutControls({
@@ -188,7 +190,7 @@ export function GridLayoutControls({
                   aria-label={templateName(number)}
                   title={templateName(number)}
                   onClick={() => {
-                    onApplyTemplate(config);
+                    onApplyTemplate(config, templateName(number));
                     closeSheet();
                   }}
                   className="gap-1 px-2"
@@ -248,7 +250,7 @@ export function GridLayoutControls({
               {TEMPLATE_ENTRIES.map(({ id, config, number }) => (
                 <DropdownMenuItem
                   key={id}
-                  onClick={() => onApplyTemplate(config)}
+                  onClick={() => onApplyTemplate(config, templateName(number))}
                   className="gap-2"
                   aria-label={templateName(number)}
                   title={templateName(number)}

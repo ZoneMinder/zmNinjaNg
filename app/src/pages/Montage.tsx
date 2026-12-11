@@ -467,9 +467,11 @@ export default function Montage() {
     updateGroupLayout({ activeLayoutName: null });
   };
 
-  const handleApplyTemplate = (config: TemplateConfig) => {
+  // The Layout button reads "Template N" until another layout replaces it,
+  // stored as translated text like a saved layout's name (refs #631).
+  const handleApplyTemplate = (config: TemplateConfig, name: string) => {
     applyTemplate(config);
-    updateGroupLayout({ activeLayoutName: null });
+    updateGroupLayout({ activeLayoutName: name });
   };
 
   const handleFeedFitChange = (value: string) => {
