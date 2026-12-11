@@ -41,9 +41,7 @@ import { useTranslation } from 'react-i18next';
 import { usePinchZoom } from '../hooks/usePinchZoom';
 import { useInsomnia } from '../hooks/useInsomnia';
 import { NotificationBadge } from '../components/NotificationBadge';
-import type { Layout } from 'react-grid-layout';
 import type { Profile, MonitorData, ProfileId } from '../api/types';
-import { TemplatePicker } from '../components/montage/TemplatePicker';
 
 // Extracted hooks and components
 import {
@@ -56,6 +54,7 @@ import {
   useContainerResize,
   useMontageVisibilityItems,
   useMontageTemplate,
+  useLayoutChoice,
   type MontageTileItem,
   type MontageGroupedSections,
 } from '../components/montage';
@@ -335,6 +334,16 @@ export default function Montage() {
     activeTemplate,
   });
 
+  // The Layout menu's column counts and saved layouts also leave a template;
+  // the hook holds the choice until the grid hook has every tile again.
+  const { applyColumns, loadLayout } = useLayoutChoice({
+    activeTemplate,
+    setActiveTemplate,
+    applyGridLayout: handleApplyGridLayout,
+    loadSavedLayout: handleLoadSavedLayout,
+    update: updateGroupLayout,
+  });
+
   // Tile render resolvers passed to MontageGridSections: the owning profile
   // and event-badge counts differ by mode (All mode reads its own server /
   // scoped counts, single mode reads currentProfile / the page's own
@@ -469,11 +478,6 @@ export default function Montage() {
     enabled: !isFullscreen,
   });
 
-  const handleApplyGridLayoutWithClear = (cols: number) => {
-    handleApplyGridLayout(cols);
-    updateGroupLayout({ activeLayoutName: null });
-  };
-
   const handleFeedFitChange = (value: string) => {
     if (!currentProfileId) return;
     updateSettings(currentProfileId, {
@@ -488,11 +492,6 @@ export default function Montage() {
       savedLayouts: [...bucket.savedLayouts, entry],
       activeLayoutName: name,
     });
-  };
-
-  const handleLoadLayout = (saved: { name: string; layout: Layout[]; displayCols: number }) => {
-    handleLoadSavedLayout(saved.layout, saved.displayCols);
-    updateGroupLayout({ activeLayoutName: saved.name });
   };
 
   const handleDeleteLayout = (index: number) => {
@@ -642,22 +641,18 @@ export default function Montage() {
               ) : (
                 <GroupFilterSelect />
               )}
-              {/* Column and saved-layout writes rebuild the free-form layout
-                  from the tiles on screen, which in a template are only the
-                  slotted ones, so they would drop every other tile (I2). */}
-              {!activeTemplate && (
-                <GridLayoutControls
-                  isMobile={isMobile}
-                  gridCols={gridCols}
-                  activeLayoutName={activeLayoutName}
-                  onApplyGridLayout={handleApplyGridLayoutWithClear}
-                  savedLayouts={bucket.savedLayouts}
-                  onSaveLayout={handleSaveLayout}
-                  onLoadLayout={handleLoadLayout}
-                  onDeleteLayout={handleDeleteLayout}
-                />
-              )}
-              <TemplatePicker activeTemplate={activeTemplate} onSelect={setActiveTemplate} />
+              <GridLayoutControls
+                isMobile={isMobile}
+                gridCols={gridCols}
+                activeLayoutName={activeLayoutName}
+                onApplyGridLayout={applyColumns}
+                savedLayouts={bucket.savedLayouts}
+                onSaveLayout={handleSaveLayout}
+                onLoadLayout={loadLayout}
+                onDeleteLayout={handleDeleteLayout}
+                activeTemplate={activeTemplate}
+                onSelectTemplate={setActiveTemplate}
+              />
               <Button
                 onClick={handleEditModeToggle}
                 variant={isEditMode ? 'default' : 'outline'}

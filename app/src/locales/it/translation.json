@@ -982,7 +982,6 @@
     "template_pick_camera_title": "Scegli una telecamera",
     "template_no_monitors": "Nessuna telecamera disponibile",
     "template_change_camera": "Cambia telecamera",
-    "template_none": "Nessun modello",
     "template_number": "Modello {{number}}"
   },
   "notification_history": {

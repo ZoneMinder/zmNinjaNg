@@ -6,7 +6,7 @@
 
 export { GridLayoutControls } from './GridLayoutControls';
 export { FullscreenControls } from './FullscreenControls';
-export { useMontageGrid, useContainerResize, useMontageVisibilityItems, useMontageTemplate } from './hooks';
+export { useMontageGrid, useContainerResize, useMontageVisibilityItems, useMontageTemplate, useLayoutChoice } from './hooks';
 export { MontageKebabMenu } from './MontageKebabMenu';
 export type { MontageVisibilityItem } from './MontageKebabMenu';
 export { MontageTileErrorBoundary } from './MontageTileErrorBoundary';

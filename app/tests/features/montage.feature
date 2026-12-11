@@ -124,14 +124,12 @@ Feature: Montage Live Grid
     Then the events page should open filtered to that monitor since the watermark
 
   @web
-  Scenario: Pick a template, fill a slot, and return to No template
+  Scenario: Pick a template from the Layout menu, fill a slot, and leave it with a column count
     Then I should see at least 1 monitor in montage grid
-    When I open the montage template picker
-    And I pick the montage template "t1"
+    When I pick the montage template "t1" from the layout menu
     Then the montage template grid should be visible
     When I fill the "big" template slot with the first camera in the picker
     Then the "big" template slot should show that camera's tile
-    When I open the montage template picker
-    And I pick "No template"
+    When I set the montage column count to 2
     Then the montage template grid should not be visible
-    And I should see at least 1 monitor in montage grid
+    And the montage grid should render 2 columns

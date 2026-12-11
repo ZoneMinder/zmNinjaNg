@@ -982,7 +982,6 @@
     "template_pick_camera_title": "Kamera wählen",
     "template_no_monitors": "Keine Kameras verfügbar",
     "template_change_camera": "Kamera wechseln",
-    "template_none": "Keine Vorlage",
     "template_number": "Vorlage {{number}}"
   },
   "notification_history": {

@@ -982,7 +982,6 @@
     "template_pick_camera_title": "انتخاب دوربین",
     "template_no_monitors": "دوربینی در دسترس نیست",
     "template_change_camera": "تغییر دوربین",
-    "template_none": "بدون قالب",
     "template_number": "قالب {{number}}"
   },
   "notification_history": {

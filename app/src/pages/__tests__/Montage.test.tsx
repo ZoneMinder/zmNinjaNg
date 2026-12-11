@@ -115,13 +115,18 @@ vi.mock('../../components/montage', async (importOriginal) => {
       onSaveLayout,
       onLoadLayout,
       onDeleteLayout,
+      activeTemplate: active,
+      onSelectTemplate,
     }: {
       onApplyGridLayout: (cols: number) => void;
       onSaveLayout: (name: string) => void;
       onLoadLayout: (saved: { name: string; layout: unknown[]; displayCols: number }) => void;
       onDeleteLayout: (index: number) => void;
+      activeTemplate: string | null;
+      onSelectTemplate: (id: string) => void;
     }) => (
-      <div data-testid="grid-layout-controls-stub">
+      <div data-testid="grid-layout-controls-stub" data-active-template={active ?? 'none'}>
+        <button data-testid="grid-template-stub" onClick={() => onSelectTemplate('t2')} />
         <button data-testid="grid-apply-stub" onClick={() => onApplyGridLayout(3)} />
         <button data-testid="grid-save-stub" onClick={() => onSaveLayout('Wall')} />
         <button
@@ -1784,13 +1789,29 @@ describe('Montage templates', () => {
     expect(screen.getByTestId('template-slot-right-0-monitor-button-1')).not.toBeDisabled();
   });
 
-  it('hides the column and saved-layout controls, which would rewrite the free-form layout', () => {
+  it('switches templates from the Layout menu', () => {
     singleProfile();
     returnMonitors(scoped(['1']));
 
     render(<Montage />);
+    expect(screen.getByTestId('grid-layout-controls-stub')).toHaveAttribute('data-active-template', 't1');
+    fireEvent.click(screen.getByTestId('grid-template-stub'));
 
-    expect(screen.getByTestId('montage-template-toggle')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.queryByTestId('grid-layout-controls-stub')).not.toBeInTheDocument();
+    expect(updateMontageGroupLayoutMock).toHaveBeenLastCalledWith('profile-1', 'ALL', { activeTemplate: 't2' });
+  });
+
+  // The ordering itself is proven against the real grid hook in
+  // useMontageTemplate.test.ts; this pins the page's wiring to it.
+  it('turns the template off before a column count touches the free-form layout', () => {
+    singleProfile();
+    returnMonitors(scoped(['1', '2']));
+    const handleApplyGridLayout = vi.fn();
+    useMontageGridMock.mockReturnValue({ ...useMontageGridMock(), handleApplyGridLayout });
+
+    render(<Montage />);
+    fireEvent.click(screen.getByTestId('grid-apply-stub'));
+
+    expect(updateMontageGroupLayoutMock).toHaveBeenLastCalledWith('profile-1', 'ALL', { activeTemplate: null });
+    expect(handleApplyGridLayout).not.toHaveBeenCalled();
   });
 });
