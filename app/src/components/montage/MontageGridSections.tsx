@@ -154,10 +154,6 @@ export function MontageGridSections({
 
   const pickedRefs: MonitorRef[] = Object.entries(templateSlots ?? {}).map(
     ([, cacheKey]) => {
-      const tile = cappedMonitors.find((m) => String(m.Monitor.Id) === cacheKey);
-      if (tile) {
-        return { profileId: tile.profileId as MonitorRef['profileId'], monitorId: tile.Monitor.Id };
-      }
       const idx = cacheKey.indexOf(':');
       if (idx === -1) {
         return { profileId: (scopeId ?? '') as MonitorRef['profileId'], monitorId: cacheKey };
@@ -168,7 +164,7 @@ export function MontageGridSections({
       };
     },
   );
-
+  
   const liveSlots = templateSlots ?? {};
 
   const currentPick = pickingSlotId && templateSlots?.[pickingSlotId]
@@ -219,17 +215,14 @@ export function MontageGridSections({
     if (!pickingSlotId) return;
     const next = { ...(templateSlots ?? {}) };
     if (pick) {
-      const newKey = pick.profileId === (scopeId ?? '')
-        ? String(pick.monitorId)
-        : monitorCacheKey(pick.profileId, pick.monitorId);
-      next[pickingSlotId] = newKey;
+      next[pickingSlotId] = monitorCacheKey(pick.profileId, pick.monitorId);
     } else {
       delete next[pickingSlotId];
     }
     onTemplateSlotsChange?.(next);
     setPickingSlotId(null);
   };
-
+  
   const globalIndexByTileId = new Map(cappedMonitors.map((item, i) => [tileIdFor(item), i]));
 
   const sharedGridLayoutProps = {
@@ -339,9 +332,9 @@ export function MontageGridSections({
               onPickSlot={(slotId) => setPickingSlotId(slotId)}
               renderSlot={(slotId, cacheKey) => {
                 if (hiddenMonitorIds.includes(cacheKey)) return null;
-                const tile = cappedMonitors.find((m) => String(m.Monitor.Id) === cacheKey);
+                const tile = cappedMonitors.find((m) => tileIdFor(m) === cacheKey);
                 if (!tile) {
-                  const full = allMonitors?.find((m) => String(m.item.Monitor.Id) === cacheKey);
+                  const full = allMonitors?.find((m) => monitorCacheKey(m.profileId, m.item.Monitor.Id) === cacheKey);
                   if (!full) return null;
                   const ownerProfile = resolveOwnerProfile(full.profileId);
                   return (
