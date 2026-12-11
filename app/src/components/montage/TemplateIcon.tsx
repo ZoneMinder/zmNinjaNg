@@ -20,9 +20,7 @@ interface TemplateIconProps {
 export function TemplateIcon({ config, className }: TemplateIconProps) {
   return (
     <div
-//      className={cn('grid gap-px bg-background', className)}
       className={cn('grid gap-px bg-foreground border border-foreground', className)}
-//      className={cn('grid gap-px bg-foreground', className)}
       style={{
         gridTemplateColumns: `repeat(${config.cols}, minmax(0, 1fr))`,
         gridTemplateRows: `repeat(${config.rows}, minmax(0, 1fr))`,
@@ -33,7 +31,6 @@ export function TemplateIcon({ config, className }: TemplateIconProps) {
       {config.cells.map((cell) => (
         <div
           key={cell.i}
-//          className="bg-foreground"
           className="bg-background"
           style={{
             gridColumn: `${cell.x + 1} / span ${cell.w}`,

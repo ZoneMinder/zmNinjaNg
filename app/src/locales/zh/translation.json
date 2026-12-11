@@ -980,9 +980,7 @@
     "template_pick_camera": "Choose a camera",
     "template_pick_camera_button": "Choose camera",
     "template_pick_camera_title": "Choose a camera",
-    "template_pick_camera_desc": "Pick a camera for this slot",
     "template_no_monitors": "No cameras available",
-    "template_slot_has_monitor": "Taken",
     "template_change_camera": "Change camera",
     "template_none": "No template",
     "template_number": "模板 {{number}}"

@@ -469,4 +469,3 @@ export function downloadEventVideo(
 
   return taskId;
 }
-

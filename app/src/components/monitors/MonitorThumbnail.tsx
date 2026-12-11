@@ -7,7 +7,7 @@
  * asks zms for one JPEG and closes.
  */
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { getMonitorStreamUrl } from '../../lib/zm/url-builder';
 import { resolveMinStreamingPort } from '../../lib/monitor/multiport';
 import { useProfileById } from '../../hooks/useCurrentProfile';
@@ -32,7 +32,6 @@ export function MonitorThumbnail({
 }: MonitorThumbnailProps) {
   const { profile } = useProfileById(profileId);
   const { token, isFresh } = useFreshAccessToken(profileId);
-  const imgRef = useRef<HTMLImageElement>(null);
   const [hasFrame, setHasFrame] = useState(false);
   const [errored, setErrored] = useState(false);
 
@@ -55,9 +54,8 @@ export function MonitorThumbnail({
     false,
   );
 
-  // Build the URL directly, without wrapWithImageProxy: the dev proxy only
-  // handles the montage's MJPEG path, and a mode=single snapshot sent
-  // through it comes back 404 in Electron.
+  // No wrapWithImageProxy: that dev-only proxy exists for requests that
+  // need CORS, and an <img> needs none, so the snapshot goes straight to zms.
   const src = getMonitorStreamUrl(profile.cgiUrl, monitorId, {
     mode: ZMS_MODES.single,
     token: token || undefined,
@@ -72,7 +70,6 @@ export function MonitorThumbnail({
         </div>
       )}
       <img
-        ref={imgRef}
         src={src}
         alt={alt}
         className="w-full h-full object-cover"
