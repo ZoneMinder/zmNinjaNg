@@ -438,8 +438,8 @@ slot id to tile id (``tileIdFor``: bare monitor id in single mode,
 ``templateTiles``) are pure functions with their own unit tests.
 
 Template tiles use the free-form tile path rather than a second one. While a
-template is on, ``Montage.tsx`` hands paging only the visible tiles its slots
-name (``templateTiles``), with paging off, so the stream budget, new-event
+template is on, ``useMontageTemplate`` gives ``Montage.tsx`` only the visible
+tiles its slots name (``templateTiles``) to page, with paging off, so the stream budget, new-event
 counts and viewport gating above apply unchanged. ``MontageGridSections``
 then renders ``TemplateGrid`` (CSS Grid over ``1fr`` tracks) and puts each
 slot's tile through the same ``renderTile``, whose optional second argument

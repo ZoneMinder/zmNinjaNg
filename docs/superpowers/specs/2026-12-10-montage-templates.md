@@ -49,8 +49,8 @@ map, or a value that is not an object, as empty.
 
 ### Tile pipeline
 
-`Montage.tsx` resolves the active template (an unknown id reads as none) and,
-while one is on, feeds paging the visible tiles its slots name, in slot order,
+`useMontageTemplate` (beside `useMontageGrid`) resolves the active template
+(an unknown id reads as none) and, while one is on, `Montage.tsx` feeds paging the visible tiles its slots name, in slot order,
 instead of every visible tile (`templateTiles`). Paging is off for templates.
 From there the slotted tiles go through the same All-mode stream budget,
 new-event fan-out and viewport gating as free-form tiles. A slot whose camera
