@@ -984,7 +984,8 @@
     "template_no_monitors": "No cameras available",
     "template_slot_has_monitor": "Taken",
     "template_change_camera": "Change camera",
-    "template_none": "No template"
+    "template_none": "No template",
+    "template_number": "قالب {{number}}"
   },
   "notification_history": {
     "title": "اعلان‌ها",

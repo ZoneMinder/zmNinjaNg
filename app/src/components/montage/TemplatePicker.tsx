@@ -2,8 +2,9 @@
  * TemplatePicker
  *
  * The "Templates" button in the montage toolbar: a dropdown listing every
- * template in TEMPLATES, each shown as "1. [icon]". Picking one turns it
- * on; the first item turns templates off (back to the normal montage grid).
+ * template in TEMPLATES as a radio item, each shown as "1. [icon]" and named
+ * "Template 1" for screen readers. Picking one turns it on and closes the
+ * menu; the first item turns templates off (back to the normal montage grid).
  */
 
 import { useTranslation } from 'react-i18next';
@@ -12,11 +13,15 @@ import { Button } from '../ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
-import { cn } from '../../lib/utils';
 import { TEMPLATES } from './templates';
 import { TemplateIcon } from './TemplateIcon';
+
+/** Radio value for "No template"; template ids are t1, t2, ... */
+const NO_TEMPLATE = 'none';
 
 interface TemplatePickerProps {
   activeTemplate: string | null;
@@ -42,46 +47,38 @@ export function TemplatePicker({ activeTemplate, onSelect }: TemplatePickerProps
           <span className="hidden sm:inline">{t('montage.template')}</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        className="p-1 grid grid-cols-2 gap-1 w-auto"
-        data-testid="montage-template-menu"
-      >
-        {/* "No template": returns to the normal montage grid. */}
-        <button
-          type="button"
-          onClick={() => onSelect(null)}
-          className={cn(
-            'flex items-center gap-2 rounded px-2 py-1 cursor-pointer col-span-2',
-            'hover:bg-accent hover:text-accent-foreground',
-            !activeTemplate && 'bg-primary/10 ring-1 ring-primary'
-          )}
-          data-testid="montage-template-option-none"
+      <DropdownMenuContent align="start" className="w-auto" data-testid="montage-template-menu">
+        <DropdownMenuRadioGroup
+          value={activeTemplate ?? NO_TEMPLATE}
+          onValueChange={(value) => onSelect(value === NO_TEMPLATE ? null : value)}
+          className="grid grid-cols-2 gap-1"
         >
-          <LayoutGrid className="h-4 w-4" />
-          <span className="text-xs">{t('montage.template_none')}</span>
-        </button>
-
-        {Object.entries(TEMPLATES).map(([id, config]) => {
-          const isActive = activeTemplate === id;
-          return (
-            <button
-              key={id}
-              type="button"
-              onClick={() => onSelect(id)}
-              title={id}
-              className={cn(
-                'flex items-center gap-2 rounded px-2 py-1 cursor-pointer',
-                'hover:bg-accent hover:text-accent-foreground',
-                isActive && 'bg-primary/10 ring-1 ring-primary'
-              )}
-              data-testid={`montage-template-option-${id}`}
-            >
-              <span className="text-[10px] font-mono leading-none">{id.replace('t', '')}.</span>
-              <TemplateIcon config={config} className="h-6 w-6" />
-            </button>
-          );
-        })}
+          {/* "No template": returns to the normal montage grid. */}
+          <DropdownMenuRadioItem
+            value={NO_TEMPLATE}
+            className="col-span-2 gap-2"
+            data-testid="montage-template-option-none"
+          >
+            <LayoutGrid className="h-4 w-4" />
+            <span className="text-xs">{t('montage.template_none')}</span>
+          </DropdownMenuRadioItem>
+          {Object.entries(TEMPLATES).map(([id, config]) => {
+            const number = id.replace('t', '');
+            return (
+              <DropdownMenuRadioItem
+                key={id}
+                value={id}
+                className="gap-2"
+                aria-label={t('montage.template_number', { number })}
+                title={t('montage.template_number', { number })}
+                data-testid={`montage-template-option-${id}`}
+              >
+                <span className="text-[10px] font-mono leading-none">{number}.</span>
+                <TemplateIcon config={config} className="h-6 w-6" />
+              </DropdownMenuRadioItem>
+            );
+          })}
+        </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );

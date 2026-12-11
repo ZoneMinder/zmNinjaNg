@@ -1002,7 +1002,8 @@
     "template_no_monitors": "Нет доступных камер",
     "template_slot_has_monitor": "Занято",
     "template_change_camera": "Сменить камеру",
-    "template_none": "Без шаблона"
+    "template_none": "Без шаблона",
+    "template_number": "Шаблон {{number}}"
   },
   "notification_history": {
     "title": "Уведомления",
