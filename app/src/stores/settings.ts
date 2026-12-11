@@ -133,9 +133,10 @@ export interface MontageGroupLayout {
    *  the grid instead. The free-form layout is kept as-is, so switching the
    *  template off returns to it unchanged. */
   activeTemplate: string | null;
-  /** Slot id -> monitor id. Absent keys are empty slots. Slot ids come from
-   *  the template (see templates.ts): 'big', 'right-0', 'bottom-2'. */
-  templateSlots: Record<string, string>;
+  /** Template id -> (slot id -> tile id). Each template keeps its own map;
+   *  absent slot keys are empty slots. Slot ids come from the template (see
+   *  templates.ts); tile ids are keyed like hiddenMonitorIds (tileIdFor). */
+  templateSlots: Record<string, Record<string, string>>;
 }
 
 /** Per-group event montage state. Event montage is a uniform grid, so only the

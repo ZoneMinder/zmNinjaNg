@@ -41,6 +41,8 @@ vi.mock('../../hooks/useGroupFilter', () => ({
 // Mutable so a test can seed a stored hidden list and assert what the page
 // then renders; reset in beforeEach.
 let hiddenMonitorIds: string[] = [];
+let activeTemplate: string | null = null;
+let templateSlots: Record<string, Record<string, string>> = {};
 
 // update() forwards to the settings-store mock exactly as the real hook does
 // (against currentProfileId, which is the ALL sentinel in All mode), so page
@@ -55,6 +57,8 @@ vi.mock('../../hooks/useMontageGroupState', () => ({
       activeLayoutName: null,
       gridCols: 2,
       hiddenMonitorIds,
+      activeTemplate,
+      templateSlots,
     },
     update: (patch: unknown) => updateMontageGroupLayoutMock(currentProfileId, 'ALL', patch),
   }),
@@ -301,6 +305,8 @@ const monitor = (id: string, name: string, sequence?: string) => ({
 describe('Montage Page', () => {
   beforeEach(() => {
     hiddenMonitorIds = [];
+    activeTemplate = null;
+    templateSlots = {};
     pausedRenders.length = 0;
     updateMontageGroupLayoutMock.mockClear();
     useScopedMonitorsMock.mockReset();
@@ -1673,5 +1679,107 @@ describe('Montage Page skip-offline filter (refs #527)', () => {
     render(<Montage />);
 
     expect(screen.getByTestId('montage-monitor-2')).toHaveTextContent('Dead Cam');
+  });
+});
+
+// Montage templates (refs #631). Slots hold tile ids and each template keeps
+// its own map; the slotted tiles go through the page's own tile pipeline, so
+// hiding, the All-mode stream cap and new-event counts all apply to them.
+describe('Montage templates', () => {
+  const scoped = (ids: string[], profileId = 'profile-1', profileName = 'Home') =>
+    ids.map((id) => ({ profileId, profileName, item: monitor(id, `Cam ${profileName} ${id}`) }));
+  const returnMonitors = (monitors: ReturnType<typeof scoped>) =>
+    useScopedMonitorsMock.mockReturnValue({ monitors, errors: [], isLoading: false, refetchProfile: vi.fn() });
+
+  beforeEach(() => {
+    hiddenMonitorIds = [];
+    activeTemplate = 't1';
+    templateSlots = {};
+    updateMontageGroupLayoutMock.mockClear();
+    useMonitorNewEventsMock.mockClear();
+    useGroupFilterMock.mockReturnValue({ isFilterActive: false, filteredMonitorIds: [], isFilterReady: true });
+    useMontageGridMock.mockReturnValue({
+      layout: [], gridCols: 2, currentWidthRef: { current: 800 },
+      handleApplyGridLayout: vi.fn(), handleLoadSavedLayout: vi.fn(), handleLayoutChange: vi.fn(),
+      handleDragStop: vi.fn(), handleFillWidth: vi.fn(), handleResizeStop: vi.fn(),
+      handleWidthChange: vi.fn(), togglePinMonitor: vi.fn(), isMonitorPinned: () => false,
+    });
+  });
+
+  afterEach(() => {
+    resetProfileFixture();
+    resetFakeStoreGates();
+  });
+
+  it('renders the slotted monitor\'s tile in its slot and nothing else', () => {
+    singleProfile();
+    templateSlots = { t1: { big: '2' } };
+    returnMonitors(scoped(['1', '2', '3']));
+
+    render(<Montage />);
+
+    expect(within(screen.getByTestId('montage-template-slot-big')).getByTestId('montage-monitor-2'))
+      .toHaveTextContent('Cam Home 2');
+    expect(screen.queryByTestId('montage-monitor-1')).not.toBeInTheDocument();
+    expect(useMonitorNewEventsMock).toHaveBeenLastCalledWith(['2']);
+  });
+
+  it('leaves a slot empty when its monitor is hidden', () => {
+    singleProfile();
+    hiddenMonitorIds = ['2'];
+    templateSlots = { t1: { big: '2' } };
+    returnMonitors(scoped(['1', '2']));
+
+    render(<Montage />);
+
+    expect(screen.getByTestId('montage-template-slot-big')).toHaveTextContent('montage.template_pick_camera');
+    expect(screen.queryByTestId('montage-monitor-2')).not.toBeInTheDocument();
+  });
+
+  it('holds All-mode slots to the stream cap', () => {
+    allMode([{ id: 'profile-1', name: 'Home' }, { id: 'profile-2', name: 'Office' }], { allModeMaxStreams: 1 });
+    templateSlots = { t1: { big: 'profile-1:1', 'right-0': 'profile-2:1' } };
+    returnMonitors([...scoped(['1']), ...scoped(['1'], 'profile-2', 'Office')]);
+
+    const { container } = render(<Montage />);
+
+    expect(container.querySelectorAll('[data-testid^="montage-monitor-"]')).toHaveLength(1);
+    expect(screen.getByTestId('montage-stream-cap-overflow')).toHaveTextContent('montage.stream_cap_overflow-1');
+  });
+
+  it('writes a pick into the active template\'s map only', () => {
+    singleProfile();
+    templateSlots = { t1: { big: '2' }, t11: { big: '1' } };
+    returnMonitors(scoped(['1', '2']));
+
+    render(<Montage />);
+    fireEvent.click(screen.getByTestId('montage-template-slot-empty-right-0'));
+    fireEvent.click(screen.getByTestId('template-slot-right-0-monitor-button-1'));
+
+    expect(updateMontageGroupLayoutMock).toHaveBeenLastCalledWith('profile-1', 'ALL', {
+      templateSlots: { t1: { big: '2', 'right-0': '1' }, t11: { big: '1' } },
+    });
+  });
+
+  it('disables a camera already in another slot of the template', () => {
+    singleProfile();
+    templateSlots = { t1: { big: '2' } };
+    returnMonitors(scoped(['1', '2']));
+
+    render(<Montage />);
+    fireEvent.click(screen.getByTestId('montage-template-slot-empty-right-0'));
+
+    expect(screen.getByTestId('template-slot-right-0-monitor-button-2')).toBeDisabled();
+    expect(screen.getByTestId('template-slot-right-0-monitor-button-1')).not.toBeDisabled();
+  });
+
+  it('hides the column and saved-layout controls, which would rewrite the free-form layout', () => {
+    singleProfile();
+    returnMonitors(scoped(['1']));
+
+    render(<Montage />);
+
+    expect(screen.getByTestId('montage-template-toggle')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByTestId('grid-layout-controls-stub')).not.toBeInTheDocument();
   });
 });

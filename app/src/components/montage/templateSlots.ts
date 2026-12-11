@@ -1,74 +1,90 @@
 /**
- * Pure helpers for the template slot map.
+ * Pure helpers for montage template slots.
  *
- * Extracted from MontageGridSections so the interesting logic (swap, pick,
- * per-template blocking) can be unit-tested without rendering a grid, and
- * so the component stays a thin renderer.
+ * A bucket keeps one slot map per template (`templateSlots[templateId]`), and
+ * each map is slot id -> tile id, where the tile id is `tileIdFor(item)`: the
+ * bare monitor id in single mode, `profileId:monitorId` in All mode. That is
+ * the key `hiddenMonitorIds` and the free-form layout already use, so a slot
+ * matches a tile with a plain lookup.
  */
 
-import { monitorCacheKey } from '../../stores/monitors';
-import type { MonitorRef } from '../../stores/dashboard';
+import { tileIdFor, type MontageTileMonitorData } from './hooks/useMontageGrid';
+import type { TemplateCell } from './templates';
+
+/** Slot id -> tile id for one template. Absent keys are empty slots. */
+export type TemplateSlotMap = Record<string, string>;
+
+const NO_SLOTS: TemplateSlotMap = {};
+
+/** One template's slot map. A value that is not an object (a flat map an
+ *  early build stored) reads as empty rather than crashing. The empty map is
+ *  one shared object, so a page memoizing on it does not recompute. */
+export function slotsFor(
+  all: Record<string, TemplateSlotMap> | undefined,
+  templateId: string,
+): TemplateSlotMap {
+  const slots = all?.[templateId];
+  return slots && typeof slots === 'object' ? slots : NO_SLOTS;
+}
 
 /** Swap the cameras in two slots. Absent slots stay absent. */
 export function swapSlots(
-  slots: Record<string, string>,
+  slots: TemplateSlotMap,
   fromSlotId: string,
   toSlotId: string,
-): Record<string, string> {
-  const fromKey = slots[fromSlotId];
-  const toKey = slots[toSlotId];
+): TemplateSlotMap {
+  const fromTile = slots[fromSlotId];
+  const toTile = slots[toSlotId];
   const next = { ...slots };
-  if (toKey) {
-    next[fromSlotId] = toKey;
+  if (toTile) {
+    next[fromSlotId] = toTile;
   } else {
     delete next[fromSlotId];
   }
-  if (fromKey) {
-    next[toSlotId] = fromKey;
+  if (fromTile) {
+    next[toSlotId] = fromTile;
   } else {
     delete next[toSlotId];
   }
   return next;
 }
 
-/** Pick a camera into a slot, or clear the slot when `pick` is null. */
+/** Put a tile into a slot, or clear the slot when `tileId` is null. */
 export function pickSlot(
-  slots: Record<string, string>,
+  slots: TemplateSlotMap,
   slotId: string,
-  pick: MonitorRef | null,
-): Record<string, string> {
+  tileId: string | null,
+): TemplateSlotMap {
   const next = { ...slots };
-  if (pick) {
-    next[slotId] = monitorCacheKey(pick.profileId, pick.monitorId);
+  if (tileId) {
+    next[slotId] = tileId;
   } else {
     delete next[slotId];
   }
   return next;
 }
 
-/**
- * The picks the picker must disable: everything except the slot being edited,
- * limited to the slots of the active template (so a pick in another template
- * does not block the same camera here), and with hidden monitors removed.
- */
-export function otherPicksForSlot(
-  slots: Record<string, string>,
-  slotId: string,
-  currentSlotIds: Set<string>,
-  hiddenMonitorIds: string[],
-  scopeId: string | null,
-): MonitorRef[] {
-  return Object.entries(slots)
-    .filter(([id]) => id !== slotId)
-    .filter(([id]) => currentSlotIds.has(id))
-    .map(([, cacheKey]) => {
-      const idx = cacheKey.indexOf(':');
-      return idx === -1
-        ? { profileId: (scopeId ?? '') as MonitorRef['profileId'], monitorId: cacheKey }
-        : {
-            profileId: cacheKey.slice(0, idx) as MonitorRef['profileId'],
-            monitorId: cacheKey.slice(idx + 1),
-          };
-    })
-    .filter((ref) => !hiddenMonitorIds.includes(ref.monitorId));
+/** Tile ids sitting in any slot other than `slotId`: a slot holds one
+ *  camera, so the picker disables these. */
+export function tilesInOtherSlots(slots: TemplateSlotMap, slotId: string): Set<string> {
+  return new Set(
+    Object.entries(slots)
+      .filter(([id]) => id !== slotId)
+      .map(([, tileId]) => tileId),
+  );
+}
+
+/** The tiles a template shows, in slot order: each slot's tile if it is in
+ *  `tiles`. A slot whose camera is hidden, filtered out or offline has no
+ *  tile here and renders empty. */
+export function templateTiles<T extends MontageTileMonitorData>(
+  cells: TemplateCell[],
+  slots: TemplateSlotMap,
+  tiles: T[],
+): T[] {
+  const byId = new Map(tiles.map((tile) => [tileIdFor(tile), tile]));
+  return cells.flatMap((cell) => {
+    const tile = byId.get(slots[cell.i]);
+    return tile ? [tile] : [];
+  });
 }

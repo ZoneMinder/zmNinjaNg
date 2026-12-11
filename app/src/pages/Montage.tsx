@@ -44,6 +44,8 @@ import { NotificationBadge } from '../components/NotificationBadge';
 import type { Layout } from 'react-grid-layout';
 import type { Profile, MonitorData, ProfileId } from '../api/types';
 import { TemplatePicker } from '../components/montage/TemplatePicker';
+import { TEMPLATES } from '../components/montage/templates';
+import { slotsFor, templateTiles, type TemplateSlotMap } from '../components/montage/templateSlots';
 
 // Extracted hooks and components
 import {
@@ -176,18 +178,29 @@ export default function Montage() {
   // turns itself off for it.
   const [isEditMode, setIsEditMode] = useState(false);
 
-  // The active template, or null for the free-form montage. `bucket` already
-  // defaults both keys, so no fallback is needed here.
-  const activeTemplate = bucket.activeTemplate;
-  const templateSlots = bucket.templateSlots;
+  // The active template (refs #631), or null for the free-form montage. An id
+  // no template has any more reads as free-form. Each template keeps its own
+  // slot map, so filling one never touches another.
+  const template = bucket.activeTemplate ? TEMPLATES[bucket.activeTemplate] : undefined;
+  const activeTemplate = template ? bucket.activeTemplate : null;
+  const templateSlots = activeTemplate ? slotsFor(bucket.templateSlots, activeTemplate) : null;
 
   const setActiveTemplate = useCallback((next: string | null) => {
     updateGroupLayout({ activeTemplate: next });
   }, [updateGroupLayout]);
 
-  const setTemplateSlots = useCallback((next: Record<string, string>) => {
-    updateGroupLayout({ templateSlots: next });
-  }, [updateGroupLayout]);
+  const setTemplateSlots = useCallback((next: TemplateSlotMap) => {
+    if (!activeTemplate) return;
+    updateGroupLayout({ templateSlots: { ...bucket.templateSlots, [activeTemplate]: next } });
+  }, [activeTemplate, bucket.templateSlots, updateGroupLayout]);
+
+  // A template shows the visible tiles its slots name, in slot order, and
+  // from here on they go through the same paging, stream budget and
+  // new-event fan-out as free-form tiles.
+  const tileItems = useMemo(
+    () => (template && templateSlots ? templateTiles(template.cells, templateSlots, visibleMonitors) : visibleMonitors),
+    [template, templateSlots, visibleMonitors]
+  );
 
   // Paging (refs #507): the slice happens BEFORE the stream budget below, not
   // after. A budget spent on the whole list and then paged would give page 1
@@ -203,11 +216,13 @@ export default function Montage() {
   // user arranged (I2). Showing everything while editing keeps those six paths
   // seeing the whole list, which is what they have always assumed.
   //
+  // A template never pages: its slots are the whole screen.
+  //
   // Which page resets when the scope or the group filter changes, since page 4
   // of the previous list says nothing about this one.
   const paging = useMonitorPaging({
-    items: visibleMonitors,
-    pageSize: isEditMode ? MONITOR_PAGING.off : settings.monitorsPerPage,
+    items: tileItems,
+    pageSize: isEditMode || activeTemplate ? MONITOR_PAGING.off : settings.monitorsPerPage,
     resetKey: `${currentProfileId ?? ''}:${groupKey}`,
   });
 
@@ -647,16 +662,21 @@ export default function Montage() {
               ) : (
                 <GroupFilterSelect />
               )}
-              <GridLayoutControls
-                isMobile={isMobile}
-                gridCols={gridCols}
-                activeLayoutName={activeLayoutName}
-                onApplyGridLayout={handleApplyGridLayoutWithClear}
-                savedLayouts={bucket.savedLayouts}
-                onSaveLayout={handleSaveLayout}
-                onLoadLayout={handleLoadLayout}
-                onDeleteLayout={handleDeleteLayout}
-              />
+              {/* Column and saved-layout writes rebuild the free-form layout
+                  from the tiles on screen, which in a template are only the
+                  slotted ones, so they would drop every other tile (I2). */}
+              {!activeTemplate && (
+                <GridLayoutControls
+                  isMobile={isMobile}
+                  gridCols={gridCols}
+                  activeLayoutName={activeLayoutName}
+                  onApplyGridLayout={handleApplyGridLayoutWithClear}
+                  savedLayouts={bucket.savedLayouts}
+                  onSaveLayout={handleSaveLayout}
+                  onLoadLayout={handleLoadLayout}
+                  onDeleteLayout={handleDeleteLayout}
+                />
+              )}
               <TemplatePicker activeTemplate={activeTemplate} onSelect={setActiveTemplate} />
               <Button
                 onClick={handleEditModeToggle}
@@ -672,7 +692,7 @@ export default function Montage() {
                   {isEditMode ? t('montage.done_editing') : t('montage.edit_layout')}
                 </span>
               </Button>
-              {isEditMode && (
+              {isEditMode && !activeTemplate && (
                 <Button
                   onClick={handleFillWidth}
                   variant="outline"
@@ -775,12 +795,11 @@ export default function Montage() {
           )}
           <MontageGridSections
             cappedMonitors={cappedMonitors}
-            allMonitors={scopedMonitors}
-            hiddenMonitorIds={bucket.hiddenMonitorIds}
             groupedSections={groupedSections}
             scopeId={currentProfileId}
-            activeTemplate={activeTemplate}
+            template={template}
             templateSlots={templateSlots}
+            templateCandidates={visibleMonitors}
             onTemplateSlotsChange={setTemplateSlots}
             layout={layout}
             gridCols={gridCols}
