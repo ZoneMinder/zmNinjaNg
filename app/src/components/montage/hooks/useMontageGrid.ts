@@ -148,6 +148,7 @@ interface UseMontageGridReturn {
   handleFillWidth: () => void;
   togglePinMonitor: (monitorId: string) => void;
   isMonitorPinned: (monitorId: string) => boolean;
+  swapTiles: (aId: string, bId: string) => void;
 }
 
 export function useMontageGrid({
@@ -418,11 +419,14 @@ export function useMontageGrid({
     []
   );
 
-  // Save layout only when user finishes a drag
+  // Save layout only when user finishes a drag. A click on a tile in edit
+  // mode also starts and stops a drag, with RGL's compacted layout and the
+  // tile where it was; that is no move, so nothing is written.
   const handleDragStop = useCallback(
-    (nextLayout: Layout[]) => {
+    (nextLayout: Layout[], oldItem: Layout, newItem: Layout) => {
       const profileId = profileIdRef.current;
       if (!isEditModeRef.current || !profileId) return;
+      if (oldItem.x === newItem.x && oldItem.y === newItem.y) return;
       setLayout(nextLayout);
       updateMontageGroupLayout(profileId, groupKeyRef.current, {
         workingLayout: nextLayout,
@@ -511,6 +515,28 @@ export function useMontageGrid({
     return pinnedIds.has(monitorId);
   }, [pinnedIds]);
 
+  // Click-to-swap in edit mode (refs #631): two tiles trade places (x, y, w),
+  // each height then follows its own camera, and the result persists like a
+  // drag. A pinned tile stays where it is.
+  const swapTiles = useCallback((aId: string, bId: string) => {
+    const profileId = profileIdRef.current;
+    if (!isEditModeRef.current || !profileId) return;
+    if (pinnedIds.has(aId) || pinnedIds.has(bId)) return;
+    setLayout((prev) => {
+      const a = prev.find((item) => item.i === aId);
+      const b = prev.find((item) => item.i === bId);
+      if (!a || !b || a === b) return prev;
+      const swapped = prev.map((item) => {
+        if (item.i === aId) return { ...item, x: b.x, y: b.y, w: b.w };
+        if (item.i === bId) return { ...item, x: a.x, y: a.y, w: a.w };
+        return item;
+      });
+      const nextLayout = recalcHeights(swapped, currentWidthRef.current, displayColsRef.current);
+      updateMontageGroupLayout(profileId, groupKeyRef.current, { workingLayout: nextLayout });
+      return nextLayout;
+    });
+  }, [pinnedIds, recalcHeights, updateMontageGroupLayout]);
+
   return {
     layout,
     gridCols: displayCols,
@@ -525,5 +551,6 @@ export function useMontageGrid({
     handleWidthChange,
     togglePinMonitor,
     isMonitorPinned,
+    swapTiles,
   };
 }

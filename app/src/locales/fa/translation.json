@@ -977,7 +977,8 @@
     "tile_error": "کاشی ناموفق",
     "alarm_status": "آلارم روی {{monitor}}",
     "fixed_templates": "قالب‌های ثابت",
-    "template_number": "قالب {{number}}"
+    "template_number": "قالب {{number}}",
+    "swap_hint": "برای جابه‌جایی روی مانیتور دیگری کلیک کنید"
   },
   "notification_history": {
     "title": "اعلان‌ها",

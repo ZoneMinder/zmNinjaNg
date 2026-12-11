@@ -995,7 +995,8 @@
     "tile_error": "Ошибка при размещении плитки",
     "alarm_status": "Тревога на {{monitor}}",
     "fixed_templates": "Фиксированные шаблоны",
-    "template_number": "Шаблон {{number}}"
+    "template_number": "Шаблон {{number}}",
+    "swap_hint": "Нажмите на другой монитор, чтобы поменять местами"
   },
   "notification_history": {
     "title": "Уведомления",

@@ -124,10 +124,14 @@ Feature: Montage Live Grid
     Then the events page should open filtered to that monitor since the watermark
 
   @web
-  Scenario: A fixed template from the Layout menu lays the monitors out in its shape
+  Scenario: A fixed template lays the monitors out in its shape, and edit mode swaps two by clicking
     Then I should see at least 2 monitor in montage grid
     When I pick the montage template "t1" from the layout menu
     Then the first montage tile should be about 3 times as wide as the second
     And the layout menu should offer Save layout
-    When I set the montage column count to 2
+    When I enter montage edit mode
+    And I click the first two montage tiles one after the other
+    Then the first two montage tiles should have swapped places
+    When I leave montage edit mode
+    And I set the montage column count to 2
     Then the montage grid should render 2 columns

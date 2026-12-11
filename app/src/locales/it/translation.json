@@ -977,7 +977,8 @@
     "tile_error": "Riquadro non riuscito",
     "alarm_status": "Allarme su {{monitor}}",
     "fixed_templates": "Modelli fissi",
-    "template_number": "Modello {{number}}"
+    "template_number": "Modello {{number}}",
+    "swap_hint": "Fai clic su un altro monitor per scambiarli"
   },
   "notification_history": {
     "title": "Notifiche",

@@ -977,7 +977,8 @@
     "tile_error": "Tile failed",
     "alarm_status": "Alarm on {{monitor}}",
     "fixed_templates": "Fixed templates",
-    "template_number": "Template {{number}}"
+    "template_number": "Template {{number}}",
+    "swap_hint": "Click another monitor to swap"
   },
   "notification_history": {
     "title": "Notifications",

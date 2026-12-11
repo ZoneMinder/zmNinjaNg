@@ -977,7 +977,8 @@
     "tile_error": "Kachelfehler",
     "alarm_status": "Alarm bei {{monitor}}",
     "fixed_templates": "Feste Vorlagen",
-    "template_number": "Vorlage {{number}}"
+    "template_number": "Vorlage {{number}}",
+    "swap_hint": "Anderen Monitor anklicken, um zu tauschen"
   },
   "notification_history": {
     "title": "Benachrichtigungen",

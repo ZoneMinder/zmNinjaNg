@@ -977,7 +977,8 @@
     "tile_error": "Error de mosaico",
     "alarm_status": "Alarma en {{monitor}}",
     "fixed_templates": "Plantillas fijas",
-    "template_number": "Plantilla {{number}}"
+    "template_number": "Plantilla {{number}}",
+    "swap_hint": "Haz clic en otro monitor para intercambiar"
   },
   "notification_history": {
     "title": "Notificaciones",

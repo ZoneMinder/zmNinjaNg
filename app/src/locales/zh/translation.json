@@ -977,7 +977,8 @@
     "tile_error": "图块错误",
     "alarm_status": "{{monitor}} 报警",
     "fixed_templates": "固定模板",
-    "template_number": "模板 {{number}}"
+    "template_number": "模板 {{number}}",
+    "swap_hint": "点击另一个监控以交换位置"
   },
   "notification_history": {
     "title": "通知",

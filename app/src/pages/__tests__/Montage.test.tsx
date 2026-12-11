@@ -29,6 +29,7 @@ vi.mock('../../lib/security/secureStorage', () => import('../../tests/fake-secur
 const useScopedMonitorsMock = vi.fn();
 const useMontageGridMock = vi.fn();
 const applyTemplateMock = vi.fn();
+const swapTilesMock = vi.fn();
 const useGroupFilterMock = vi.fn();
 
 vi.mock('../../hooks/useScopedMonitors', () => ({
@@ -82,14 +83,37 @@ vi.mock('../../hooks/useMonitorNewEvents', () => ({
 // children untouched would let a ref on the tile root work in tests and
 // silently do nothing in the browser, which is exactly how viewport gating
 // first shipped broken (refs #337).
+//
+// In edit mode the real grid turns every press on a tile into a drag: the
+// press calls onDragStart and the release onDragStop, with the item where
+// it was if nothing moved. The mock does the same with mouse events, so
+// click-to-swap's tap reading runs here as it does in the browser.
 vi.mock('react-grid-layout', () => {
   const ownedRef = () => {};
+  type Item = { i: string; x: number; y: number };
+  type Callback = (layout: Item[], oldItem: Item, newItem: Item, placeholder: Item, e: MouseEvent) => void;
   return {
-    default: ({ children }: { children?: React.ReactNode }) => (
+    default: ({ children, layout = [], isDraggable, onDragStart, onDragStop }: {
+      children?: React.ReactNode;
+      layout?: Item[];
+      isDraggable?: boolean;
+      onDragStart?: Callback;
+      onDragStop?: Callback;
+    }) => (
       <div>
-        {Children.map(children, (child) =>
-          isValidElement(child) ? cloneElement(child, { ref: ownedRef } as never) : child
-        )}
+        {Children.map(children, (child) => {
+          if (!isValidElement(child)) return child;
+          const tileId = String((child.props as { 'data-testid'?: string })['data-testid']).replace('montage-monitor-', '');
+          const item = layout.find((entry) => entry.i === tileId) ?? { i: tileId, x: 0, y: 0 };
+          const drag = (callback?: Callback) => (e: React.MouseEvent) => {
+            if (isDraggable) callback?.(layout, item, item, item, e.nativeEvent);
+          };
+          return cloneElement(child, {
+            ref: ownedRef,
+            onMouseDown: drag(onDragStart),
+            onMouseUp: drag(onDragStop),
+          } as never);
+        })}
       </div>
     ),
     WidthProvider: (Component: React.ComponentType<{ children?: React.ReactNode }>) => Component,
@@ -255,8 +279,9 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
+const navigateMock = vi.fn();
 vi.mock('react-router-dom', () => ({
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigateMock,
 }));
 
 // Spread over the real defaults rather than hand-listed: the page reads
@@ -310,6 +335,8 @@ describe('Montage Page', () => {
     useScopedMonitorsMock.mockReset();
     useMontageGridMock.mockReset();
     applyTemplateMock.mockReset();
+    swapTilesMock.mockReset();
+    navigateMock.mockReset();
     useGroupFilterMock.mockReset();
     useGroupFilterMock.mockReturnValue({ isFilterActive: false, filteredMonitorIds: [], isFilterReady: true });
     useMontageGridMock.mockReturnValue({
@@ -326,6 +353,7 @@ describe('Montage Page', () => {
       handleWidthChange: vi.fn(),
       togglePinMonitor: vi.fn(),
       isMonitorPinned: () => false,
+      swapTiles: swapTilesMock,
     });
   });
 
@@ -432,6 +460,63 @@ describe('Montage Page', () => {
     fireEvent.click(screen.getByTestId('montage-edit-toggle'));
 
     expect(screen.getByTestId('montage-tile-tuning')).toHaveAttribute('data-hover-preview', 'false');
+  });
+
+  // refs #631: click-to-swap. A tap selects one tile and a tap on another
+  // swaps them; the hook's own test covers what a swap writes.
+  describe('click-to-swap in edit mode', () => {
+    const renderEditing = () => {
+      singleProfile();
+      useScopedMonitorsMock.mockReturnValue({
+        monitors: [
+          { profileId: 'profile-1', profileName: 'Home', item: monitor('1', 'Front Door') },
+          { profileId: 'profile-1', profileName: 'Home', item: monitor('2', 'Garage') },
+        ],
+        errors: [],
+        isLoading: false,
+        refetchProfile: vi.fn(),
+      });
+      render(<Montage />);
+      fireEvent.click(screen.getByTestId('montage-edit-toggle'));
+      return { one: screen.getByTestId('montage-monitor-1'), two: screen.getByTestId('montage-monitor-2') };
+    };
+    const tap = (el: HTMLElement, moveBy = 0) => {
+      fireEvent.mouseDown(el, { clientX: 10, clientY: 10 });
+      fireEvent.mouseUp(el, { clientX: 10 + moveBy, clientY: 10 });
+    };
+
+    it('selects a tile on tap and swaps it with the next tile tapped', () => {
+      const { one, two } = renderEditing();
+      tap(one);
+      expect(one).toHaveAttribute('aria-pressed', 'true');
+      tap(two);
+      expect(swapTilesMock).toHaveBeenCalledWith('1', '2');
+      expect(one).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('swaps from the keyboard with Enter', () => {
+      const { one, two } = renderEditing();
+      fireEvent.keyDown(one, { key: 'Enter' });
+      fireEvent.keyDown(two, { key: 'Enter' });
+      expect(swapTilesMock).toHaveBeenCalledWith('1', '2');
+      expect(navigateMock).not.toHaveBeenCalled();
+    });
+
+    it('cancels the selection with Escape', () => {
+      const { one, two } = renderEditing();
+      tap(one);
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(one).toHaveAttribute('aria-pressed', 'false');
+      tap(two);
+      expect(swapTilesMock).not.toHaveBeenCalled();
+      expect(two).toHaveAttribute('aria-pressed', 'true');
+    });
+
+    it('treats a press that moved as a drag, not a tap', () => {
+      const { one } = renderEditing();
+      tap(one, 40);
+      expect(one).toHaveAttribute('aria-pressed', 'false');
+    });
   });
 
   // Layout is a view preference, so All mode edits it against the ALL bucket

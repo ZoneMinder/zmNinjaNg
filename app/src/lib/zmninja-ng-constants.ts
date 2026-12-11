@@ -1275,6 +1275,10 @@ export const MONTAGE_GRID = {
   // h-8 header bar height with monitor name + buttons (px)
   cardHeaderHeightPx: 32,
 
+  // How far a press on a montage tile may travel and still count as a tap
+  // that selects the tile for click-to-swap, rather than a drag (px).
+  swapTapSlopPx: 8,
+
   // The same header under compact display mode, which shrinks h-8 rows to
   // 1.75rem (index.css .compact-mode .h-8). Layout math must use the value
   // that actually renders or the difference letterboxes the video (refs #359).

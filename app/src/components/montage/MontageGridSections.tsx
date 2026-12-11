@@ -9,11 +9,12 @@
  * component stays agnostic of that branching.
  */
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import type { NavigateFunction } from 'react-router-dom';
 import GridLayout, { WidthProvider } from 'react-grid-layout';
-import type { Layout } from 'react-grid-layout';
+import type { ItemCallback, Layout } from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 import type { Profile, ProfileId } from '../../api/types';
@@ -24,13 +25,15 @@ import { ErrorBanner } from '../ui/query-state';
 import { resolveQueryError } from '../../lib/query/query-error';
 import { handleKeyClick } from '../../lib/tv/tv-a11y';
 import { cn } from '../../lib/utils';
-import { GRID_LAYOUT } from '../../lib/zmninja-ng-constants';
+import { GRID_LAYOUT, MONTAGE_GRID } from '../../lib/zmninja-ng-constants';
 import { MontageMonitor } from '../monitors/MontageMonitor';
 import { MontageTileErrorBoundary } from './MontageTileErrorBoundary';
 import { ProfileSectionList } from '../profiles/ProfileSectionList';
 import { internalColsForCols, tileIdFor, type MontageTileMonitorData } from './hooks/useMontageGrid';
 
 const WrappedGridLayout = WidthProvider(GridLayout);
+
+const SWAP_HINT_TOAST_ID = 'montage-swap-hint';
 
 /** One montage tile's render data. profileId/profileChip are set only in
  *  All mode (see useScopedMonitors), mirroring Monitors.tsx's MonitorGridItem. */
@@ -106,6 +109,8 @@ interface MontageGridSectionsProps {
   accessToken: string | null;
   isMonitorPinned: (tileId: string) => boolean;
   onPinToggle: (tileId: string) => void;
+  /** Edit mode's click-to-swap: the two tiles trade places (refs #631). */
+  onSwapTiles: (aId: string, bId: string) => void;
   /** The tile's owning profile: its own server in All mode (profileId set),
    *  the page's current profile in single mode (profileId undefined). */
   resolveOwnerProfile: (profileId: ProfileId | undefined) => Profile | null;
@@ -155,6 +160,7 @@ export function MontageGridSections({
   accessToken,
   isMonitorPinned,
   onPinToggle,
+  onSwapTiles,
   resolveOwnerProfile,
   resolveNewEventCount,
   resolveNewestEventAt,
@@ -165,6 +171,61 @@ export function MontageGridSections({
   forceViewMode,
 }: MontageGridSectionsProps) {
   const { t } = useTranslation();
+
+  // Click-to-swap (refs #631): in edit mode a tap selects a tile, a tap on a
+  // second tile swaps the two, and a tap on the selected one or Escape
+  // cancels. In edit mode react-grid-layout turns every press on a tile into
+  // a drag and keeps the pointer release to itself, so a tap is read as a
+  // drag that ended where it started, within a tap's travel. Keyboard users
+  // press Enter or Space, which arrives as a click with no pointer.
+  const [selectedTileId, setSelectedTileId] = useState<string | null>(null);
+  const pressRef = useRef<{ x: number; y: number } | null>(null);
+  if (!isEditMode && selectedTileId !== null) setSelectedTileId(null);
+
+  useEffect(() => {
+    if (!selectedTileId) return;
+    toast(t('montage.swap_hint'), { id: SWAP_HINT_TOAST_ID, duration: Infinity });
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSelectedTileId(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      toast.dismiss(SWAP_HINT_TOAST_ID);
+    };
+  }, [selectedTileId, t]);
+
+  const pickForSwap = (tileId: string) => {
+    if (isMonitorPinned(tileId)) return;
+    if (selectedTileId === null) {
+      setSelectedTileId(tileId);
+      return;
+    }
+    if (selectedTileId !== tileId) onSwapTiles(selectedTileId, tileId);
+    setSelectedTileId(null);
+  };
+
+  // The event is a touch event on touch screens, whatever the type says.
+  const pointOf = (e: MouseEvent | TouchEvent) => {
+    const point = 'changedTouches' in e ? e.changedTouches[0] : e;
+    return { x: point.clientX, y: point.clientY };
+  };
+
+  const handleDragStart: ItemCallback = (_layout, _oldItem, _newItem, _placeholder, e) => {
+    // A press on the tile's own controls (its menu) is theirs, not a pick.
+    const onControl = (e.target as HTMLElement).closest('button, a, input') !== null;
+    pressRef.current = onControl ? null : pointOf(e);
+  };
+
+  const handleDragStop: ItemCallback = (nextLayout, oldItem, newItem, _placeholder, e) => {
+    onDragStop(nextLayout, oldItem, newItem);
+    const press = pressRef.current;
+    pressRef.current = null;
+    if (!press || oldItem.x !== newItem.x || oldItem.y !== newItem.y) return;
+    const end = pointOf(e);
+    if (Math.hypot(end.x - press.x, end.y - press.y) > MONTAGE_GRID.swapTapSlopPx) return;
+    pickForSwap(newItem.i);
+  };
 
   // layout is one flat array covering every tile (single WrappedGridLayout in
   // the ungrouped case); grouped rendering slices it per profile so each
@@ -186,7 +247,8 @@ export function MontageGridSections({
     resizeHandles: ['se', 'sw', 'ne', 'nw'] as Array<'s' | 'w' | 'e' | 'n' | 'sw' | 'nw' | 'se' | 'ne'>,
     draggableCancel: '.pin-locked,.no-drag',
     onLayoutChange,
-    onDragStop,
+    onDragStart: handleDragStart,
+    onDragStop: handleDragStop,
     onResizeStop,
   };
 
@@ -195,6 +257,7 @@ export function MontageGridSections({
     const tileId = tileIdFor(item);
     const idx = globalIndexByTileId.get(tileId) ?? -1;
     const ownerProfile = resolveOwnerProfile(profileId);
+    const isSelected = isEditMode && selectedTileId === tileId;
     return (
       <div
         key={tileId}
@@ -205,12 +268,19 @@ export function MontageGridSections({
         )}
         role="button"
         aria-label={Monitor.Name}
+        aria-pressed={isEditMode ? isSelected : undefined}
         data-testid={`montage-monitor-${tileId}`}
-        tabIndex={isEditMode ? -1 : 0}
-        onClick={() => !isEditMode && navigate(
-          profileId ? `/all/monitors/${profileId}/${Monitor.Id}` : `/monitors/${Monitor.Id}`,
-          { state: { from: '/montage' } }
-        )}
+        tabIndex={0}
+        onClick={(e) => {
+          if (!isEditMode) {
+            navigate(
+              profileId ? `/all/monitors/${profileId}/${Monitor.Id}` : `/monitors/${Monitor.Id}`,
+              { state: { from: '/montage' } }
+            );
+          } else if (e.detail === 0) {
+            pickForSwap(tileId);
+          }
+        }}
         onKeyDown={handleKeyClick}
       >
         {/* The element viewport gating observes. It has to be INSIDE the grid
@@ -249,6 +319,12 @@ export function MontageGridSections({
             />
           </MontageTileErrorBoundary>
         </div>
+        {isSelected && (
+          <div
+            className="absolute inset-0 z-20 pointer-events-none border-4 border-primary"
+            data-testid="montage-swap-selected"
+          />
+        )}
       </div>
     );
   };

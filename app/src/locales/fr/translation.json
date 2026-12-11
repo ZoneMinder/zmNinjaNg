@@ -977,7 +977,8 @@
     "tile_error": "Erreur de tuile",
     "alarm_status": "Alarme sur {{monitor}}",
     "fixed_templates": "Modèles fixes",
-    "template_number": "Modèle {{number}}"
+    "template_number": "Modèle {{number}}",
+    "swap_hint": "Cliquez sur un autre moniteur pour échanger"
   },
   "notification_history": {
     "title": "Notifications",

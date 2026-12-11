@@ -593,3 +593,104 @@ describe('applyTemplate', () => {
     ]);
   });
 });
+
+// refs #631: click-to-swap in edit mode trades two tiles' places.
+describe('swapTiles', () => {
+  const profileId = 'swap-profile';
+  // Tile 2 is rotated, so it is taller than tile 1 at the same width.
+  const monitors = [makeMonitor('1'), makeMonitor('2', 'ROTATE_90'), makeMonitor('3')];
+
+  const renderSwap = (isEditMode = true) => {
+    useSettingsStore.setState({ profileSettings: {} });
+    useSettingsStore.getState().updateMontageGroupLayout(profileId, 'A', {
+      gridCols: 3,
+      workingLayout: [
+        { i: '1', x: 0, y: 0, w: 2 * COL_SUBDIVISION, h: 10 },
+        { i: '2', x: 2 * COL_SUBDIVISION, y: 0, w: COL_SUBDIVISION, h: 10 },
+        { i: '3', x: 0, y: 400, w: COL_SUBDIVISION, h: 10 },
+      ],
+    });
+    type HookProps = Parameters<typeof useMontageGrid>[0];
+    const { result } = renderHook(
+      (props: HookProps) => useMontageGrid(props),
+      {
+        initialProps: {
+          monitors,
+          profileId: asProfileId(profileId),
+          settings: useSettingsStore.getState().getProfileSettings(profileId),
+          isEditMode,
+          groupKey: 'A',
+        },
+      }
+    );
+    act(() => { result.current.handleWidthChange(1200); });
+    return result;
+  };
+
+  const storedLayout = () =>
+    useSettingsStore.getState().getProfileSettings(profileId).montageByGroup.A.workingLayout;
+  const rect = (item: Layout) => ({ x: item.x, y: item.y, w: item.w });
+
+  it('trades the two tiles places, sizes each to its own camera, and persists', () => {
+    const result = renderSwap();
+    const [one, two] = result.current.layout;
+
+    act(() => { result.current.swapTiles('1', '2'); });
+    const byId = new Map(result.current.layout.map((item) => [item.i, item]));
+
+    expect(rect(byId.get('1')!)).toEqual(rect(two));
+    expect(rect(byId.get('2')!)).toEqual(rect(one));
+    // The rotated camera, now two columns wide, is taller than it was.
+    expect(byId.get('2')!.h).toBeGreaterThan(two.h);
+    expect(storedLayout()).toEqual(result.current.layout);
+  });
+
+  it('refuses to move a pinned tile', () => {
+    const result = renderSwap();
+    const before = result.current.layout;
+    act(() => { result.current.togglePinMonitor('2'); });
+    act(() => { result.current.swapTiles('1', '2'); });
+
+    expect(result.current.layout).toEqual(before);
+    expect(storedLayout()[0].h).toBe(10);
+  });
+
+  it('does nothing outside edit mode', () => {
+    const result = renderSwap(false);
+    const before = result.current.layout;
+    act(() => { result.current.swapTiles('1', '3'); });
+    expect(result.current.layout).toEqual(before);
+  });
+});
+
+// A click on a tile in edit mode starts and stops an RGL drag without moving
+// anything; that must not write RGL's compacted layout over the stored one.
+describe('handleDragStop without movement', () => {
+  it('persists nothing when the tile ends where it started', () => {
+    const profileId = 'click-profile';
+    const stored: Layout[] = [
+      { i: '1', x: 0, y: 0, w: COL_SUBDIVISION, h: 10 },
+      { i: '2', x: 0, y: 900, w: COL_SUBDIVISION, h: 10 },
+    ];
+    useSettingsStore.setState({ profileSettings: {} });
+    useSettingsStore.getState().updateMontageGroupLayout(profileId, 'A', { gridCols: 1, workingLayout: stored });
+    type HookProps = Parameters<typeof useMontageGrid>[0];
+    const { result } = renderHook(
+      (props: HookProps) => useMontageGrid(props),
+      {
+        initialProps: {
+          monitors: [makeMonitor('1'), makeMonitor('2')],
+          profileId: asProfileId(profileId),
+          settings: useSettingsStore.getState().getProfileSettings(profileId),
+          isEditMode: true,
+          groupKey: 'A',
+        },
+      }
+    );
+    const compacted = [stored[0], { ...stored[1], y: 10 }];
+
+    act(() => { result.current.handleDragStop(compacted, stored[0], stored[0]); });
+
+    expect(useSettingsStore.getState().getProfileSettings(profileId).montageByGroup.A.workingLayout).toEqual(stored);
+  });
+});

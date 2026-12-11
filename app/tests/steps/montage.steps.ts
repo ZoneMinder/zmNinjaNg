@@ -418,3 +418,36 @@ Then('the layout menu should offer Save layout', async ({ page }) => {
   await page.keyboard.press('Escape');
   await expect(save).toBeHidden({ timeout: testConfig.timeouts.element });
 });
+
+// --- Click-to-swap (edit mode) ---
+
+type TileBox = { id: string; x: number; y: number; width: number };
+let tilesBeforeSwap: TileBox[] = [];
+
+const readTileBoxes = (page: Page): Promise<TileBox[]> =>
+  montageTiles(page).evaluateAll((tiles) =>
+    tiles.map((tile) => {
+      const box = tile.getBoundingClientRect();
+      return { id: tile.getAttribute('data-testid') ?? '', x: box.x, y: box.y, width: box.width };
+    })
+  );
+
+When('I click the first two montage tiles one after the other', async ({ page }) => {
+  tilesBeforeSwap = await readTileBoxes(page);
+  const [first, second] = [montageTiles(page).nth(0), montageTiles(page).nth(1)];
+  await first.click();
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await second.click();
+  await expect(first).toHaveAttribute('aria-pressed', 'false');
+});
+
+Then('the first two montage tiles should have swapped places', async ({ page }) => {
+  const [a, b] = tilesBeforeSwap;
+  await expect
+    .poll(async () => {
+      const [nowA, nowB] = await readTileBoxes(page);
+      return { a: [nowA.x, nowA.width], b: [nowB.x, nowB.width] };
+    }, { timeout: testConfig.timeouts.element })
+    .toEqual({ a: [b.x, b.width], b: [a.x, a.width] });
+});
+

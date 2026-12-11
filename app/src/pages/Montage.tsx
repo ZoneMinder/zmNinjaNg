@@ -311,6 +311,7 @@ export default function Montage() {
     handleWidthChange,
     togglePinMonitor,
     isMonitorPinned,
+    swapTiles,
   } = useMontageGrid({
     monitors: cappedMonitors,
     profileId: currentProfileId,
@@ -772,6 +773,7 @@ export default function Montage() {
             accessToken={accessToken}
             isMonitorPinned={isMonitorPinned}
             onPinToggle={togglePinMonitor}
+            onSwapTiles={swapTiles}
             resolveOwnerProfile={resolveOwnerProfile}
             resolveNewEventCount={resolveNewEventCount}
             resolveNewestEventAt={resolveNewestEventAt}
