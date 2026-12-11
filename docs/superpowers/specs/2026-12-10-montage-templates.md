@@ -1,20 +1,23 @@
-# Montage template layouts
+# Montage fixed templates and click-to-swap
 
 ## Why
 
 The montage grid is free-form: every tile is dragged and resized by hand, and
 each layout the user wants has to be built from scratch. For the common case
-of "one big camera plus a ring of small ones" that is a lot of work for a
-result the app could produce itself (#631).
+of "one big monitor plus a ring of small ones" that is a lot of work for a
+result the app could produce itself (#631). Rearranging an existing layout
+has the same cost: putting a different monitor in the big tile takes two
+drags and two resizes.
 
 ## What
 
-A set of built-in template layouts on the montage page. A template is a fixed
-grid of camera slots. The user picks one from the toolbar's Layout menu,
-assigns a camera to each slot (one at a time, or every empty slot at once),
-and can swap two slots by dragging one onto the other. Picking a column count
-or a saved layout from the same menu returns to the free-form montage with
-that choice applied.
+- Fourteen fixed templates in the toolbar's Layout menu, after the saved
+  layouts. Picking one writes an ordinary free-form layout in the template's
+  shape. Nothing about the page changes mode: edit, drag, resize, Fill
+  Width, Save layout, saved layouts, paging, the All-mode stream cap,
+  viewport gating and server sections work on it as on any layout.
+- Click-to-swap in edit mode, in any free-form layout: tap a tile, tap
+  another, and the two trade places.
 
 ## How
 
@@ -27,83 +30,65 @@ short id (`t1` ... `t14`) to a `TemplateConfig`:
 interface TemplateConfig {
   cols: number;
   rows: number;
-  cells: TemplateCell[]; // { i, x, y, w, h } in grid units, larger slots first
+  cells: TemplateCell[]; // { i, x, y, w, h } in template units, big cells first
 }
 ```
 
-Each cell says where it sits and how many grid units it spans.
+`TemplateIcon` draws the cells as the menu thumbnail. `templateItems` turns
+a template and a list of tile ids into grid items.
 
-### State
+### Applying a template
 
-Two keys on each montage group bucket (`MontageGroupLayout` in
-`stores/settings.ts`), so a template and its cameras are kept per group like
-the free-form layout:
+`useMontageGrid` gains `applyTemplate(config)`:
 
-- `activeTemplate: string | null`
-- `templateSlots: Record<templateId, Record<slotId, tileId>>`
+- Display columns become `config.cols`, so one template unit is one display
+  column (`COL_SUBDIVISION` grid columns).
+- Monitors take the cells in montage order (the order the grid already uses
+  for its tiles), cell `i` for monitor `i`, so the big cell gets the first
+  monitor. With fewer monitors than cells the last cells are absent.
+- A cell's `x` and `w` come from the template. Its `y` is the template row
+  times the height of a one-unit tile, so vertical compaction packs the
+  tiles in the template's order. `recalcHeights` sets each height from the
+  monitor's aspect, as in the column grid, and the page scrolls. Mixed aspect
+  ratios make the shape approximate.
+- Monitors past the last cell get default one-column tiles below the
+  template. Monitors added later land the same way, through the existing
+  monitor-list effect.
+- The result persists like a column preset (`gridCols` and
+  `workingLayout`), and the page clears `activeLayoutName`.
 
-The tile id is `tileIdFor(item)`: the bare monitor id in single mode,
-`profileId:monitorId` in All mode, the same key `hiddenMonitorIds` and the
-free-form layout use. Each template has its own slot map, so a pick in one
-never changes another. Settings v14 fills both keys into buckets stored
-before templates existed. `slotsFor` in `templateSlots.ts` reads a missing
-map, or a value that is not an object, as empty.
+The menu shows no active or checked state for templates, since a template is
+a one-shot starting layout. Save layout stays in the menu.
 
-### Tile pipeline
+### Click-to-swap
 
-`useMontageTemplate` (beside `useMontageGrid`) resolves the active template
-(an unknown id reads as none) and, while one is on, `Montage.tsx` feeds paging the visible tiles its slots name, in slot order,
-instead of every visible tile (`templateTiles`). Paging is off for templates.
-From there the slotted tiles go through the same All-mode stream budget,
-new-event fan-out and viewport gating as free-form tiles. A slot whose camera
-is hidden, outside the group filter, skipped as offline, or past the stream
-budget has no tile and renders empty.
+`MontageGridSections` keeps the selected tile. In edit mode a tap selects a
+tile (a ring, `aria-pressed`, and a "Click another monitor to swap" toast),
+a tap on a second tile calls `swapTiles(a, b)`, and a tap on the selected
+tile or Escape cancels. Leaving edit mode clears the selection. Tiles stay
+focusable in edit mode, and Enter or Space picks the same way.
 
-`MontageGridSections` renders `TemplateGrid` instead of react-grid-layout, and
-each filled slot through the same `renderTile` as the free-form grid. The
-optional second argument adds what only a slot tile has: Change camera in the
-tile menu, the edit-mode drag handle (`TemplateDragHandle`, passed through
-MontageMonitor's `titleIcon` header slot), and no pin.
+In edit mode react-grid-layout starts a drag on every press and keeps the
+release, and on touch it cancels the click. A tap is therefore read from the
+grid's `onDragStart` and `onDragStop`: a drag that ended in its starting
+cell within `MONTAGE_GRID.swapTapSlopPx` (8 px) of where it started. A press
+on the tile's own controls is not a pick.
 
-### Free-form layout
+`swapTiles` swaps `x`, `y` and `w`, recomputes both heights from their
+monitors, and persists like a drag. Pinned tiles cannot be picked or swapped.
+`handleDragStop` returns early when the tile ends where it started, so a tap
+does not also write the grid's compacted layout.
 
-`useMontageGrid` takes `activeTemplate`. While it is set, the restore and
-monitor-list effects, the width handler and the header-height effect leave
-`layout` alone, since `monitors` then holds only the slotted tiles. The
-restore effect re-runs when the template is turned off and rebuilds the
-layout from `workingLayout` at the current width.
+## Tests
 
-The column presets and saved layouts rebuild `workingLayout` from the tiles
-the grid hook holds, which in a template are only the slotted ones. Picking
-one while a template is on goes through `useLayoutChoice`: it keeps the
-choice in a ref, turns the template off, and applies the choice from the
-effect that sees the template off, when the grid hook has every tile again.
-Save layout and Fill Width are hidden while a template is on.
-
-### Rendering
-
-`TemplateGrid` lays the template's cells out with CSS Grid over `1fr` tracks,
-one `span` per cell, filling the page below the toolbar (the page does not
-scroll in template mode). An empty slot is a button that opens the picker.
-Dropping a dragged tile's slot id (`TEMPLATE_SLOT_DRAG_TYPE`) on another
-slot swaps the two (`swapSlots`).
-
-### Pickers
-
-`GridLayoutControls` (the Layout menu) lists the templates after the saved
-layouts: a `DropdownMenuRadioGroup` on desktop, `aria-pressed` buttons in the
-phone sheet. Each shows its number and a `TemplateIcon` generated from the
-same `cells`, and is named "Template N" for screen readers. The menu's button
-reads "Template N" while one is on, and no column preset shows as pressed.
-
-`TemplateSlotPicker` is a `ui/dialog` listing the page's visible tiles,
-grouped by server in All mode. Tiles already in another slot of the template
-are disabled. "Autofill rest", above the camera list, writes `fillEmptySlots` in one go: slots
-whose camera shows are kept; every slot that renders empty (no tile, or a
-tile that isn't a candidate) gets, in cell order, the next candidate not
-already in a slot, sorted by server name, server id, then monitor id as a
-number. Leftover cameras stay out; leftover slots stay empty. Its content
-stops `pointerdown` propagation: it renders inside
-the pinch-zoom container, React carries portal events up the component tree,
-and on a touchscreen device use-gesture's pinch handler captures the pointer
-on every pointerdown it receives.
+- `useMontageGrid.test.ts`: template layout math (cell positions, big tile
+  height, extra monitors below, fewer monitors than cells), swap (places
+  traded, heights per monitor, persisted, pinned refused, inert outside edit
+  mode), and a drag that moved nothing writes nothing.
+- `GridLayoutControls.test.tsx`: templates in the dropdown and the phone
+  sheet apply the picked config and close the menu; Save layout is offered.
+- `Montage.test.tsx`: the page clears the active layout name on a template;
+  tap, keyboard, Escape and moved-press cases for click-to-swap.
+- `montage.feature`: pick template 1, the first tile is about three times as
+  wide as the second, Save layout is offered, and two clicks in edit mode
+  swap the first two tiles.

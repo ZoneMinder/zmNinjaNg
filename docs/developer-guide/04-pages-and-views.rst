@@ -425,59 +425,41 @@ rebuilds the default layout for the stored ``gridCols`` and persists it,
 replacing the stale coordinates. The column-count setting is kept; a custom
 tile arrangement is rebuilt once.
 
-Templates
-~~~~~~~~~
+Fixed templates
+~~~~~~~~~~~~~~~
 
-A template (refs #631) replaces the free-form grid with a fixed set of slots.
-``TEMPLATES`` in ``src/components/montage/templates.ts`` lists each one's
-``cols``, ``rows`` and ``cells`` in grid units, larger slots first. The group
-bucket holds ``activeTemplate`` and ``templateSlots``, a map per template from
-slot id to tile id (``tileIdFor``: bare monitor id in single mode,
-``profileId:monitorId`` while aggregating). The helpers in
-``templateSlots.ts`` (``slotsFor``, ``pickSlot``, ``swapSlots``,
-``templateTiles``, ``fillEmptySlots``) are pure functions with their own unit
-tests.
+A fixed template (refs #631) is a starting layout for the grid above, not a
+mode. ``TEMPLATES`` in ``src/components/montage/templates.ts`` lists each
+one's ``cols``, ``rows`` and ``cells`` in template units, big cells first,
+and ``TemplateIcon`` draws the same cells as the Layout menu's thumbnails.
 
-Template tiles use the free-form tile path rather than a second one. While a
-template is on, ``useMontageTemplate`` gives ``Montage.tsx`` only the visible
-tiles its slots name (``templateTiles``) to page, with paging off, so the stream budget, new-event
-counts and viewport gating above apply unchanged. ``MontageGridSections``
-then renders ``TemplateGrid`` (CSS Grid over ``1fr`` tracks) and puts each
-slot's tile through the same ``renderTile``, whose optional second argument
-adds the tile menu's ``onChangeCamera`` item, the edit-mode
-``TemplateDragHandle`` and no pin. A slot whose monitor did not survive that
-path renders empty.
+Picking one in ``GridLayoutControls`` calls ``applyTemplate(config)`` on
+``useMontageGrid``, through ``handleApplyTemplate`` in ``Montage.tsx``, which
+also clears ``activeLayoutName``. The hook gives the grid ``config.cols``
+display columns, so a template unit is ``COL_SUBDIVISION`` grid columns wide.
+``templateItems`` places the first monitors in the cells, in montage order.
+A cell's ``y`` is its template row times the height of a one-unit tile from
+the default builder. Vertical compaction packs the tiles from those starting
+points, so the order of the ``y`` values matters more than their size.
+``recalcHeights`` then sizes each tile from its monitor's aspect. Monitors
+past the last cell come from ``buildDefaultLayout``, shifted below the
+template's bottom row. The hook persists ``gridCols`` and ``workingLayout``
+like ``handleApplyGridLayout`` does, and from then on the layout is like any
+other.
 
-``useMontageGrid`` takes ``activeTemplate`` and leaves ``layout`` alone while
-it is set, because ``monitors`` then holds only the slotted tiles; turning
-the template off re-runs the restore effect.
-
-Templates are picked in ``GridLayoutControls``, the same Layout menu as the
-column presets and saved layouts, and picking one of those is how a template
-is left. Both rebuild ``workingLayout`` from the tiles the grid hook holds,
-which in a template are only the slotted ones, so applying them in the same
-tick as turning the template off would persist a layout missing every other
-tile. ``useLayoutChoice`` (in ``useMontageTemplate.ts``) keeps the choice in a
-ref, turns the template off, and applies it from the effect that sees
-``activeTemplate`` null, with that render's handlers. Save layout and Fill
-Width are hidden in template mode.
-
-The slot picker (``TemplateSlotPicker``) is a ``ui/dialog``. Radix renders
-dialog content in a portal, a DOM node outside the component's parent, but
-React still bubbles its events up the component tree. The picker sits inside
-the montage's pinch-zoom container, and on a touchscreen device use-gesture's
-pinch handler calls ``setPointerCapture`` on every ``pointerdown`` it gets,
-so the dialog content stops ``pointerdown`` from propagating. Its Autofill
-rest button, above the list, writes ``fillEmptySlots``: every slot that renders empty, in
-cell order, gets the next monitor not already in a slot, ordered by server
-then numeric monitor id.
-
-Toolbar toggle
-~~~~~~~~~~~~~~
-
-An eye-toggle button shows and hides the toolbar (group filter, grid
-controls, fit selector, refresh, edit, fullscreen). Stored per profile in
-``settings.montageShowToolbar``. i18n key: ``montage.toggle_toolbar``.
+Edit mode's click-to-swap lives in ``MontageGridSections`` (the selection)
+and ``swapTiles(aId, bId)`` on the hook (the write). In edit mode
+react-grid-layout starts a drag on every press on a tile and keeps the
+pointer release, and on touch it also cancels the click that would follow.
+So a tap is read from the grid's own ``onDragStart`` and ``onDragStop``: a
+drag that ended in the cell it started in, within
+``MONTAGE_GRID.swapTapSlopPx`` of where it started. A keyboard Enter or
+Space arrives as a click with ``detail`` 0 and picks the same way.
+``swapTiles`` swaps ``x``, ``y`` and ``w``, recomputes both heights and
+persists like a drag. It refuses pinned tiles. Because a tap is also a drag
+that moved nothing, ``handleDragStop`` returns early when the tile ends where
+it started; otherwise every tap would write the grid's compacted layout over
+the stored one.
 
 Keeping aggregation affordable
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

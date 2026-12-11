@@ -43,7 +43,6 @@ export default [
     },
     settleMs: 5000,
   },
-  // Templates last: picking one stays on for the rest of the run.
   {
     name: 'layout-menu',
     open: async (page, go) => {
@@ -52,18 +51,5 @@ export default [
     },
     crop: (page) => page.getByRole('dialog'),
     settleMs: 1000,
-  },
-  {
-    name: 'slot-picker',
-    open: async (page, go) => {
-      // Close the Layout sheet the shot before left open.
-      await page.keyboard.press('Escape');
-      await montage(page, go);
-      await page.getByTestId('montage-layout-trigger').click();
-      await page.getByTestId('montage-template-option-t1').click();
-      await page.getByTestId('montage-template-slot-empty-big').click();
-    },
-    crop: (page) => page.getByTestId('template-slot-picker'),
-    settleMs: 3000,
   },
 ];
