@@ -5,14 +5,14 @@
 The montage grid is free-form: every tile is dragged and resized by hand, and
 each layout the user wants has to be built from scratch. For the common case
 of "one big camera plus a ring of small ones" that is a lot of work for a
-result the app could produce itself.
+result the app could produce itself (#631).
 
 ## What
 
-Add a set of built-in template layouts to the montage page. A template is a
-fixed grid of camera slots. The user picks one from a dropdown in the toolbar,
+A set of built-in template layouts on the montage page. A template is a fixed
+grid of camera slots. The user picks one from a dropdown in the toolbar,
 assigns a camera to each slot, and can swap two slots by dragging one onto the
-other. A "No template" item returns to the normal free-form montage.
+other. "No template" returns to the free-form montage, unchanged.
 
 ## How
 
@@ -25,42 +25,73 @@ short id (`t1` ... `t14`) to a `TemplateConfig`:
 interface TemplateConfig {
   cols: number;
   rows: number;
-  position: TemplatePosition; // informational
-  cells: TemplateCell[];      // { i, x, y, w, h } in grid units
+  cells: TemplateCell[]; // { i, x, y, w, h } in grid units, larger slots first
 }
 ```
 
-The coordinates are explicit: each cell says where it sits and how many grid
-units it spans. `buildTemplateLayout` is a one-line copy of `cells` to
-`Layout[]`. This replaced the earlier arithmetic that only worked for a ring
-around a top-left big camera.
+Each cell says where it sits and how many grid units it spans.
+
+### State
+
+Two keys on each montage group bucket (`MontageGroupLayout` in
+`stores/settings.ts`), so a template and its cameras are kept per group like
+the free-form layout:
+
+- `activeTemplate: string | null`
+- `templateSlots: Record<templateId, Record<slotId, tileId>>`
+
+The tile id is `tileIdFor(item)`: the bare monitor id in single mode,
+`profileId:monitorId` in All mode, the same key `hiddenMonitorIds` and the
+free-form layout use. Each template has its own slot map, so a pick in one
+never changes another. Settings v14 fills both keys into buckets stored
+before templates existed. `slotsFor` in `templateSlots.ts` reads a missing
+map, or a value that is not an object, as empty.
+
+### Tile pipeline
+
+`Montage.tsx` resolves the active template (an unknown id reads as none) and,
+while one is on, feeds paging the visible tiles its slots name, in slot order,
+instead of every visible tile (`templateTiles`). Paging is off for templates.
+From there the slotted tiles go through the same All-mode stream budget,
+new-event fan-out and viewport gating as free-form tiles. A slot whose camera
+is hidden, outside the group filter, skipped as offline, or past the stream
+budget has no tile and renders empty.
+
+`MontageGridSections` renders `TemplateGrid` instead of react-grid-layout, and
+each filled slot through the same `renderTile` as the free-form grid. The
+optional second argument adds what only a slot tile has: Change camera in the
+tile menu, the edit-mode drag handle (`TemplateDragHandle`, passed through
+MontageMonitor's `titleIcon` header slot), and no pin.
+
+### Free-form layout
+
+`useMontageGrid` takes `activeTemplate`. While it is set, the restore and
+monitor-list effects, the width handler and the header-height effect leave
+`layout` alone, since `monitors` then holds only the slotted tiles. The
+restore effect re-runs when the template is turned off and rebuilds the
+layout from `workingLayout` at the current width.
+
+The column presets, saved layouts and Fill Width rebuild `workingLayout` from
+the tiles on screen, so the toolbar hides them while a template is on.
 
 ### Rendering
 
-`TemplateGrid` lays the cells out with CSS Grid (`gridTemplateColumns` and
-`gridTemplateRows` over `1fr` tracks, one `span` per cell), so every cell
-scales proportionally when the container is resized.
+`TemplateGrid` lays the template's cells out with CSS Grid over `1fr` tracks,
+one `span` per cell, filling the page below the toolbar (the page does not
+scroll in template mode). An empty slot is a button that opens the picker.
+Dropping a dragged tile's slot id (`TEMPLATE_SLOT_DRAG_TYPE`) on another
+slot swaps the two (`swapSlots`).
 
-### Picking a template
+### Pickers
 
-`TemplatePicker` is a Radix `DropdownMenu` attached to the existing
-"Templates" toolbar button. Each item shows the template id and a small
-`TemplateIcon`, which is generated from the same `cells` array (so it cannot
-drift from the real layout). The first item, "No template", calls
-`onSelect(null)`.
+`TemplatePicker` is a `DropdownMenu` with a `DropdownMenuRadioGroup`: "No
+template" plus one radio item per template, each showing its number and a
+`TemplateIcon` generated from the same `cells`, and named "Template N" for
+screen readers.
 
-### Interaction
-
-- Clicking a slot with a camera opens that monitor, the same as clicking a
-  tile in the normal montage. An empty slot opens the camera picker.
-- In edit mode, dragging a tile's header onto another slot swaps the two
-  cameras.
-- The "..." menu on a tile in a slot offers "Change camera".
-- Hidden cameras are filtered out of the slot picker and do not render in a
-  slot.
-
-### Compatibility
-
-The normal (non-template) montage is untouched: it still uses the free-form
-react-grid-layout, still renders every monitor, and still respects the
-saved layouts. The template is an opt-in mode on top of it.
+`TemplateSlotPicker` is a `ui/dialog` listing the page's visible tiles,
+grouped by server in All mode. Tiles already in another slot of the template
+are disabled. Its content stops `pointerdown` propagation: it renders inside
+the pinch-zoom container, React carries portal events up the component tree,
+and on a touchscreen device use-gesture's pinch handler captures the pointer
+on every pointerdown it receives.

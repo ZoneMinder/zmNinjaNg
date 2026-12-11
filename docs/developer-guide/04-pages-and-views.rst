@@ -425,6 +425,40 @@ rebuilds the default layout for the stored ``gridCols`` and persists it,
 replacing the stale coordinates. The column-count setting is kept; a custom
 tile arrangement is rebuilt once.
 
+Templates
+~~~~~~~~~
+
+A template (refs #631) replaces the free-form grid with a fixed set of slots.
+``TEMPLATES`` in ``src/components/montage/templates.ts`` lists each one's
+``cols``, ``rows`` and ``cells`` in grid units, larger slots first. The group
+bucket holds ``activeTemplate`` and ``templateSlots``, a map per template from
+slot id to tile id (``tileIdFor``: bare monitor id in single mode,
+``profileId:monitorId`` while aggregating). The helpers in
+``templateSlots.ts`` (``slotsFor``, ``pickSlot``, ``swapSlots``,
+``templateTiles``) are pure functions with their own unit tests.
+
+Template tiles use the free-form tile path rather than a second one. While a
+template is on, ``Montage.tsx`` hands paging only the visible tiles its slots
+name (``templateTiles``), with paging off, so the stream budget, new-event
+counts and viewport gating above apply unchanged. ``MontageGridSections``
+then renders ``TemplateGrid`` (CSS Grid over ``1fr`` tracks) and puts each
+slot's tile through the same ``renderTile``, whose optional second argument
+adds Change camera, the edit-mode ``TemplateDragHandle`` and no pin. A slot
+whose camera did not survive that path renders empty.
+
+``useMontageGrid`` takes ``activeTemplate`` and leaves ``layout`` alone while
+it is set, because ``monitors`` then holds only the slotted tiles; turning
+the template off re-runs the restore effect. The column presets, saved
+layouts and Fill Width write ``workingLayout`` from the tiles on screen, so
+the toolbar hides them in template mode.
+
+The slot picker (``TemplateSlotPicker``) is a ``ui/dialog``. Radix renders
+dialog content in a portal, a DOM node outside the component's parent, but
+React still bubbles its events up the component tree. The picker sits inside
+the montage's pinch-zoom container, and on a touchscreen device use-gesture's
+pinch handler calls ``setPointerCapture`` on every ``pointerdown`` it gets,
+so the dialog content stops ``pointerdown`` from propagating.
+
 Toolbar toggle
 ~~~~~~~~~~~~~~
 

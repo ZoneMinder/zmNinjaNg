@@ -17,7 +17,7 @@ On a computer, hovering a tile can open an enlarged live preview, the same one t
 ```{figure} ../_static/img/screens/montage/toolbar.jpg
 :align: center
 :width: 360px
-:alt: The Montage toolbar on a phone: group filter, column presets, Edit Layout, Fullscreen, Refresh and the more menu
+:alt: The Montage toolbar on a phone: group filter, column presets, Templates, Edit Layout, Fullscreen, Refresh and the more menu
 
 The Montage toolbar
 ```
@@ -26,6 +26,7 @@ The toolbar appears above the grid. You can hide or show it using the eye icon i
 
 - **Group filter**: narrow the grid to cameras in a specific ZoneMinder group
 - **Column presets**: set the number of columns (1, 2, 3, 4, 6, 8) or apply a saved layout
+- **Templates**: switch to a fixed layout of camera slots (see [Templates](#templates))
 - **Fit**: choose whether feeds crop to fill each cell (Cover) or scale to fit without cropping (Fit)
 - **Refresh**: manually reload all feeds
 - **Edit Layout**: enter edit mode to drag and resize cells
@@ -60,40 +61,40 @@ servers with a camera on the same ID keep separate cells.
 
 ## Templates
 
-```{figure} ../_static/img/screens/montage/template-picker.png
+```{figure} ../_static/img/screens/montage/template-picker.jpg
 :align: right
 :width: 240px
-:alt: The template picker open in the montage toolbar: a grid of numbered thumbnail icons, with "No template" on top
+:alt: The Templates menu open: No template at the top, then fourteen numbered thumbnails of the layouts
 
-The template picker
+The Templates menu
 ```
 
-Instead of arranging every tile by hand, pick a fixed layout from the
-**Templates** dropdown in the toolbar. Each template is a grid of camera slots
-in a fixed arrangement: one or more large cameras and the rest small, at
-positions the template defines. Fourteen layouts are built in, each shown as a
-small thumbnail in the picker. The first entry, **No template**, returns to the
-normal free-form montage without losing the layout you built there.
+The **Templates** menu in the toolbar swaps the free-form grid for a fixed
+layout of camera slots: one or two large slots with smaller ones around
+them. There are fourteen, each shown as a thumbnail of its shape. **No
+template** at the top goes back to the free-form grid, laid out exactly as
+you left it.
 
-Pick a template, then fill its slots:
+To put a camera in a slot, click the empty slot and pick one from the list.
+While aggregating, the list is grouped by server. A camera already in
+another slot of the same template is greyed out, and picking the slot's
+current camera again empties the slot. To change the camera in a filled
+slot, use **Change camera** in the tile's ⋮ menu. In Edit Mode, drag a
+tile by the grip in its header onto another slot to swap the two cameras.
 
-- **Click an empty slot** to open the camera picker and choose a camera for it.
-  A slot holds one camera, so cameras already used in the current template are
-  greyed out in the list.
-- **Drag a tile by its header** onto another slot to swap the two cameras.
-- **Use the ⋮ menu on a tile** and choose **Change camera** to replace the
-  camera in that slot.
+Each template remembers its own cameras, so filling slots in one template
+leaves the others as they were. The template you're using and its cameras
+are kept per group, the same as the free-form layout.
 
-Hidden cameras stay hidden in templates too: they are removed from the camera
-picker and do not render in a slot. The same **Show monitors** list from the
-⋮ menu controls which cameras are available.
+A slot stays empty while its camera is hidden in **Show monitors**, outside
+the current group filter, or left out by **Skip offline monitors**, and
+fills again when the camera comes back. While aggregating, the limit on open
+tiles covers slots too, shared between servers the same way as in the
+free-form grid; a slot past the limit stays empty and the overflow notice
+shows.
 
-A template keeps its own slot assignments, so switching between templates does
-not overwrite the cameras you placed in another one. The free-form layout you
-had before is untouched, so **No template** returns to it exactly as it was.
-
-Templates are drawn with CSS Grid inside the normal scroll container, so they
-resize with the window like any other montage.
+Column presets, saved layouts and **Fill Width** apply to the free-form
+grid, so they're hidden while a template is on.
 
 ## Edit Mode
 

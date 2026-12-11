@@ -25,6 +25,15 @@ export default [
     settleMs: 1000,
   },
   {
+    name: 'template-picker',
+    open: async (page, go) => {
+      await montage(page, go);
+      await page.getByTestId('montage-template-toggle').click();
+    },
+    crop: (page) => page.getByTestId('montage-template-menu'),
+    settleMs: 1000,
+  },
+  {
     name: 'fullscreen',
     open: async (page, go) => {
       await montage(page, go);
