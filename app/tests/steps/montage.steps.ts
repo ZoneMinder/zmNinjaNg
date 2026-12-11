@@ -382,3 +382,36 @@ Then('the info popover should show a resolution and the capture settings', async
   }
 });
 
+
+// --- Template picker ---
+
+const templatePickerTrigger = (page: Page) => page.getByTestId('montage-template-toggle');
+const templateMenu = (page: Page) => page.getByTestId('montage-template-menu');
+const templateGrid = (page: Page) => page.getByTestId('montage-template-grid');
+
+When('I open the montage template picker', async ({ page }) => {
+  await templatePickerTrigger(page).click();
+  await expect(templateMenu(page)).toBeVisible({ timeout: testConfig.timeouts.element });
+});
+
+When('I pick the montage template {string}', async ({ page }, templateId: string) => {
+  await page.getByTestId(`montage-template-option-${templateId}`).click();
+  await expect(templateMenu(page)).toBeHidden({ timeout: testConfig.timeouts.element });
+});
+
+When('I pick {string}', async ({ page }, label: string) => {
+  if (label === 'No template') {
+    await page.getByTestId('montage-template-option-none').click();
+  } else {
+    await page.getByTestId(`montage-template-option-${label}`).click();
+  }
+  await expect(templateMenu(page)).toBeHidden({ timeout: testConfig.timeouts.element });
+});
+
+Then('the montage template grid should be visible', async ({ page }) => {
+  await expect(templateGrid(page)).toBeVisible({ timeout: testConfig.timeouts.element });
+});
+
+Then('the montage template grid should not be visible', async ({ page }) => {
+  await expect(templateGrid(page)).toBeHidden({ timeout: testConfig.timeouts.element });
+});

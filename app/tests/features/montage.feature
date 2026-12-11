@@ -122,3 +122,15 @@ Feature: Montage Live Grid
     And a montage tile should show the new-events badge
     When I click the events button on a badged montage tile
     Then the events page should open filtered to that monitor since the watermark
+
+  @web
+  Scenario: Pick a template and return to No template
+    Then I should see at least 1 monitor in montage grid
+    When I open the montage template picker
+    And I pick the montage template "t1"
+    Then the montage template grid should be visible
+    When I open the montage template picker
+    And I pick "No template"
+    Then the montage template grid should not be visible
+    And I should see at least 1 monitor in montage grid
+    
