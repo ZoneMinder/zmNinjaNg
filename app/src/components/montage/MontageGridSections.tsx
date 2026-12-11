@@ -35,6 +35,7 @@ import { TEMPLATES } from './templates';
 import { TemplateSlotPicker } from './TemplateSlotPicker';
 import { monitorCacheKey } from '../../stores/monitors';
 import type { MonitorRef } from '../../stores/dashboard';
+import { swapSlots, pickSlot, otherPicksForSlot } from './templateSlots';
 
 const WrappedGridLayout = WidthProvider(GridLayout);
 
@@ -219,49 +220,24 @@ export function MontageGridSections({
   const currentTemplateCells = activeTemplate ? TEMPLATES[activeTemplate]?.cells ?? [] : [];
   const currentSlotIds = new Set(currentTemplateCells.map((c) => c.i));
 
-  const otherPicks = Object.entries(templateSlots ?? {})
-    .filter(([slotId]) => slotId !== pickingSlotId)
-    .filter(([slotId]) => currentSlotIds.has(slotId))
-    .map(([, cacheKey]) => {
-      const idx = cacheKey.indexOf(':');
-      return idx === -1
-        ? { profileId: (scopeId ?? '') as MonitorRef['profileId'], monitorId: cacheKey }
-        : {
-            profileId: cacheKey.slice(0, idx) as MonitorRef['profileId'],
-            monitorId: cacheKey.slice(idx + 1),
-          };
-    })
-    .filter((ref) => !hiddenMonitorIds.includes(ref.monitorId));
-
+  const otherPicks = otherPicksForSlot(
+    templateSlots ?? {},
+    pickingSlotId ?? '',
+    currentSlotIds,
+    hiddenMonitorIds,
+    scopeId,
+  );
+  
   const handleSwapSlots = (fromSlotId: string, toSlotId: string) => {
-    const fromKey = templateSlots?.[fromSlotId];
-    const toKey = templateSlots?.[toSlotId];
-    const next = { ...(templateSlots ?? {}) };
-    if (toKey) {
-      next[fromSlotId] = toKey;
-    } else {
-      delete next[fromSlotId];
-    }
-    if (fromKey) {
-      next[toSlotId] = fromKey;
-    } else {
-      delete next[toSlotId];
-    }
-    onTemplateSlotsChange?.(next);
+    onTemplateSlotsChange?.(swapSlots(templateSlots ?? {}, fromSlotId, toSlotId));
   };
 
   const handlePick = (pick: MonitorRef | null) => {
     if (!pickingSlotId) return;
-    const next = { ...(templateSlots ?? {}) };
-    if (pick) {
-      next[pickingSlotId] = monitorCacheKey(pick.profileId, pick.monitorId);
-    } else {
-      delete next[pickingSlotId];
-    }
-    onTemplateSlotsChange?.(next);
+    onTemplateSlotsChange?.(pickSlot(templateSlots ?? {}, pickingSlotId, pick));
     setPickingSlotId(null);
   };
-
+  
   const globalIndexByTileId = new Map(cappedMonitors.map((item, i) => [tileIdFor(item), i]));
 
   const sharedGridLayoutProps = {
