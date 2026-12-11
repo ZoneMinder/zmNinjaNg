@@ -44,8 +44,6 @@ import { NotificationBadge } from '../components/NotificationBadge';
 import type { Layout } from 'react-grid-layout';
 import type { Profile, MonitorData, ProfileId } from '../api/types';
 import { TemplatePicker } from '../components/montage/TemplatePicker';
-import { TEMPLATES } from '../components/montage/templates';
-import { slotsFor, templateTiles, type TemplateSlotMap } from '../components/montage/templateSlots';
 
 // Extracted hooks and components
 import {
@@ -57,6 +55,7 @@ import {
   useMontageGrid,
   useContainerResize,
   useMontageVisibilityItems,
+  useMontageTemplate,
   type MontageTileItem,
   type MontageGroupedSections,
 } from '../components/montage';
@@ -178,29 +177,10 @@ export default function Montage() {
   // turns itself off for it.
   const [isEditMode, setIsEditMode] = useState(false);
 
-  // The active template (refs #631), or null for the free-form montage. An id
-  // no template has any more reads as free-form. Each template keeps its own
-  // slot map, so filling one never touches another.
-  const template = bucket.activeTemplate ? TEMPLATES[bucket.activeTemplate] : undefined;
-  const activeTemplate = template ? bucket.activeTemplate : null;
-  const templateSlots = activeTemplate ? slotsFor(bucket.templateSlots, activeTemplate) : null;
-
-  const setActiveTemplate = useCallback((next: string | null) => {
-    updateGroupLayout({ activeTemplate: next });
-  }, [updateGroupLayout]);
-
-  const setTemplateSlots = useCallback((next: TemplateSlotMap) => {
-    if (!activeTemplate) return;
-    updateGroupLayout({ templateSlots: { ...bucket.templateSlots, [activeTemplate]: next } });
-  }, [activeTemplate, bucket.templateSlots, updateGroupLayout]);
-
-  // A template shows the visible tiles its slots name, in slot order, and
-  // from here on they go through the same paging, stream budget and
-  // new-event fan-out as free-form tiles.
-  const tileItems = useMemo(
-    () => (template && templateSlots ? templateTiles(template.cells, templateSlots, visibleMonitors) : visibleMonitors),
-    [template, templateSlots, visibleMonitors]
-  );
+  // Montage template (refs #631): while one is active, tileItems is only the
+  // visible tiles its slots name, and everything below handles those.
+  const { template, activeTemplate, templateSlots, setActiveTemplate, setTemplateSlots, tileItems } =
+    useMontageTemplate(bucket, updateGroupLayout, visibleMonitors);
 
   // Paging (refs #507): the slice happens BEFORE the stream budget below, not
   // after. A budget spent on the whole list and then paged would give page 1

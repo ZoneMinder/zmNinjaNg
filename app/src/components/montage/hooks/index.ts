@@ -7,3 +7,4 @@
 export { useMontageGrid } from './useMontageGrid';
 export { useContainerResize } from './useContainerResize';
 export { useMontageVisibilityItems } from './useMontageVisibilityItems';
+export { useMontageTemplate } from './useMontageTemplate';
