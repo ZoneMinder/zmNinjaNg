@@ -423,3 +423,29 @@ Then('the {string} template slot should show that camera\'s tile', async ({ page
     page.getByTestId(`montage-template-slot-${slotId}`).getByTestId(`montage-monitor-${pickedTemplateTileId}`)
   ).toBeVisible({ timeout: testConfig.timeouts.element });
 });
+
+let lowestTemplateTileId: string | null = null;
+
+// Opens the picker from an empty slot, notes the lowest-id camera it offers
+// (single mode: tile id is the monitor id), then fills every empty slot.
+When('I fill the empty template slots from the {string} slot picker', async ({ page }, slotId: string) => {
+  await page.getByTestId(`montage-template-slot-empty-${slotId}`).click();
+  const picker = page.getByTestId('template-slot-picker');
+  await expect(picker).toBeVisible({ timeout: testConfig.timeouts.element });
+  const prefix = `template-slot-${slotId}-monitor-button-`;
+  const ids = await picker
+    .locator(`[data-testid^="${prefix}"]`)
+    .evaluateAll((rows, p) => rows.map((row) => row.getAttribute('data-testid')!.slice(p.length)), prefix);
+  expect(ids.length).toBeGreaterThan(0);
+  lowestTemplateTileId = ids.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))[0];
+  await page.getByTestId('template-slot-picker-fill-empty').click();
+  await expect(picker).toBeHidden({ timeout: testConfig.timeouts.element });
+});
+
+Then('the {string} template slot should show the lowest-id camera\'s tile', async ({ page }, slotId: string) => {
+  expect(lowestTemplateTileId).toBeTruthy();
+  await expect(
+    page.getByTestId(`montage-template-slot-${slotId}`).getByTestId(`montage-monitor-${lowestTemplateTileId}`)
+  ).toBeVisible({ timeout: testConfig.timeouts.element });
+});
+

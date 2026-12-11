@@ -982,6 +982,7 @@
     "template_pick_camera_title": "Elegir una cámara",
     "template_no_monitors": "No hay cámaras disponibles",
     "template_change_camera": "Cambiar cámara",
+    "template_fill_empty": "Rellenar huecos vacíos",
     "template_number": "Plantilla {{number}}"
   },
   "notification_history": {

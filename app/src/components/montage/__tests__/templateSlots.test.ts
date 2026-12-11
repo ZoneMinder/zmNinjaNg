@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { asProfileId, type MonitorData } from '../../../api/types';
-import { swapSlots, pickSlot, slotsFor, templateTiles, tilesInOtherSlots } from '../templateSlots';
+import { swapSlots, pickSlot, slotsFor, templateTiles, tilesInOtherSlots, fillEmptySlots } from '../templateSlots';
 
 describe('slotsFor', () => {
   it('returns the named template\'s own map', () => {
@@ -71,5 +71,63 @@ describe('templateTiles', () => {
     const tiles = [monitor('1', 'home'), monitor('1', 'shed')];
     const shown = templateTiles(cells, { big: 'shed:1' }, tiles);
     expect(shown.map((t) => t.profileId)).toEqual(['shed']);
+  });
+});
+
+// refs #631: "Fill empty slots" keeps every slot whose camera shows and fills
+// the rest in cell order (big first) by monitor id; in All mode by server
+// name, then server id, then monitor id.
+describe('fillEmptySlots', () => {
+  const cam = (id: string, profileId?: string, profileChip?: string) => ({
+    Monitor: { Id: id, Name: `Cam ${id}` } as MonitorData['Monitor'],
+    Monitor_Status: null as unknown as MonitorData['Monitor_Status'],
+    ...(profileId ? { profileId: asProfileId(profileId), profileChip } : {}),
+  });
+  const cells = [
+    { i: 'big', x: 0, y: 0, w: 2, h: 2 },
+    { i: 'right-0', x: 2, y: 0, w: 1, h: 1 },
+    { i: 'right-1', x: 2, y: 1, w: 1, h: 1 },
+  ];
+
+  it('fills in cell order by numeric monitor id, 2 before 10', () => {
+    expect(fillEmptySlots(cells, {}, [cam('10'), cam('3'), cam('2')]))
+      .toEqual({ big: '2', 'right-0': '3', 'right-1': '10' });
+  });
+
+  it('orders All-mode cameras by server name, then server id, then monitor id', () => {
+    const candidates = [
+      cam('1', 'p-zeta', 'Shed'),
+      cam('9', 'p-beta', 'Home'),
+      cam('2', 'p-alpha', 'Home'),
+      cam('1', 'p-beta', 'Home'),
+    ];
+    expect(fillEmptySlots(cells, {}, candidates))
+      .toEqual({ big: 'p-alpha:2', 'right-0': 'p-beta:1', 'right-1': 'p-beta:9' });
+  });
+
+  it('keeps slots whose camera shows and does not place that camera twice', () => {
+    expect(fillEmptySlots(cells, { 'right-0': '1' }, [cam('1'), cam('2'), cam('3')]))
+      .toEqual({ big: '2', 'right-0': '1', 'right-1': '3' });
+  });
+
+  it('refills a slot whose camera is no longer a candidate (hidden, filtered, offline)', () => {
+    expect(fillEmptySlots(cells, { big: '7', 'right-0': '1' }, [cam('1'), cam('4')]))
+      .toEqual({ big: '4', 'right-0': '1' });
+  });
+
+  it('leaves extra cameras out when there are more cameras than slots', () => {
+    expect(fillEmptySlots(cells, {}, [cam('1'), cam('2'), cam('3'), cam('4')]))
+      .toEqual({ big: '1', 'right-0': '2', 'right-1': '3' });
+  });
+
+  it('leaves the last slots empty when there are fewer cameras than slots', () => {
+    expect(fillEmptySlots(cells, {}, [cam('5')])).toEqual({ big: '5' });
+  });
+
+  it('returns the same map when there is nothing to fill', () => {
+    const full = { big: '1', 'right-0': '2', 'right-1': '3' };
+    expect(fillEmptySlots(cells, full, [cam('1'), cam('2'), cam('3'), cam('4')])).toBe(full);
+    const partial = { big: '1' };
+    expect(fillEmptySlots(cells, partial, [cam('1')])).toBe(partial);
   });
 });

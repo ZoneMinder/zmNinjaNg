@@ -1789,6 +1789,33 @@ describe('Montage templates', () => {
     expect(screen.getByTestId('template-slot-right-0-monitor-button-1')).not.toBeDisabled();
   });
 
+  it('fills only the empty slots by monitor id from the slot picker, then closes it', () => {
+    singleProfile();
+    hiddenMonitorIds = ['7'];
+    templateSlots = { t1: { 'right-0': '3', 'right-1': '7' }, t11: { big: '1' } };
+    returnMonitors(scoped(['10', '2', '3', '7']));
+
+    render(<Montage />);
+    fireEvent.click(screen.getByTestId('montage-template-slot-empty-big'));
+    fireEvent.click(screen.getByTestId('template-slot-picker-fill-empty'));
+
+    expect(updateMontageGroupLayoutMock).toHaveBeenLastCalledWith('profile-1', 'ALL', {
+      templateSlots: { t1: { big: '2', 'right-0': '3', 'right-1': '10' }, t11: { big: '1' } },
+    });
+    expect(screen.queryByTestId('template-slot-picker')).not.toBeInTheDocument();
+  });
+
+  it('disables Fill empty slots once every camera is placed', () => {
+    singleProfile();
+    templateSlots = { t1: { 'right-0': '1' } };
+    returnMonitors(scoped(['1']));
+
+    render(<Montage />);
+    fireEvent.click(screen.getByTestId('montage-template-slot-empty-big'));
+
+    expect(screen.getByTestId('template-slot-picker-fill-empty')).toBeDisabled();
+  });
+
   it('switches templates from the Layout menu', () => {
     singleProfile();
     returnMonitors(scoped(['1']));

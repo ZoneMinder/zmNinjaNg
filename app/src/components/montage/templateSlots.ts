@@ -91,3 +91,42 @@ export function templateTiles<T extends MontageTileMonitorData>(
     return tile ? [tile] : [];
   });
 }
+
+/** Server, then monitor id, the way "Fill empty slots" places cameras. In
+ *  single mode tiles carry no profile, so only the id counts; ids compare
+ *  as numbers, so 2 comes before 10. */
+const byServerThenId = (
+  a: MontageTileMonitorData & { profileChip?: string },
+  b: MontageTileMonitorData & { profileChip?: string },
+): number =>
+  (a.profileChip ?? '').localeCompare(b.profileChip ?? '') ||
+  (a.profileId ?? '').localeCompare(b.profileId ?? '') ||
+  a.Monitor.Id.localeCompare(b.Monitor.Id, undefined, { numeric: true });
+
+/** Fill every empty slot, in cell order (big first), with the candidates no
+ *  slot shows yet, sorted by server then monitor id. A slot is empty when it
+ *  has no tile or its tile is not a candidate (hidden, filtered, offline):
+ *  either way it renders empty. Slots that show a camera are kept, extra
+ *  cameras are left out, and leftover slots stay empty. Returns `slots`
+ *  itself when there is nothing to fill. */
+export function fillEmptySlots<T extends MontageTileMonitorData & { profileChip?: string }>(
+  cells: TemplateCell[],
+  slots: TemplateSlotMap,
+  candidates: T[],
+): TemplateSlotMap {
+  const candidateIds = new Set(candidates.map(tileIdFor));
+  const shown = new Set(cells.map((cell) => slots[cell.i]).filter((id) => candidateIds.has(id)));
+  const queue = candidates
+    .filter((tile) => !shown.has(tileIdFor(tile)))
+    .sort(byServerThenId)
+    .map(tileIdFor);
+  const next = { ...slots };
+  let filled = false;
+  for (const cell of cells) {
+    if (queue.length === 0) break;
+    if (candidateIds.has(slots[cell.i])) continue;
+    next[cell.i] = queue.shift()!;
+    filled = true;
+  }
+  return filled ? next : slots;
+}

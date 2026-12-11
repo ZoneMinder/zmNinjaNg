@@ -3,10 +3,12 @@
  *
  * The camera list a template slot opens: one row per candidate tile, grouped
  * by server in All mode. Picking the slot's own camera again clears it.
+ * "Fill empty slots" fills every empty slot of the template at once.
  */
 
 import { useTranslation } from 'react-i18next';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Button } from '../ui/button';
 import { groupByOwningProfile } from '../../lib/profile/profile-sections';
 import { MonitorThumbnail } from '../monitors/MonitorThumbnail';
 import { cn } from '../../lib/utils';
@@ -28,6 +30,9 @@ interface TemplateSlotPickerProps {
   /** Tile ids in the template's other slots: disabled, one camera per slot. */
   taken: Set<string>;
   onPick: (tileId: string | null) => void;
+  /** Fill the template's empty slots; off when there is nothing to fill. */
+  onFillEmpty: () => void;
+  canFillEmpty: boolean;
 }
 
 export function TemplateSlotPicker({
@@ -39,6 +44,8 @@ export function TemplateSlotPicker({
   current,
   taken,
   onPick,
+  onFillEmpty,
+  canFillEmpty,
 }: TemplateSlotPickerProps) {
   const { t } = useTranslation();
   // One section per server in All mode, where every tile has a profileId and
@@ -119,6 +126,16 @@ export function TemplateSlotPicker({
             </div>
           ))}
         </div>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={onFillEmpty}
+            disabled={!canFillEmpty}
+            data-testid="template-slot-picker-fill-empty"
+          >
+            {t('montage.template_fill_empty')}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

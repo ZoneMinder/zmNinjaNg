@@ -34,7 +34,7 @@ import { TemplateGrid } from './TemplateGrid';
 import type { TemplateConfig } from './templates';
 import { TemplateSlotPicker } from './TemplateSlotPicker';
 import { TemplateDragHandle } from './TemplateDragHandle';
-import { swapSlots, pickSlot, tilesInOtherSlots, type TemplateSlotMap } from './templateSlots';
+import { swapSlots, pickSlot, tilesInOtherSlots, fillEmptySlots, type TemplateSlotMap } from './templateSlots';
 
 const WrappedGridLayout = WidthProvider(GridLayout);
 
@@ -207,6 +207,11 @@ export function MontageGridSections({
     if (pickingSlotId) onTemplateSlotsChange?.(pickSlot(slots, pickingSlotId, tileId));
     setPickingSlotId(null);
   };
+  const filledSlots = template ? fillEmptySlots(template.cells, slots, templateCandidates) : slots;
+  const handleFillEmpty = () => {
+    onTemplateSlotsChange?.(filledSlots);
+    setPickingSlotId(null);
+  };
 
   const globalIndexByTileId = new Map(cappedMonitors.map((item, i) => [tileIdFor(item), i]));
   const tileById = new Map(cappedMonitors.map((item) => [tileIdFor(item), item]));
@@ -369,6 +374,8 @@ export function MontageGridSections({
           current={pickingSlotId ? slots[pickingSlotId] ?? null : null}
           taken={tilesInOtherSlots(slots, pickingSlotId ?? '')}
           onPick={handlePick}
+          onFillEmpty={handleFillEmpty}
+          canFillEmpty={filledSlots !== slots}
         />
       )}
     </>
