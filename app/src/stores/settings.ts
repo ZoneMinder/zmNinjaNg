@@ -138,7 +138,6 @@ export interface MontageGroupLayout {
   templateSlots: Record<string, string>;
 }
 
-
 /** Per-group event montage state. Event montage is a uniform grid, so only the
  * column count needs scoping. */
 export interface EventMontageGroupLayout {
@@ -716,7 +715,6 @@ export function mergeProfileSettings(raw: Partial<ProfileSettings> | undefined):
  */
 export const SETTINGS_VERSION = 14;
 
-
 /** Fills the template keys added to every montage bucket after a profile was
  *  last written. A bucket persisted before these existed has neither key, and
  *  the merge in updateMontageGroupLayout spreads defaults only for keys the
@@ -749,7 +747,6 @@ function fillMontageTemplateKeys(persistedState: unknown): unknown {
   return { ...state, profileSettings: migrated };
 }
 
-
 /**
  * Migrate persisted settings:
  *  - v0 -> v1: flat montage fields to group-keyed maps.
@@ -761,19 +758,15 @@ function fillMontageTemplateKeys(persistedState: unknown): unknown {
  * runs for every version below `SETTINGS_VERSION`, so each new retirement
  * reaches stores that already migrated for an earlier one.
  */
-
 export function migrateSettings(persistedState: unknown, version: number): unknown {
   const state = version >= 1 ? persistedState : migrateV0ToV1(persistedState);
-  // fillMontageTemplateKeys must only run when migrating from a version that
-  // predates the template fields (v13). Running it on every store write would
-  // reset templateSlots to {} on every update, which is what was clearing the
-  // user's picks.
-  const withTemplates = version < 13 ? fillMontageTemplateKeys(state) : state;
+  // Montage templates arrived in v14, so only a store written before that
+  // lacks the keys. The fill never overwrites a key a bucket already has.
+  const withTemplates = version < 14 ? fillMontageTemplateKeys(state) : state;
   return moveNativeOffOnDevice(
     fillEventContextKeys(fillHoverPreviewSurfaces(normalizeRetiredModelIds(withTemplates)))
   );
 }
-
 
 /** Fills `eventContext` keys added after a profile was last written, so a
  *  later addition starts at its default instead of the merge repairing it on
