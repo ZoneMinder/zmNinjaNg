@@ -86,12 +86,12 @@ tile by the grip in its header onto another slot to swap the two cameras.
 ```{figure} ../_static/img/screens/montage/slot-picker.jpg
 :align: right
 :width: 240px
-:alt: The camera list for a template slot, with Fill empty slots at the bottom
+:alt: The camera list for a template slot, with Autofill rest above the list
 
 Choosing a camera for a slot
 ```
 
-**Fill empty slots** at the bottom of the camera list fills every empty slot
+**Autofill rest** at the top of the camera list fills every empty slot
 at once, big slot first, with the cameras that aren't in a slot yet, in
 order of monitor ID. While aggregating, they're ordered by server name
 first. Slots that already show a camera keep it, and cameras left over once
@@ -104,7 +104,7 @@ are kept per group, the same as the free-form layout.
 
 A slot stays empty while its camera is hidden in **Show monitors**, outside
 the current group filter, or left out by **Skip offline monitors**, and
-fills again when the camera comes back. **Fill empty slots** counts such a
+fills again when the camera comes back. **Autofill rest** counts such a
 slot as empty and puts another camera in it. While aggregating, the limit on
 open tiles covers slots too, shared between servers the same way as in the
 free-form grid; a slot past the limit stays empty and the overflow notice

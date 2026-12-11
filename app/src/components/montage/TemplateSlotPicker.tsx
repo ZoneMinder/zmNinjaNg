@@ -3,11 +3,12 @@
  *
  * The camera list a template slot opens: one row per candidate tile, grouped
  * by server in All mode. Picking the slot's own camera again clears it.
- * "Fill empty slots" fills every empty slot of the template at once.
+ * "Autofill rest", above the list, fills every empty slot of the template at
+ * once.
  */
 
 import { useTranslation } from 'react-i18next';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { Button } from '../ui/button';
 import { groupByOwningProfile } from '../../lib/profile/profile-sections';
 import { MonitorThumbnail } from '../monitors/MonitorThumbnail';
@@ -69,6 +70,15 @@ export function TemplateSlotPicker({
         <DialogHeader>
           <DialogTitle>{t('montage.template_pick_camera_title')}</DialogTitle>
         </DialogHeader>
+        {/* Above the list, so it is reachable without scrolling past every camera. */}
+        <Button
+          variant="outline"
+          onClick={onFillEmpty}
+          disabled={!canFillEmpty}
+          data-testid="template-slot-picker-fill-empty"
+        >
+          {t('montage.template_fill_empty')}
+        </Button>
         <div className="space-y-2">
           {sections.length === 0 && (
             <p className="text-sm text-muted-foreground p-4 text-center">
@@ -126,16 +136,6 @@ export function TemplateSlotPicker({
             </div>
           ))}
         </div>
-        <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={onFillEmpty}
-            disabled={!canFillEmpty}
-            data-testid="template-slot-picker-fill-empty"
-          >
-            {t('montage.template_fill_empty')}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

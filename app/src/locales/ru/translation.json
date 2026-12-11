@@ -1000,7 +1000,7 @@
     "template_pick_camera_title": "Выбери камеру",
     "template_no_monitors": "Нет доступных камер",
     "template_change_camera": "Сменить камеру",
-    "template_fill_empty": "Заполнить пустые ячейки",
+    "template_fill_empty": "Заполнить остальные автоматически",
     "template_number": "Шаблон {{number}}"
   },
   "notification_history": {

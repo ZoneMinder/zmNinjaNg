@@ -1805,7 +1805,7 @@ describe('Montage templates', () => {
     expect(screen.queryByTestId('template-slot-picker')).not.toBeInTheDocument();
   });
 
-  it('disables Fill empty slots once every camera is placed', () => {
+  it('disables Autofill rest once every camera is placed', () => {
     singleProfile();
     templateSlots = { t1: { 'right-0': '1' } };
     returnMonitors(scoped(['1']));

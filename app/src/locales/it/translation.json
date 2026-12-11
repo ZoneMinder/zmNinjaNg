@@ -982,7 +982,7 @@
     "template_pick_camera_title": "Scegli una telecamera",
     "template_no_monitors": "Nessuna telecamera disponibile",
     "template_change_camera": "Cambia telecamera",
-    "template_fill_empty": "Riempi gli spazi vuoti",
+    "template_fill_empty": "Riempi il resto automaticamente",
     "template_number": "Modello {{number}}"
   },
   "notification_history": {

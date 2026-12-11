@@ -467,8 +467,8 @@ dialog content in a portal, a DOM node outside the component's parent, but
 React still bubbles its events up the component tree. The picker sits inside
 the montage's pinch-zoom container, and on a touchscreen device use-gesture's
 pinch handler calls ``setPointerCapture`` on every ``pointerdown`` it gets,
-so the dialog content stops ``pointerdown`` from propagating. Its Fill empty
-slots button writes ``fillEmptySlots``: every slot that renders empty, in
+so the dialog content stops ``pointerdown`` from propagating. Its Autofill
+rest button, above the list, writes ``fillEmptySlots``: every slot that renders empty, in
 cell order, gets the next monitor not already in a slot, ordered by server
 then numeric monitor id.
 

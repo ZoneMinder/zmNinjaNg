@@ -98,7 +98,7 @@ reads "Template N" while one is on, and no column preset shows as pressed.
 
 `TemplateSlotPicker` is a `ui/dialog` listing the page's visible tiles,
 grouped by server in All mode. Tiles already in another slot of the template
-are disabled. "Fill empty slots" writes `fillEmptySlots` in one go: slots
+are disabled. "Autofill rest", above the camera list, writes `fillEmptySlots` in one go: slots
 whose camera shows are kept; every slot that renders empty (no tile, or a
 tile that isn't a candidate) gets, in cell order, the next candidate not
 already in a slot, sorted by server name, server id, then monitor id as a

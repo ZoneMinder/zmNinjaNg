@@ -982,7 +982,7 @@
     "template_pick_camera_title": "Kamera wählen",
     "template_no_monitors": "Keine Kameras verfügbar",
     "template_change_camera": "Kamera wechseln",
-    "template_fill_empty": "Leere Plätze füllen",
+    "template_fill_empty": "Rest automatisch füllen",
     "template_number": "Vorlage {{number}}"
   },
   "notification_history": {

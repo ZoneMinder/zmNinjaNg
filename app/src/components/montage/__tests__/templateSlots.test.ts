@@ -74,7 +74,7 @@ describe('templateTiles', () => {
   });
 });
 
-// refs #631: "Fill empty slots" keeps every slot whose camera shows and fills
+// refs #631: "Autofill rest" keeps every slot whose camera shows and fills
 // the rest in cell order (big first) by monitor id; in All mode by server
 // name, then server id, then monitor id.
 describe('fillEmptySlots', () => {

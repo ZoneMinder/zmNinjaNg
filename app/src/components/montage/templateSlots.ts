@@ -92,7 +92,7 @@ export function templateTiles<T extends MontageTileMonitorData>(
   });
 }
 
-/** Server, then monitor id, the way "Fill empty slots" places cameras. In
+/** Server, then monitor id, the way "Autofill rest" places cameras. In
  *  single mode tiles carry no profile, so only the id counts; ids compare
  *  as numbers, so 2 comes before 10. */
 const byServerThenId = (
