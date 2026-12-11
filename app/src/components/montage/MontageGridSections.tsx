@@ -10,7 +10,7 @@
  */
 
 import { useState } from 'react';
-import type { HTMLAttributes, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { NavigateFunction } from 'react-router-dom';
 import GridLayout, { WidthProvider } from 'react-grid-layout';
@@ -33,6 +33,7 @@ import { internalColsForCols, tileIdFor, type MontageTileMonitorData } from './h
 import { TemplateGrid } from './TemplateGrid';
 import type { TemplateConfig } from './templates';
 import { TemplateSlotPicker } from './TemplateSlotPicker';
+import { TemplateDragHandle } from './TemplateDragHandle';
 import { swapSlots, pickSlot, tilesInOtherSlots, type TemplateSlotMap } from './templateSlots';
 
 const WrappedGridLayout = WidthProvider(GridLayout);
@@ -46,7 +47,9 @@ export interface MontageTileItem extends MontageTileMonitorData {
 /** What a tile in a template slot gets on top of a free-form tile. */
 interface TemplateTileOptions {
   onChangeCamera: () => void;
-  dragHandleProps?: HTMLAttributes<HTMLDivElement>;
+  /** Edit mode only: rendered in the tile header to drag the camera to
+   *  another slot. */
+  dragHandle?: ReactNode;
 }
 
 export type MontageGroupedSections = Array<
@@ -274,7 +277,7 @@ export function MontageGridSections({
               isPinned={pinned}
               onPinToggle={slot ? undefined : () => onPinToggle(tileId)}
               onChangeCamera={slot?.onChangeCamera}
-              dragHandleProps={slot?.dragHandleProps}
+              titleIcon={slot?.dragHandle}
               objectFit={objectFit}
               showOverlay={showMonitorLabels}
               newEventCount={resolveNewEventCount(item)}
@@ -335,15 +338,7 @@ export function MontageGridSections({
                 return tile
                   ? renderTile(tile, {
                       onChangeCamera: () => setPickingSlotId(slotId),
-                      dragHandleProps: isEditMode
-                        ? {
-                            draggable: true,
-                            onDragStart: (e) => {
-                              e.dataTransfer.setData('text/slot-id', slotId);
-                              e.dataTransfer.effectAllowed = 'move';
-                            },
-                          }
-                        : undefined,
+                      dragHandle: isEditMode ? <TemplateDragHandle slotId={slotId} /> : undefined,
                     })
                   : null;
               }}

@@ -11,6 +11,9 @@
 import { tileIdFor, type MontageTileMonitorData } from './hooks/useMontageGrid';
 import type { TemplateCell } from './templates';
 
+/** dataTransfer type a dragged template tile carries its slot id under. */
+export const TEMPLATE_SLOT_DRAG_TYPE = 'text/slot-id';
+
 /** Slot id -> tile id for one template. Absent keys are empty slots. */
 export type TemplateSlotMap = Record<string, string>;
 

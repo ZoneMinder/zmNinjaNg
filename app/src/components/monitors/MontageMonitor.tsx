@@ -26,7 +26,7 @@ import { Badge } from '../ui/badge';
 import { ProfileChip } from '../ui/profile-chip';
 import { LiveMonitorPlayer } from './LiveMonitorPlayer';
 import { MonitorHoverPreview } from './MonitorHoverPreview';
-import { Clock, ChartGantt, Download, Volume2, VolumeX, Pin, MoreVertical, Info, Video, GripVertical } from 'lucide-react';
+import { Clock, ChartGantt, Download, Volume2, VolumeX, Pin, MoreVertical, Info, Video } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { downloadSnapshotFromElement } from '../../services/download';
 import {
@@ -139,21 +139,11 @@ interface MontageMonitorProps {
    * All-mode idle downgrade fires (refs #337).
    */
   forceViewMode?: 'streaming' | 'snapshot';
-  
   /**
-   * DRAFT: present only in template slots. Opens the camera picker to
-   * replace this tile's monitor, without clearing the slot first. Absent
-   * outside templates, where the tile's monitor is chosen by the grid.
+   * Template slots only: opens the camera picker to replace this tile's
+   * monitor, without clearing the slot first. Absent in the free-form grid.
    */
   onChangeCamera?: () => void;
-  
-  /**
-   * DRAFT: props to spread on the drag handle inside the tile header.
-   * Present only inside a template slot in edit mode, where the user can
-   * drag a camera onto another slot to swap them. Absent everywhere else.
-   */
-  dragHandleProps?: React.HTMLAttributes<HTMLDivElement>;
-
 }
 
 function MontageMonitorComponent({
@@ -182,7 +172,6 @@ function MontageMonitorComponent({
   paused = false,
   forceViewMode,
   onChangeCamera,
-  dragHandleProps,
 }: MontageMonitorProps) {
   const { t } = useTranslation();
   const zmVersion = useAuthSlice(currentProfile?.id ?? null).version;
@@ -302,27 +291,6 @@ function MontageMonitorComponent({
 
         {/* Monitor status and name */}
         <div className="flex items-center gap-2 overflow-hidden flex-1 min-w-0">
-        {dragHandleProps && (
-            <div
-              {...dragHandleProps}
-              className="cursor-grab active:cursor-grabbing shrink-0 touch-none"
-              data-testid="montage-drag-handle"
-              onDragStart={(e) => {
-                dragHandleProps.onDragStart?.(e);
-                const canvas = captureElementFrameToCanvas(mediaRef.current);
-                if (canvas) {
-                  e.dataTransfer.setDragImage(canvas, canvas.width / 2, canvas.height / 2);
-                  const cleanup = () => {
-                    canvas.remove();
-                    window.removeEventListener('dragend', cleanup);
-                  };
-                  window.addEventListener('dragend', cleanup, { once: true });
-                }
-              }}
-            >
-              <GripVertical className="h-3 w-3 text-muted-foreground" />
-            </div>
-          )}
           <Badge
             variant="default"
             className={cn(
@@ -412,16 +380,9 @@ function MontageMonitorComponent({
                 </Button>
               </PopoverAnchor>
             </DropdownMenuTrigger>
-
             <DropdownMenuContent align="end" side="bottom" className="min-w-[140px]">
               {onChangeCamera && (
-                <DropdownMenuItem
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onChangeCamera();
-                  }}
-                  data-testid="montage-change-camera-btn"
-                >
+                <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onChangeCamera(); }} data-testid="montage-change-camera-btn">
                   <Video className="h-3.5 w-3.5 mr-2" />
                   {t('montage.template_change_camera')}
                 </DropdownMenuItem>
@@ -433,7 +394,6 @@ function MontageMonitorComponent({
                 <Info className="h-3.5 w-3.5 mr-2" />
                 {t('monitors.info_button')}
               </DropdownMenuItem>
-              
               <DropdownMenuItem
                 onClick={(e) => { e.stopPropagation(); handleDownload(e as unknown as React.MouseEvent); }}
                 data-testid="montage-download-btn"
@@ -556,50 +516,6 @@ function MontageMonitorComponent({
       )}
     </Card>
   );
-}
-
-function captureElementFrameToCanvas(
-  element: HTMLImageElement | HTMLVideoElement | null,
-  maxWidth = 128,
-): HTMLCanvasElement | null {
-  if (!element) return null;
-
-  let sourceWidth = 0;
-  let sourceHeight = 0;
-  if (element instanceof HTMLImageElement) {
-    if (!element.complete || element.naturalWidth === 0) return null;
-    sourceWidth = element.naturalWidth;
-    sourceHeight = element.naturalHeight;
-  } else if (element instanceof HTMLVideoElement) {
-    if (element.videoWidth === 0 || element.videoHeight === 0) return null;
-    sourceWidth = element.videoWidth;
-    sourceHeight = element.videoHeight;
-  } else {
-    return null;
-  }
-
-  const canvas = document.createElement('canvas');
-  const h = Math.round((sourceHeight / sourceWidth) * maxWidth) || Math.round(maxWidth * 9 / 16);
-  canvas.width = maxWidth;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-
-  try {
-    ctx.drawImage(element, 0, 0, maxWidth, h);
-  } catch {
-    return null;
-  }
-
-  // Chrome/Electron require the drag image element to be attached to the DOM.
-  // Attach it off-screen; the caller removes it on dragend.
-  canvas.style.position = 'absolute';
-  canvas.style.left = '-9999px';
-  canvas.style.top = '-9999px';
-  canvas.style.pointerEvents = 'none';
-  document.body.appendChild(canvas);
-
-  return canvas;
 }
 
 // Wrap in React.memo to prevent unnecessary re-renders

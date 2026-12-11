@@ -9,6 +9,7 @@ import { MoreVertical } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
 import type { TemplateConfig } from './templates';
+import { TEMPLATE_SLOT_DRAG_TYPE } from './templateSlots';
 
 interface TemplateGridProps {
   config: TemplateConfig;
@@ -65,14 +66,14 @@ export function TemplateGrid({
             data-monitor-id={monitorId ?? ''}
             onDragOver={(e) => {
               if (!onSwapSlots) return;
-              if (e.dataTransfer.types.includes('text/slot-id')) {
+              if (e.dataTransfer.types.includes(TEMPLATE_SLOT_DRAG_TYPE)) {
                 e.preventDefault();
                 e.dataTransfer.dropEffect = 'move';
               }
             }}
             onDrop={(e) => {
               if (!onSwapSlots) return;
-              const fromSlotId = e.dataTransfer.getData('text/slot-id');
+              const fromSlotId = e.dataTransfer.getData(TEMPLATE_SLOT_DRAG_TYPE);
               if (!fromSlotId || fromSlotId === slotId) return;
               e.preventDefault();
               onSwapSlots(fromSlotId, slotId);
