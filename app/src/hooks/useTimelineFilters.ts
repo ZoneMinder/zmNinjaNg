@@ -28,6 +28,8 @@ export interface UseTimelineFiltersReturn {
   /** Move an active quick range's window up to now; false when nothing moved. */
   refreshQuickRange: () => boolean;
   clearFilters: () => void;
+  /** Clear only the date window and quick range, keeping monitors and cause. */
+  clearDateRange: () => void;
   activeFilterCount: number;
 }
 
@@ -131,6 +133,12 @@ export function useTimelineFilters(): UseTimelineFiltersReturn {
     setActiveQuickRange(null);
   }, [setSelectedMonitorIds, setStartDateInput, setEndDateInput, setOnlyDetectedObjects, setCauseFilter, setActiveQuickRange]);
 
+  const clearDateRange = useCallback(() => {
+    setStartDateInput('');
+    setEndDateInput('');
+    setActiveQuickRange(null);
+  }, [setStartDateInput, setEndDateInput, setActiveQuickRange]);
+
   const activeFilterCount =
     (selectedMonitorIds.length > 0 ? 1 : 0) +
     (startDateInput ? 1 : 0) +
@@ -141,6 +149,6 @@ export function useTimelineFilters(): UseTimelineFiltersReturn {
   return {
     selectedMonitorIds, startDateInput, endDateInput, onlyDetectedObjects, causeFilter, activeQuickRange,
     setSelectedMonitorIds, setStartDateInput, setEndDateInput, setOnlyDetectedObjects, setCauseFilter, setActiveQuickRange,
-    refreshQuickRange, clearFilters, activeFilterCount,
+    refreshQuickRange, clearFilters, clearDateRange, activeFilterCount,
   };
 }

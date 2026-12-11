@@ -31,7 +31,7 @@ When this state is detected the app shows a **Certificate not trusted** banner a
 
 ### Login works but every live feed looks offline
 
-Open Settings > Live Streaming and look at the **Stream path** row. Red with 404 means the profile's **Streaming URL** points at the wrong `nph-zms` path, so fix it under Profiles > Edit. Red with 403 means the server refused the login token. See [Stream path check](settings.md#stream-path-check).
+Open Settings > Live Streaming and look at the **Stream path** row. Red with 404 means the profile's **Streaming URL** points at the wrong `nph-zms` path, so fix it under Profiles > Edit. Red with 403 means the server refused the login token. Red saying the frame wasn't shown means the server is fine but the app couldn't display the picture, which is usually an untrusted certificate. See [Stream path check](settings.md#stream-path-check).
 
 ### Is zmNinjaNg free?
 
@@ -61,6 +61,10 @@ Some Android devices block an app from reaching your local network until you gra
 Grant it in Android settings, not in zmNinjaNg: **Settings > Apps > zmNinjaNg > Permissions**, then enable the local network entry. The wording differs by vendor, so look for **Local network**, **LAN**, or **Allow access to local network**. On Xiaomi/HyperOS, OPPO/ColorOS, vivo, and Huawei the toggle may instead sit under a vendor privacy or permission manager screen. Reopen zmNinjaNg afterwards and retry the profile.
 
 If your device has no such toggle anywhere in its settings, this is not your problem, work through the checklist above instead.
+
+### macOS desktop: "Connection failed" on a local server, but a remote URL works
+
+macOS asks for permission the first time zmNinjaNg reaches a device on your local network. If you click **Don't Allow**, requests to LAN addresses fail at once, while remote servers and connections over a VPN still work. Turn it back on in **System Settings > Privacy & Security > Local Network** by enabling zmNinjaNg, then quit and reopen the app.
 
 ### The app connects but shows no monitors
 

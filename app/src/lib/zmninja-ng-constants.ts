@@ -250,6 +250,29 @@ export const TIMELINE = {
   // Pulse halo duration (ms) for newly arrived live events
   pulseDurationMs: 5000,
 
+  // Alarm markers on event bars (refs #622): a frame's ZoneMinder score sets
+  // a tick's strength, score / cap, clamped to 1. On a normal bar a tick is
+  // black from min to max alpha; on a subdued (Continuous) bar it is the
+  // monitor colour from brightMin to 1.
+  alarmTickMinAlpha: 0.3,
+  alarmTickMaxAlpha: 0.85,
+  alarmTickBrightMinAlpha: 0.6,
+  alarmScoreCap: 100,
+  // Alpha of a Continuous event's bar while alarm markers are on, so the
+  // alarm ticks are what stands out.
+  subduedBarAlpha: 0.25,
+  // Alarm frames are fetched per fixed block of this many event ids, so a
+  // finished block stays cached and only the block still in progress
+  // refetches. Each request scans every frame row of its events (frames carry
+  // no Score index), so blocks stay small and few run at once: 200-id blocks
+  // fired together all hit the 15 s timeout on a server with ~1000 events a day.
+  alarmFramesBucketSize: 50,
+  alarmFramesConcurrency: 2,
+
+  // How long a hidden monitor's row takes to collapse (and a returning one to
+  // grow) while the rows below slide (refs #622).
+  rowCollapseMs: 200,
+
   // Max events for a single (non-fanned-out) timeline query
   eventsLimit: 2000,
 
@@ -587,6 +610,28 @@ export const LOGGING = {
 } as const;
 
 /**
+ * Saved app logs (refs #627)
+ *
+ * The IndexedDB log store in lib/log-file. The cap is a device setting
+ * (stores/logSettings.ts), clamped to minEntries..maxEntries.
+ */
+export const LOG_STORE = {
+  dbName: 'zmninja-ng-logs',
+  storeName: 'entries',
+  // Index on LogEntry.rawTimestamp: range queries, paging, pruning.
+  timeIndex: 'rawTimestamp',
+  defaultEntries: 100_000,
+  minEntries: 1_000,
+  maxEntries: 1_000_000,
+  // Entries per Load more page on the Logs App tab.
+  pageSize: 500,
+  // How often buffered entries are written under continuous logging.
+  flushIntervalMs: 1000,
+  // NDJSON file the mobile builds kept before the database, imported once.
+  legacyFileName: 'zmninja-ng.log',
+} as const;
+
+/**
  * Persistent Storage Keys
  *
  * Keys for localStorage / Capacitor Preferences entries owned by zmNinjaNg.
@@ -614,6 +659,11 @@ export const STORAGE_KEYS = {
 
   // Developer Notice: per-device dismissed-critical-banner ids
   developerNoticeBannerDismissed: 'zmng_developer_notice_banner_dismissed_v1',
+
+  // Saved app logs: the device's entry cap (persisted zustand store), and
+  // the flag set once the old mobile log file is imported (refs #627)
+  logSettingsStore: 'zmng-log-settings',
+  logFileImported: 'zmng-log-file-imported',
 
   // Persisted Zustand store keys. These strings are existing on-disk keys:
   // changing a value orphans every current user's persisted state, so the
@@ -1559,3 +1609,12 @@ export const ALL_MODE_PERFORMANCE = {
 // App Store storefronts where the assistant is off. China mainland requires a
 // filed and approved model for any AI chatbot, and the app has none (refs #587).
 export const ASSISTANT_BLOCKED_STOREFRONTS: readonly string[] = ['CHN'];
+
+/**
+ * Monitor filter value for "no monitors": the user unticked everything. The
+ * empty selection already means all monitors, so none needs its own value.
+ * ZoneMinder monitor ids start at 1, so a query carrying MonitorId:0 matches
+ * no events, and All mode passes a token without a server prefix to every
+ * server unchanged (resolveOwnMonitorIds).
+ */
+export const NO_MONITORS_SELECTED = '0';

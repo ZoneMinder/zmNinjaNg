@@ -243,6 +243,9 @@ export default function Profiles() {
         }, 500);
       }
     } catch (error) {
+      // The edit may have turned on trust for values that never got saved.
+      const { applyTrustedCertificates } = await import('../lib/security/ssl-trust');
+      await applyTrustedCertificates();
       toast({
         title: t('common.error'),
         description: error instanceof Error ? error.message : t('profiles.update_error'),

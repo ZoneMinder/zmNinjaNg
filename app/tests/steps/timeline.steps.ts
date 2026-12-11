@@ -49,30 +49,22 @@ Then('the date filters should update', async ({ page }) => {
   expect(endValue).not.toBe('');
 });
 
-// Clear
-Then('I should see the refresh button', async ({ page }) => {
-  // The timeline has a clear button (data-testid="timeline-clear-button") with a FilterX icon
-  const clearBtn = page.getByTestId('timeline-clear-button')
-    .or(page.getByRole('button', { name: /clear/i }));
-  await expect(clearBtn.first()).toBeVisible({ timeout: testConfig.timeouts.element });
+// Clear: the panel's Clear turns every filter off; the quick range X only
+// clears the date window.
+When('I click Clear in the timeline filters', async ({ page }) => {
+  await page.getByTestId('timeline-clear-filters').click();
 });
 
-When('I click the refresh button', async ({ page }) => {
-  const clearBtn = page.getByTestId('timeline-clear-button')
-    .or(page.getByRole('button', { name: /clear/i })).first();
-  await clearBtn.click();
+Then('the timeline filters should show no active filter', async ({ page }) => {
+  await expect(page.getByTestId('timeline-filters-icon')).toHaveAttribute('data-active', 'false');
 });
 
-Then('the timeline should reload', async ({ page }) => {
-  // After refresh, timeline should show content or empty state (the reload completed)
-  const content = page.getByTestId('timeline-content');
-  const emptyState = page.getByTestId('timeline-empty-state');
+When('I clear the timeline quick range', async ({ page }) => {
+  await page.getByTestId('timeline-clear-quick-range').click();
+});
 
-  await expect.poll(async () => {
-    const hasContent = await content.isVisible().catch(() => false);
-    const hasEmpty = await emptyState.isVisible().catch(() => false);
-    return hasContent || hasEmpty;
-  }, { timeout: testConfig.timeouts.pageLoad }).toBeTruthy();
+Then('the timeline quick range clear should be gone', async ({ page }) => {
+  await expect(page.getByTestId('timeline-clear-quick-range')).toHaveCount(0);
 });
 
 // Timeline Container & Visualization
@@ -239,7 +231,7 @@ Then('the timeline cause filter should show {string}', async ({ page }, label: s
 // Mobile Responsive
 Then('the timeline controls should be accessible', async ({ page }) => {
   // Check for the timeline page controls (filter, clear, date inputs)
-  const resetBtn = page.getByTestId('timeline-clear-button');
+  const resetBtn = page.getByTestId('timeline-clear-filters');
   const filterBtn = page.getByTestId('timeline-monitor-filter');
   const dateInput = page.getByTestId('timeline-start-date');
 
@@ -263,4 +255,104 @@ Then('the timeline should be scrollable', async ({ page }) => {
     const hasContainer = await container.isVisible().catch(() => false);
     return hasContent || hasEmpty || hasContainer;
   }, { timeout: testConfig.timeouts.element }).toBeTruthy();
+});
+
+// Alarm markers (refs #622). The switch is a profile setting, so it survives
+// a reload; while it is off the frames API is never called.
+let alarmFrameRequests: string[] = [];
+
+async function alarmMarkersSwitch(page: Page) {
+  const toggle = page.getByTestId('timeline-alarm-markers-toggle');
+  await expect(toggle).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+  return toggle;
+}
+
+When('I set the alarm markers switch to {string}', async ({ page }, state: string) => {
+  if (!hasTimelineEvents) return;
+  const toggle = await alarmMarkersSwitch(page);
+  const want = state === 'on' ? 'true' : 'false';
+  if ((await toggle.getAttribute('aria-pressed')) !== want) await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', want);
+});
+
+When('I reload the timeline while watching alarm frame requests', async ({ page }) => {
+  if (!hasTimelineEvents) return;
+  alarmFrameRequests = [];
+  page.on('request', (req) => {
+    if (req.url().includes('/frames/index')) alarmFrameRequests.push(req.url());
+  });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('timeline-content')).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+});
+
+Then('the alarm markers switch should be {string}', async ({ page }, state: string) => {
+  if (!hasTimelineEvents) return;
+  const toggle = await alarmMarkersSwitch(page);
+  await expect(toggle).toHaveAttribute('aria-pressed', state === 'on' ? 'true' : 'false');
+});
+
+Then('no alarm frame request should have been made', async ({ page }) => {
+  if (!hasTimelineEvents) return;
+  // The events query has landed (timeline-content is visible); give any
+  // frames query that would run alongside it the same chance to start.
+  await page.waitForLoadState('networkidle');
+  expect(alarmFrameRequests).toEqual([]);
+});
+
+Then('an alarm frame request should be made', async () => {
+  if (!hasTimelineEvents) return;
+  await expect.poll(() => alarmFrameRequests.length, { timeout: testConfig.timeouts.pageLoad }).toBeGreaterThan(0);
+});
+
+// Row eye button (refs #622): hiding a row is the same as unticking that
+// monitor in the filter, so the row goes and the filter shows it unticked.
+let hiddenMonitorName = '';
+let rowsBeforeHide = 0;
+
+When('I hide the first monitor row on the timeline', async ({ page }) => {
+  if (!hasTimelineEvents) return;
+  const labels = page.getByTestId('timeline-monitor-labels');
+  const rows = labels.locator(':scope > div');
+  rowsBeforeHide = await rows.count();
+  if (rowsBeforeHide < 2) {
+    log.info('E2E: Fewer than two monitor rows, hide steps will be skipped', { component: 'e2e' });
+    return;
+  }
+  hiddenMonitorName = (await rows.first().getAttribute('title')) ?? '';
+  await rows.first().locator('[data-testid^="timeline-row-hide-"]').click();
+});
+
+Then('that monitor should no longer have a timeline row', async ({ page }) => {
+  if (!hasTimelineEvents || rowsBeforeHide < 2) return;
+  const labels = page.getByTestId('timeline-monitor-labels');
+  // Immediate: the page drops the row from what is loaded, so this does not
+  // wait for the refetch; the collapse animation takes TIMELINE.rowCollapseMs.
+  await expect(labels.locator(`:scope > div[title="${hiddenMonitorName}"]`)).toHaveCount(0, { timeout: 1000 });
+  await expect(labels.locator(':scope > div')).toHaveCount(rowsBeforeHide - 1);
+});
+
+Then('the timeline monitor filter should leave out that monitor', async ({ page }) => {
+  if (!hasTimelineEvents || rowsBeforeHide < 2) return;
+  await ensureTimelineFiltersOpen(page);
+  await page.getByTestId('timeline-monitor-filter').click();
+  const escaped = hiddenMonitorName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const row = page.getByRole('checkbox', { name: new RegExp(escaped) });
+  await expect(row).toHaveAttribute('data-state', 'unchecked');
+});
+
+When('I untick All in the timeline monitor filter', async ({ page }) => {
+  if (!hasTimelineEvents) return;
+  await ensureTimelineFiltersOpen(page);
+  await page.getByTestId('timeline-monitor-filter').click();
+  const all = page.getByRole('checkbox', { name: 'All' });
+  await expect(all).toHaveAttribute('data-state', 'checked');
+  await all.click();
+  await expect(all).toHaveAttribute('data-state', 'unchecked');
+  await page.keyboard.press('Escape');
+});
+
+Then('the timeline should show no events', async ({ page }) => {
+  if (!hasTimelineEvents) return;
+  await expect(page.getByTestId('timeline-empty-state')).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+  await expect(page.getByTestId('timeline-content')).toHaveCount(0);
 });

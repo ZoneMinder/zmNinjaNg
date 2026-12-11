@@ -283,6 +283,38 @@ describe('Web Download Logic', () => {
     });
 });
 
+describe('Web download link cleanup', () => {
+    beforeEach(() => {
+        Object.assign(Platform, { isNative: false });
+        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    });
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+    });
+
+    // The cleanup timer can fire after the page (or a test environment) has
+    // gone: it must not reach for the global document then.
+    it('removes the link and frees the blob URL without the global document', async () => {
+        // Links from earlier tests wait on real timers; start from an empty body.
+        document.body.innerHTML = '';
+        const { httpRequest } = await import('../../lib/http');
+        vi.mocked(httpRequest).mockResolvedValueOnce({ status: 200, data: new Blob(['jpeg']), headers: {}, statusText: 'OK' } as never);
+        vi.useFakeTimers();
+        const revoke = vi.spyOn(URL, 'revokeObjectURL');
+        await downloadFile('http://zm.example.com/snapshot.jpg', 'snapshot.jpg');
+        const link = document.body.querySelector('a[download="snapshot.jpg"]');
+        expect(link).not.toBeNull();
+
+        vi.stubGlobal('document', undefined);
+        vi.runOnlyPendingTimers();
+        vi.unstubAllGlobals();
+
+        expect(link!.isConnected).toBe(false);
+        expect(revoke).toHaveBeenCalled();
+    });
+});
+
 describe('downloadSnapshot', () => {
     beforeEach(() => {
         vi.clearAllMocks();

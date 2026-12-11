@@ -25,6 +25,10 @@ The Add New Profile form
 
 4. Tap **Add**. The app verifies the credentials and API access before saving the profile. If that fails, for any reason including a wrong password, a **Save anyway** button appears. It saves the profile with the addresses the app worked out so far, or the ones you typed, and the profile's **Details** then show what doesn't answer
 
+   On iOS and Android with **Allow self-signed certificates** on and an https server, the app shows the server's certificate as soon as it finds the API, before it logs in or checks the live stream. If you decline, nothing is saved. If the app can't read the certificate, it stops with an error rather than carry on without one
+
+   An https server with a self-signed certificate fails every check while **Allow self-signed certificates** is off, so setup can't find the API. That error then suggests turning the switch on
+
 :::{tip}
 The Server URL should point to the base ZoneMinder web path, typically ending in `/zm`. zmNinjaNg will auto-discover the API endpoint from there.
 :::

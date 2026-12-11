@@ -1,11 +1,15 @@
 /**
  * probeZms classifies what nph-zms answered (refs #603). The rows follow the
- * spec's measured table on ZM 1.39.45; only the HTTP boundary is faked.
+ * spec's measured table on ZM 1.39.45; only the HTTP and image boundaries are
+ * faked. Pass or fail comes from loading the frame the way a tile does
+ * (refs #629); a native request only explains a failed load.
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 const httpGet = vi.fn();
 vi.mock('../../http', () => ({ httpGet: (...args: unknown[]) => httpGet(...args) }));
+const loadImage = vi.fn();
+vi.mock('../image-load', () => ({ loadImage: (...args: unknown[]) => loadImage(...args) }));
 
 import { probeZms, probePortal, pickProbeTargets } from '../zms-probe';
 import { log, LogLevel } from '../../logger';
@@ -18,16 +22,39 @@ function reply(status: number, contentType?: string) {
 }
 
 describe('probeZms', () => {
-  beforeEach(() => httpGet.mockReset());
+  beforeEach(() => {
+    httpGet.mockReset();
+    loadImage.mockReset();
+    // A failed load by default, so the native request decides the rows below.
+    loadImage.mockResolvedValue('error');
+  });
 
-  it('is ok on a 200 jpeg, and asks for one frame with the token', async () => {
-    httpGet.mockResolvedValueOnce(reply(200, 'image/jpeg'));
+  it('is ok when one frame loads as an image, asked for with the token', async () => {
+    loadImage.mockResolvedValueOnce('loaded');
     expect(await probeZms(CGI, '3', 'tok')).toEqual({ state: 'ok' });
-    const url = new URL(httpGet.mock.calls[0][0] as string);
+    // Dev web wraps it in the image proxy, as it does a tile's URL.
+    const loaded = new URL(loadImage.mock.calls[0][0] as string);
+    expect(loaded.pathname).toBe('/image-proxy');
+    const url = new URL(loaded.searchParams.get('url')!);
     expect(url.pathname).toBe('/zm/cgi-bin/nph-zms');
     expect(url.searchParams.get('mode')).toBe('single');
     expect(url.searchParams.get('monitor')).toBe('3');
     expect(url.searchParams.get('token')).toBe('tok');
+    expect(httpGet).not.toHaveBeenCalled();
+  });
+
+  // The native request has its own certificate handling, so it can get a
+  // frame the image loader refused (Android with an unpinned self-signed
+  // certificate, refs #629).
+  it('is refused when the server sends a frame but the image does not load', async () => {
+    httpGet.mockResolvedValueOnce(reply(200, 'image/jpeg'));
+    expect(await probeZms(CGI, '3', 'tok')).toEqual({ state: 'refused', path: '/zm/cgi-bin/nph-zms' });
+  });
+
+  it('is unknown when the image load times out, even if the server answers', async () => {
+    loadImage.mockResolvedValueOnce('timeout');
+    httpGet.mockResolvedValueOnce(reply(200, 'image/jpeg'));
+    expect(await probeZms(CGI, '3', 'tok')).toEqual({ state: 'unknown', reason: 'timeout' });
   });
 
   it('fails a 403 with the path and no token in it', async () => {
@@ -47,7 +74,7 @@ describe('probeZms', () => {
 
   it('reads the content type case-insensitively (native adapters keep server casing)', async () => {
     httpGet.mockResolvedValueOnce({ ...reply(200), headers: { 'content-type': 'image/jpeg' } });
-    expect(await probeZms(CGI, '3', 'tok')).toEqual({ state: 'ok' });
+    expect(await probeZms(CGI, '3', 'tok')).toEqual({ state: 'refused', path: '/zm/cgi-bin/nph-zms' });
   });
 
   it('is unknown on a network error, never failed', async () => {

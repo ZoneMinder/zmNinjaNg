@@ -151,6 +151,31 @@ describe('AGENTS.md stays portable', () => {
   });
 });
 
+describe('agent entry files load the instructions', () => {
+  // Compares names exactly: macOS resolves `AGENTS.MD` to AGENTS.md, so an
+  // existsSync check passes here while Linux agents load nothing.
+  const existsExact = (file: string) => {
+    const dir = path.dirname(file);
+    return fs.existsSync(dir) && fs.readdirSync(dir).includes(path.basename(file));
+  };
+
+  it.each(['CLAUDE.md', '.gemini/GEMINI.md'])('every @import in %s names a real file', (entry) => {
+    const text = fs.readFileSync(path.join(repoRoot, entry), 'utf8');
+    const imports = [...text.matchAll(/@(\S+\.md)\b/gi)].map((m) => m[1]);
+    expect(imports.length).toBeGreaterThan(0);
+    for (const imp of imports) {
+      const target = path.resolve(repoRoot, path.dirname(entry), imp);
+      expect(existsExact(target), `${entry} imports ${imp}`).toBe(true);
+    }
+  });
+
+  it('.gemini/GEMINI.md loads both instruction files', () => {
+    const text = fs.readFileSync(path.join(repoRoot, '.gemini/GEMINI.md'), 'utf8');
+    expect(text).toContain('@../AGENTS.md');
+    expect(text).toContain('@../AGENTS.project.md');
+  });
+});
+
 describe('knowledge files stay evidence-backed and private-data-free (M5)', () => {
   const knowledgeFiles = [
     'agents/project/domain-context.md',

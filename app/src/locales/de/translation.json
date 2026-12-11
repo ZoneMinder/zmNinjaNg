@@ -167,7 +167,8 @@
     "page_previous": "Vorherige Seite",
     "page_next": "Nächste Seite",
     "page_position": "{{page}} / {{pages}}",
-    "zms_probe_failed": "Live-Ansicht kann nicht abspielen: Der Stream-Pfad {{path}} antwortete {{status}}. Prüfe «Streaming URL» im Profil."
+    "zms_probe_failed": "Live-Ansicht kann nicht abspielen: Der Stream-Pfad {{path}} antwortete {{status}}. Prüfe «Streaming URL» im Profil.",
+    "zms_probe_refused": "Live-Ansicht nicht möglich: Der Stream-Pfad {{path}} hat ein Bild gesendet, die App konnte es aber nicht anzeigen. Meist liegt das an einem nicht vertrauenswürdigen Zertifikat - aktiviere \"Selbstsignierte Zertifikate zulassen\" unter Einstellungen > Netzwerk und vertraue ihm."
   },
   "events": {
     "thumbnail_labels": "Beschriftung auf Vorschaubildern",
@@ -636,6 +637,8 @@
     "minutes": "Minuten",
     "disable_log_redaction_desc": "Passwörter/Token in Logs anzeigen",
     "disable_log_redaction_warning": "Logs enthalten Passwörter und Token. Danach wieder ausschalten.",
+    "log_max_entries": "Gespeicherte Logeinträge",
+    "log_max_entries_desc": "Auf diesem Gerät behaltene App-Logeinträge, {{min}} bis {{max}}",
     "force_disable_multiport": "Multi-Port-Streaming deaktivieren",
     "force_disable_multiport_desc": "Die Stream-Ports pro Monitor des Servers ignorieren und den Standard-Port verwenden",
     "show_developer_notices": "Entwicklerhinweise anzeigen",
@@ -711,7 +714,8 @@
     "zms_probe_ok": "{{url}} antwortet",
     "zms_probe_failed": "Stream fehlgeschlagen ({{status}}): {{url}}",
     "zms_probe_unknown": "{{url}} konnte nicht geprüft werden",
-    "zms_probe_checking": "Prüfe {{url}}…"
+    "zms_probe_checking": "Prüfe {{url}}…",
+    "zms_probe_refused": "Bild nicht angezeigt (Zertifikat?): {{url}}"
   },
   "ssl": {
     "trust_dialog_title": "Nicht vertrauenswürdiges Zertifikat",
@@ -764,7 +768,12 @@
     "entries_count": "{{current}} von {{max}} Einträgen",
     "clear_confirm_title": "Logs löschen?",
     "clear_confirm_message": "Speicher und persistierte Datei werden geleert.",
-    "clear_confirm_action": "Löschen"
+    "clear_confirm_action": "Löschen",
+    "range_label": "Zeitraum",
+    "range_invalid": "Start liegt nach dem Ende",
+    "range_empty": "Keine Einträge in diesem Zeitraum. Der älteste Eintrag ist vom {{date}}.",
+    "storage_unavailable": "Gespeicherte Logs nicht verfügbar. Nur diese Sitzung.",
+    "load_more": "Mehr laden"
   },
   "monitor_detail": {
     "recent_events": "Letzte Ereignisse",
@@ -1195,7 +1204,8 @@
     "group_no_active_members": "Keine aktiven Server in dieser Gruppe",
     "details": "Details",
     "more_actions": "Weitere Aktionen",
-    "jump_to_server": "Zum Server springen"
+    "jump_to_server": "Zum Server springen",
+    "check_refused": "Bild nicht angezeigt (Zertifikat?)"
   },
   "profile_picker": {
     "label": "Profil"
@@ -1235,7 +1245,9 @@
     "protocol_mismatch": "Protokollkonflikt! Portal verwendet {{portalProtocol}}://, aber API verwendet {{apiProtocol}}://. Beide müssen dasselbe Protokoll verwenden (entweder HTTP oder HTTPS).",
     "cgi_url_guessed": "Der Server hat keinen Stream-Pfad gemeldet, {{cgiUrl}} ist also geraten. Bleibt die Live-Ansicht leer, prüfe «Streaming URL» im Profil.",
     "cgi_url_unverified": "{{cgiUrl}} hat bei der Einrichtung kein Bild geliefert. Bleibt die Live-Ansicht leer, prüfe die „Streaming-URL“ im Profil.",
-    "save_anyway": "Trotzdem speichern"
+    "save_anyway": "Trotzdem speichern",
+    "cert_fetch_failed": "Das Zertifikat des Servers konnte nicht gelesen werden. Prüfe die Adresse oder deaktiviere \"Selbstsignierte Zertifikate zulassen\", wenn der Server ein vertrauenswürdiges Zertifikat hat.",
+    "self_signed_hint": "Wenn dein Server ein selbstsigniertes Zertifikat verwendet, aktiviere \"Selbstsignierte Zertifikate zulassen\" und versuche es erneut."
   },
   "live_activity": {
     "title": "Live-Aktivität",
@@ -1445,7 +1457,8 @@
       "scrubber": "Scrub für Ereignisse",
       "center": "An Bereich anpassen",
       "go_now": "Zu Jetzt springen",
-      "live": "Bei neuen Ereignissen aktualisieren"
+      "live": "Bei neuen Ereignissen aktualisieren",
+      "alarm_markers": "Alarm-Frames als Markierungen auf Ereignissen zeigen"
     },
     "live": "Live",
     "cause_filter": "Ursache",
@@ -1453,7 +1466,10 @@
     "cause_motion": "Bewegung erkannt",
     "cause_continuous": "Kontinuierlich",
     "cause_signal": "Signal",
-    "cause_forced": "Erzwungen"
+    "cause_forced": "Erzwungen",
+    "alarm_markers": "Alarmmarkierungen",
+    "hide_monitor": "{{name}} ausblenden",
+    "clear_date_range": "Zeitraum löschen"
   },
   "error": {
     "something_went_wrong": "Etwas ist schief gelaufen",

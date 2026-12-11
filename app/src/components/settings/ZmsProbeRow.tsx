@@ -25,13 +25,15 @@ function ProbeLine({ entry }: { entry: ZmsProbeEntry }) {
       </p>
     );
   }
-  if (result?.state === 'failed') {
-    const text = t('settings.zms_probe_failed', { status: result.status, url });
+  if (result?.state === 'failed' || result?.state === 'refused') {
+    const text = result.state === 'refused'
+      ? t('settings.zms_probe_refused', { url })
+      : t('settings.zms_probe_failed', { status: result.status, url });
     return (
       <p
         className="min-w-0 truncate rounded px-2 py-0.5 text-xs bg-destructive text-destructive-foreground"
         title={text}
-        data-testid="settings-zms-probe-failed"
+        data-testid={`settings-zms-probe-${result.state}`}
       >
         {text}
       </p>

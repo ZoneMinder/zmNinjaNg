@@ -51,12 +51,14 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('../../lib/log-file', () => ({
   getLogFile: () => ({
-    truncate: vi.fn().mockResolvedValue(undefined),
-    readAll: vi.fn().mockResolvedValue([]),
-    append: vi.fn().mockResolvedValue(undefined),
-    revealLocation: vi.fn().mockResolvedValue(undefined),
+    available: false,
+    clear: vi.fn().mockResolvedValue(undefined),
+    flush: vi.fn().mockResolvedValue(undefined),
+    append: vi.fn(),
+    query: vi.fn().mockResolvedValue({ entries: [], next: null }),
+    oldest: vi.fn().mockResolvedValue(undefined),
+    count: vi.fn().mockResolvedValue(0),
     initialize: vi.fn().mockResolvedValue(undefined),
-    capabilities: { share: false, reveal: false },
   }),
 }));
 

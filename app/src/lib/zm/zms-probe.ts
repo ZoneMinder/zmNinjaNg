@@ -1,15 +1,21 @@
 /**
- * Stream path probe (refs #603).
+ * Stream path probe (refs #603, #629).
  *
- * An `<img>` playing MJPEG fires the same `error` for a 404, a 403 and a
- * dropped connection, so a wrong CGI path looks like an offline monitor. This
- * asks nph-zms for one frame with its own request and classifies the answer.
- * A 200 jpeg proves the path and the token work, not that a given monitor is
- * capturing: nph-zms answers a "Not connected" jpeg for a monitor id that
- * doesn't exist.
+ * The probe loads one frame from nph-zms the way a tile does, through an
+ * `<img>` element, so it passes only when the tiles can show the stream. On
+ * native the app's own HTTP requests use different certificate handling from
+ * the WebView, so a native request alone can pass while every tile fails.
+ *
+ * An `<img>` fires the same `error` for a 404, a 403, a dropped connection and
+ * a refused certificate, so a failed load is followed by a native request that
+ * says which. A 200 jpeg proves the path and the token work, not that a given
+ * monitor is capturing: nph-zms answers a "Not connected" jpeg for a monitor
+ * id that doesn't exist.
  */
 
 import { httpGet } from '../http';
+import { loadImage } from './image-load';
+import { wrapWithImageProxy } from './proxy-utils';
 import { log, LogLevel } from '../logger';
 import { getMonitorStreamUrl } from './url-builder';
 import { ZMS_PROBE } from '../zmninja-ng-constants';
@@ -19,6 +25,8 @@ export type ZmsProbeResult =
   | { state: 'ok' }
   /** `path` is the URL path only, so the token never reaches the UI. */
   | { state: 'failed'; status: number; path: string }
+  /** The server sent a frame, but the image loader refused it (usually the certificate). */
+  | { state: 'refused'; path: string }
   /** No HTTP status (network error, timeout, CORS). Never shown as red. */
   | { state: 'unknown'; reason: string };
 
@@ -27,13 +35,16 @@ export async function probeZms(
   monitorId: string,
   token: string | null | undefined,
 ): Promise<ZmsProbeResult> {
-  // The unwrapped builder, not api/monitors getStreamUrl: httpGet adds the dev
-  // proxy itself, and getStreamUrl's image proxy on top would proxy twice.
   const url = getMonitorStreamUrl(recordingUrl, monitorId, {
     mode: 'single',
     scale: ZMS_PROBE.scale,
     token: token ?? undefined,
   });
+  // The tiles' path: api/monitors getStreamUrl wraps the same URL in the image proxy.
+  const loaded = await loadImage(wrapWithImageProxy(url), ZMS_PROBE.timeoutMs);
+  if (loaded === 'loaded') return { state: 'ok' };
+  if (loaded === 'timeout') return { state: 'unknown', reason: 'timeout' };
+  // httpGet adds the dev proxy itself, so it gets the unwrapped URL.
   try {
     const response = await httpGet<string>(url, {
       responseType: 'base64',
@@ -44,7 +55,8 @@ export async function probeZms(
     const contentType = Object.entries(response.headers)
       .find(([name]) => name.toLowerCase() === 'content-type')?.[1] ?? '';
     if (response.status >= 200 && response.status < 300 && contentType.startsWith('image/')) {
-      return { state: 'ok' };
+      log.http('Stream path sent a frame the image loader refused', LogLevel.WARN, { url: streamUrlLabel(recordingUrl) });
+      return { state: 'refused', path: new URL(recordingUrl).pathname };
     }
     if (!response.status) return { state: 'unknown', reason: 'no status' };
     // The request itself logs at DEBUG (any status is accepted here), so a

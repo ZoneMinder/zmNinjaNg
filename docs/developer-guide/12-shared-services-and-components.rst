@@ -39,7 +39,7 @@ Logger (``lib/logger.ts``)
 
 Structured logging with sanitization and component-scoped helpers. Every
 entry goes to ``useLogStore`` (which backs the ``/logs`` page) and, where
-the platform allows, to a file (see Log file below).
+to the saved log in IndexedDB (see Saved log below).
 
 .. code:: typescript
 
@@ -158,6 +158,8 @@ certificate that does not match it is rejected.
 
    // A profile not yet saved (test-connection in progress) is folded in as
    // the candidate, so the probe can reach it before it exists in the store.
+   // If the test fails or is cancelled, call it again with no candidate:
+   // native trust stays as set until someone re-applies it.
    await applyTrustedCertificates({ urls: [portalUrl], fingerprint, enabled });
 
    // Fetch the cert for the TOFU dialog. No fingerprint yet, so this enables
@@ -167,6 +169,9 @@ certificate that does not match it is rejected.
    // Pin after the user accepts: store the fingerprint, then re-apply.
    updateProfileSettings(profileId, { allowSelfSignedCerts: true, trustedCertFingerprint: certInfo.fingerprint });
    await applyTrustedCertificates();
+
+Deleting a profile, or all of them, re-applies trust from the profiles that
+remain (``deleteProfile`` and ``deleteAllProfiles`` in ``stores/profile.ts``).
 
 The five plugin methods behind those calls (``plugins/ssl-trust/definitions.ts``):
 ``enable()`` / ``disable()`` activate the ``TrustManager`` used by HTTP
@@ -270,6 +275,14 @@ the monitor list. It then asks the server-reported path for one frame of the
 first capturing monitor through ``firstAnsweringStreamUrl`` in
 ``lib/zm/zms-probe.ts``, then ``<portal>/cgi-bin/nph-zms`` if that returns no
 image, and keeps the first that does. One request at a time, in that order.
+
+``onApiFound(portalUrl)`` runs as soon as the API answers, before the login
+and the frame check. ``ProfileForm`` passes it on iOS and Android when
+self-signed certificates are on, to read the certificate, ask the user to
+trust it, and pin it, so the frame check loads through the WebView like a
+tile. A ``DiscoveryError`` it throws ends discovery: ``CANCELLED`` when the
+user declines, ``STOPPED`` (with a message for the user) when the certificate
+can't be read.
 
 .. code:: typescript
 
@@ -491,24 +504,34 @@ Stream path probe (``lib/zm/zms-probe.ts``)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 A live feed is an ``<img>`` pointed at ``nph-zms``, and an ``<img>`` fires the
-same ``error`` event for a 404, a 403, and a dropped connection. So a profile
-with the wrong CGI path shows a row of feeds that look offline, with nothing to
-say why. ``probeZms(recordingUrl, monitorId, token)`` asks ``nph-zms`` for one
-``mode=single`` frame through ``lib/http.ts`` and reads the answer:
+same ``error`` event for a 404, a 403, a dropped connection, and a refused
+certificate. So a profile with the wrong CGI path shows a row of feeds that
+look offline, with nothing to say why.
 
-* ``ok``: a 2xx with an ``image/*`` content type.
+``probeZms(recordingUrl, monitorId, token)`` loads one ``mode=single`` frame
+the way a tile does: ``loadImage`` (``lib/zm/image-load.ts``) points a
+detached ``<img>`` at the URL, wrapped in the image proxy as
+``getStreamUrl`` in ``api/monitors.ts`` wraps it. That load decides pass or
+fail. It has to be the ``<img>``: on Android, ``lib/http.ts`` requests go
+through the native ``TrustManager`` while images go through the WebView's
+``onReceivedSslError``, so with self-signed trust on and no pinned
+fingerprint a native request gets the frame while every tile fails.
+
+When the load fails, one ``httpGet`` of the same URL (unwrapped, since
+``httpGet`` adds the dev proxy itself) says why:
+
+* ``ok``: the image loaded.
 * ``failed`` with the status and the URL path (never the query string, which
-  holds the token): any other status, or a 2xx that isn't an image, such as an
-  Apache that serves the CGI binary as a download.
-* ``unknown``: no status at all (network error, timeout, CORS). The UI never
-  shows this as red.
+  holds the token): the native request got any status other than a 2xx image,
+  such as a 404, a 403, or an Apache that serves the CGI binary as a download.
+* ``refused`` with the path: the native request got a 2xx image, so the server
+  is fine and the image loader turned it away, usually the certificate.
+* ``unknown``: the load timed out, or the native request got no status
+  (network error, CORS). The UI never shows this as red.
 
 A pass proves the path and the token work, not that a given monitor is
 capturing: ``nph-zms`` answers a "Not connected" JPEG for a monitor id that
-doesn't exist. The probe builds its URL with ``getMonitorStreamUrl`` from the
-URL builder rather than ``getStreamUrl`` in ``api/monitors.ts``, because
-``httpGet`` adds the dev proxy itself and ``getStreamUrl``'s image proxy would
-wrap it a second time.
+doesn't exist.
 
 ``pickProbeTargets`` picks which URLs to probe: one per distinct
 ``recordingUrl``, through the first monitor on it whose ``Capturing`` isn't
@@ -532,7 +555,8 @@ editing the CGI path changes the key, so the next screen probes the new path.
 
 **Used by:** ``components/settings/ZmsProbeRow.tsx`` (one line per URL in
 Settings > Live Streaming) and ``components/monitors/ZmsProbeBanner.tsx`` (an
-``ErrorBanner`` on Monitors, Montage, and Monitor detail when a probe fails).
+``ErrorBanner`` on Monitors, Montage, and Monitor detail when a probe fails or
+is refused).
 
 ``useProfileChecks(profile)`` (``hooks/useProfileChecks.ts``) adds the other
 two addresses for the Profiles screen. Checking a profile that isn't current
@@ -1084,30 +1108,71 @@ exported for tests and not normally called directly.
 ``components/kiosk/KioskOverlay.tsx`` (unlock),
 ``components/settings/KioskPinRow.tsx`` (set, change, clear).
 
-Log file (``lib/log-file/``)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Saved log (``lib/log-file/``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Mirrors entries from ``useLogStore`` to a file on disk, so a user can send a
-log from a session that has already ended.
+Keeps every app log entry on the device, so a user can send a log from a
+session that has already ended, and so the Logs page can search further back
+than the 1,000-entry memory buffer. ``getLogFile()`` returns one
+``IndexedDbLogStore`` (``indexeddb.ts``) on every platform, since Electron,
+iOS WKWebView, Android WebView, and browsers all have IndexedDB. There is no
+native module and no Electron IPC.
 
-- **Capacitor (iOS, Android)**: NDJSON at ``Directory.Data/zmninja-ng.log``
-  in the app sandbox, resolved at runtime to a ``file://`` URI on iOS and a
-  ``content://`` URI on Android. Sharing goes through the system share sheet
-  and the recipient gets the file as an attachment.
-- **Electron, web**: no file. ``getLogFile()`` returns ``NoopLogFileStore``
-  unless ``Platform.isNative``, so logs live only in the in-memory store. Both
-  its ``capabilities`` are false, which hides the Logs page status line and
-  turns Share into a blob download of the current session's entries.
-  ``getDisplayPath()`` returns ``null``.
+The database is ``LOG_STORE.dbName`` with one object store,
+``LOG_STORE.storeName``. Records are the ``LogEntry`` objects the logger
+builds, under an auto-increment key, with an index on ``rawTimestamp`` that
+serves range queries, paging, and pruning. Each record is a JSON copy of the
+entry, so an argument IndexedDB can't clone (a function) can't fail a batch.
 
-``Logger.formatMessage`` builds each ``LogEntry`` once and hands the same
-object to both ``useLogStore.addLog`` and ``LogFileStore.append``, so the page
-and the file cannot disagree. The file caps at 10,000 entries and is rewritten
-with the last 5,000 on overflow. On app start ``hydrateLogStoreFromFile()``
-reads it back and replaces ``useLogStore.logs``, which is why the Logs page
-shows prior-session entries.
+- **Writes**: ``append`` buffers. ``flush`` writes the buffer in one
+  transaction, on a ``LOG_STORE.flushIntervalMs`` timer, and from ``App.tsx``
+  on ``beforeunload``, ``visibilitychange`` and the Capacitor ``pause`` event.
+- **Pruning**: after a write takes the cached count past
+  ``useLogSettingsStore``'s ``maxEntries`` (``stores/logSettings.ts``, a
+  device setting persisted in ``localStorage`` and clamped by
+  ``clampLogCap``), the store counts and deletes the oldest records down to
+  the cap, walking the time index. Requests in that transaction chain from
+  callbacks rather than ``await``, so the transaction stays active on webviews
+  that close it between microtasks.
+- **Queries**: ``query({ startMs, endMs, before, limit })`` walks the time
+  index newest first and returns ``{ entries, next }``. ``next`` is a
+  ``LogCursor`` (the last entry's time and key), and passing it back as
+  ``before`` continues after that entry, so entries sharing a millisecond are
+  neither skipped nor repeated. ``oldest()``, ``count()`` and ``clear()`` do
+  what they say.
+- **Fallback**: when ``indexedDB.open`` throws or fails, ``available`` stays
+  false, appended entries are dropped, and queries return nothing. The Logs
+  page then lists only the memory buffer and ``LogsStatusLine`` says nothing
+  is saved.
 
-**Used by:** ``lib/logger.ts``, ``pages/Logs.tsx``.
+On start, ``App.tsx`` calls ``initializeLogFile()``, which opens the database
+and, on iOS and Android, runs ``importLegacyLogFile`` (``migrate.ts``). That
+reads the old ``zmninja-ng.log`` NDJSON file from ``Directory.Data``, skips
+malformed lines, and writes the rest with ``importEntries``, which resolves
+only after its transaction commits. Only then does it set
+``STORAGE_KEYS.logFileImported`` and delete the file. If the read or the write
+fails, the file stays and the import runs again on the next start. The flag is
+set before the delete, so a failed delete can't import the same entries twice.
+``hydrateLogStoreFromFile()`` then flushes and loads the newest
+``LOGGING.maxLogEntries`` entries into ``useLogStore``, which is why the Logs
+page shows prior-session entries.
+
+``Logger.formatMessage`` builds each ``LogEntry`` once, redacted, and hands
+the same object to ``useLogStore.addLog`` and ``LogFileStore.append``, so the
+page and the saved log cannot disagree.
+
+On the Logs page, ``useLogRangeSource`` decides what the App tab lists. With
+no range it returns the memory buffer, so new lines appear as they're logged.
+With a range, or after Load more past a full buffer, it flushes and queries
+``LOG_STORE.pageSize`` entries a page, and ``loadMore`` passes the last page's
+``next`` back. Its state is keyed by the range, the tab, and whether the
+buffer is empty (Clear), so a change starts over and a late response for an
+old range is ignored. ``allSaved()`` returns every saved entry in the range
+for Save and Share. The list is not virtualized; paging keeps the DOM small
+(see the virtualization notes in ``agents/project/domain-context.md``).
+
+**Used by:** ``lib/logger.ts``, ``App.tsx``, ``pages/Logs.tsx``,
+``hooks/useLogRangeSource.ts``, ``components/logs/LogsStatusLine.tsx``.
 
 Notification services
 ~~~~~~~~~~~~~~~~~~~~~
@@ -2150,6 +2215,25 @@ Filter popovers (``components/filters/``, ``components/events/``)
 selection with an "All Monitors" toggle and a search box. It is the content,
 not the popover, so a caller can host it in a popover, a sheet, or a dialog.
 Pass ``idPrefix`` to keep checkbox ids unique when two instances coexist.
+
+An empty ``selectedMonitorIds`` means every monitor, with no filter, and
+``[NO_MONITORS_SELECTED]`` (``'0'``, from ``lib/zmninja-ng-constants.ts``)
+means none. ZoneMinder monitor ids start at 1, so a query carrying
+``MonitorId:0`` matches nothing, and no query builder needs a special case.
+Ticking All emits ``[]`` rather than every id, unticking it emits none, and a
+selection that names every monitor collapses back to ``[]`` (``toggleMonitorSelection`` and
+``normalizeMonitorSelection`` in ``src/lib/monitor/filters.ts``). A list of
+every id would send ``MonitorId:1/MonitorId:2/...`` to the server and leave
+out any monitor added later. The Events page's grouped-by-server picker passes
+``emptyMeansAll={false}`` to each server's slice, where empty means none of
+that server's monitors, and merges the slices with ``mergeGroupSelection``,
+which applies the same collapse across servers. The Timeline's row eye button
+calls ``toggleMonitorSelection`` on the same filter. A selection saved before
+this rule can list every id, so the Events and Timeline pages run
+``useCollapseFullMonitorSelection``, which clears such a list once the monitor
+list is complete. It runs only for a single profile: under an aggregate the per-server lists
+load one at a time, and a one-server pick could look like every monitor before
+the rest arrive.
 
 .. code:: tsx
 

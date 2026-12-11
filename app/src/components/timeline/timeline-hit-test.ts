@@ -1,4 +1,4 @@
-import { type TimelineEvent, LAYOUT, getRowY, timeToX } from './timeline-layout';
+import { type TimelineEvent, LAYOUT, rowGeometry, timeToX } from './timeline-layout';
 
 export interface HitTestViewport {
   startMs: number;
@@ -16,7 +16,9 @@ export function hitTest(
   events: TimelineEvent[],
   monitorIds: string[],
   viewport: HitTestViewport,
+  heights?: number[],
 ): TimelineEvent | null {
+  const geo = rowGeometry(monitorIds.length, heights);
   // Build monitorId -> row index map
   const rowMap = new Map<string, number>();
   for (let i = 0; i < monitorIds.length; i++) {
@@ -28,9 +30,9 @@ export function hitTest(
     if (rowIndex === undefined) continue;
 
     // Vertical bounds
-    const rowTop = getRowY(rowIndex);
+    const rowTop = geo.tops[rowIndex];
     const barTop = rowTop + LAYOUT.eventPadding;
-    const barBottom = rowTop + LAYOUT.rowHeight - LAYOUT.eventPadding;
+    const barBottom = rowTop + geo.heights[rowIndex] - LAYOUT.eventPadding;
 
     if (y < barTop || y > barBottom) continue;
 

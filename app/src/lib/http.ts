@@ -196,7 +196,9 @@ export async function httpRequest<T = unknown>(
   } catch (error) {
     const duration = Math.round(performance.now() - startTime);
     const httpError = error as HttpError;
-    const status = httpError.status ?? 'ERR';
+    // No status means a transport failure; its message is the only reason
+    // there is, and a console copy keeps just this headline.
+    const status = httpError.status ?? `ERR ${httpError.message || String(error)}`;
 
     // The address this request actually dialled, recorded before the error
     // leaves the one place that knows it. Every adapter's own message words a

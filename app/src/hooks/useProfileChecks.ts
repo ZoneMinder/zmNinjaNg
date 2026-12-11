@@ -20,7 +20,8 @@ import { ZMS_PROBE } from '../lib/zmninja-ng-constants';
 import { useZmsProbes } from './useZmsProbes';
 import type { Profile } from '../api/types';
 
-export type ProfileCheck = { state: 'ok' } | { state: 'failed'; status: number } | undefined;
+/** `refused`: the server sent a frame the app could not load, usually the certificate (refs #629). */
+export type ProfileCheck = { state: 'ok' } | { state: 'failed'; status: number } | { state: 'refused' } | undefined;
 
 export interface ProfileChecks {
   portal: ProfileCheck;
@@ -63,6 +64,7 @@ export function useProfileChecks(profile: Profile | null | undefined): ProfileCh
       : monitors.data ? { state: 'ok' } : undefined,
     streaming:
       failedStream?.state === 'failed' ? { state: 'failed', status: failedStream.status }
+      : streams.some((r) => r?.state === 'refused') ? { state: 'refused' }
       // One answering path is enough: a second server the app can't reach
       // gives no status, which is no verdict either way.
       : streams.some((r) => r?.state === 'ok') ? { state: 'ok' }

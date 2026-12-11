@@ -7,6 +7,7 @@
  */
 
 import type { MonitorData, GroupData, ProfileId } from '../../api/types';
+import { NO_MONITORS_SELECTED } from '../zmninja-ng-constants';
 
 /**
  * Filter monitors to only show non-deleted ones.
@@ -106,6 +107,58 @@ export function includedMonitorIdParam(
     .map(({ Monitor }) => Monitor.Id)
     .filter(id => !excluded.has(id));
   return included.length > 0 ? included.join(',') : undefined;
+}
+
+/**
+ * Monitor filter selections use the empty list for "all monitors, no
+ * filter" and [NO_MONITORS_SELECTED] for none. A list naming every monitor
+ * is never stored: it sends MonitorId:1/MonitorId:2/... to the server for
+ * nothing and silently leaves out any monitor added later.
+ */
+
+/**
+ * Tidy a selection built from explicit picks: drop the none marker, collapse
+ * a list naming every monitor in `allIds` to [] (all), and turn a list with
+ * nothing left in it into [NO_MONITORS_SELECTED] (none).
+ */
+export function normalizeMonitorSelection(selected: string[], allIds: string[]): string[] {
+  const ids = selected.filter((id) => id !== NO_MONITORS_SELECTED);
+  if (ids.length === 0) return [NO_MONITORS_SELECTED];
+  const picked = new Set(ids);
+  return allIds.length > 0 && allIds.every((id) => picked.has(id)) ? [] : ids;
+}
+
+/** Monitors the selection names, not counting the none marker. */
+export function selectedMonitorCount(selected: string[]): number {
+  return selected.filter((id) => id !== NO_MONITORS_SELECTED).length;
+}
+
+/**
+ * Flip one monitor in a selection. Unticking one while all are shown (the
+ * empty selection) keeps every other monitor, unticking the last one leaves
+ * none, and picking the last missing one collapses back to [].
+ */
+export function toggleMonitorSelection(selected: string[], id: string, allIds: string[]): string[] {
+  const base = selected.length === 0 ? allIds : selected.filter((x) => x !== NO_MONITORS_SELECTED);
+  const next = base.includes(id) ? base.filter((x) => x !== id) : [...base, id];
+  return normalizeMonitorSelection(next, allIds);
+}
+
+/**
+ * Replace one server's slice of a grouped selection, whose tokens are
+ * `${prefix}${monitorId}`. An empty selection stands for every monitor of
+ * every server, so it expands first; the result collapses to [] when it
+ * names every token in `allTokens`.
+ */
+export function mergeGroupSelection(
+  selected: string[],
+  prefix: string,
+  groupIds: string[],
+  allTokens: string[],
+): string[] {
+  const base = selected.length === 0 ? allTokens : selected;
+  const others = base.filter((t) => !t.startsWith(prefix) && t !== NO_MONITORS_SELECTED);
+  return normalizeMonitorSelection([...others, ...groupIds.map((id) => `${prefix}${id}`)], allTokens);
 }
 
 /**

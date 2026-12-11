@@ -156,6 +156,7 @@ export function useScopedTimelineEvents({
               endMs,
               cause: item.Event.Cause,
               alarmRatio: parseInt(item.Event.AlarmFrames) / Math.max(parseInt(item.Event.Frames), 1),
+              alarmFrames: parseInt(item.Event.AlarmFrames),
               notes: item.Event.Notes ?? '',
               profileId: p.id,
               profileChip: p.name,

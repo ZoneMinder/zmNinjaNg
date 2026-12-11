@@ -24,6 +24,7 @@ import { PROBE_PROFILE_ID, type LoginResponse, type ProfileId } from '../api/typ
 import { log, LogLevel } from '../lib/logger';
 import { setSecureValue, getSecureValue, removeSecureValue } from '../lib/security/secureStorage';
 import { ZM_INTEGRATION, STORAGE_KEYS } from '../lib/zmninja-ng-constants';
+import { refetchFailedProfileQueries } from './query-cache';
 
 export interface AuthSlice {
   accessToken: string | null;
@@ -346,6 +347,7 @@ export const useAuthStore = create<AuthState>()(
                 zmVersion: response.version,
                 apiVersion: response.apiversion,
               });
+              refetchFailedProfileQueries(profileId);
             } catch (error) {
               log.auth('Login failed', LogLevel.ERROR, error);
               throw error;

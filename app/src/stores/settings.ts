@@ -437,6 +437,8 @@ export interface ProfileSettings {
    * to ask again on each visit.
    */
   showScrollPad: boolean;
+  /** Whether the Timeline fetches and draws alarm frame markers on event bars (refs #622). */
+  timelineAlarmMarkers: boolean;
   /** Whether a page taller than the screen shows the "more below" chevron. */
   showMoreBelowCue: boolean;
   // Playback speed for event hover/longpress preview (ZMS rate percentage).
@@ -633,6 +635,7 @@ export const DEFAULT_SETTINGS: ProfileSettings = {
   thumbnailFallbackChain: DEFAULT_THUMBNAIL_FALLBACK_CHAIN,
   hoverPreview: DEFAULT_HOVER_PREVIEW,
   showScrollPad: false,
+  timelineAlarmMarkers: true,
   showMoreBelowCue: true,
   hoverPreviewPlaybackRate: DEFAULT_HOVER_PREVIEW_PLAYBACK_RATE,
   hoverPreviewDelayMs: DEFAULT_HOVER_PREVIEW_DELAY_MS,

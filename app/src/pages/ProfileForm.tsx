@@ -218,6 +218,24 @@ export default function ProfileForm() {
       let cgiUrlGuessed = false;
       let cgiUrlUnverified = false;
 
+      // TOFU: read the server's certificate, ask the user to trust it, and pin
+      // it, so the WebView loads this server's images too (refs #629). Ends
+      // the attempt by throwing: CANCELLED when the user declines (the catch
+      // restores trust and shows nothing), STOPPED when the certificate can't
+      // be read.
+      const askTrust = allowSelfSignedCerts && Platform.isNative;
+      const pinServerCert = async (url: string) => {
+        // Plain http has no certificate to read or pin.
+        if (!url.startsWith('https://')) return;
+        const { getServerCertFingerprint, applyTrustedCertificates } = await import('../lib/security/ssl-trust');
+        const info = await getServerCertFingerprint(url);
+        if (!info) throw new DiscoveryError(t('setup.cert_fetch_failed'), 'STOPPED');
+        if (!(await requestCertTrust(info))) throw new DiscoveryError('Certificate not trusted', 'CANCELLED');
+        acceptedFingerprint = info.fingerprint;
+        // Still a candidate: the profile isn't saved until the attempt succeeds.
+        await applyTrustedCertificates({ urls: [url], fingerprint: acceptedFingerprint, enabled: true });
+      };
+
       if (showManualUrls) {
         // Manual URL entry mode
         log.profileForm('Using manual URLs', LogLevel.INFO);
@@ -265,6 +283,9 @@ export default function ProfileForm() {
           onClientCreated: (client) => {
             profileClient = client;
           },
+          // Before the login and the stream check, which an unpinned
+          // certificate fails on Android.
+          ...(askTrust ? { onApiFound: pinServerCert } : {}),
         });
         log.profileForm('Successfully connected', LogLevel.INFO, { apiUrl: discovered.apiUrl });
         confirmedPortalUrl = discovered.portalUrl;
@@ -278,30 +299,16 @@ export default function ProfileForm() {
 
       attemptUrlsRef.current = { portalUrl: confirmedPortalUrl, apiUrl, cgiUrl };
 
-      // TOFU: after discovery succeeds, fetch the server cert and ask user to trust it
-      if (allowSelfSignedCerts && Platform.isNative) {
-        const { getServerCertFingerprint, applyTrustedCertificates } = await import('../lib/security/ssl-trust');
-        const info = await getServerCertFingerprint(confirmedPortalUrl);
-        if (info) {
-          const trusted = await requestCertTrust(info);
-          if (!trusted) {
-            // This return precedes any login attempt below, so there are no
-            // tokens to clean up here.
-            await applyTrustedCertificates();
-            setTesting(false);
-            return;
-          }
-          // Save to local var (React state update from handleCertTrust is batched
-          // and won't be available until next render)
-          acceptedFingerprint = info.fingerprint;
-          // Apply fingerprint-based trust (installs WebView handler). Still a
-          // candidate: the profile isn't saved until after login/discovery succeeds.
-          await applyTrustedCertificates({
-            urls: [confirmedPortalUrl, apiUrl, cgiUrl],
-            fingerprint: acceptedFingerprint,
-            enabled: allowSelfSignedCerts,
-          });
-        }
+      // Manual URLs skip discovery, so their trust question comes here.
+      if (askTrust && !acceptedFingerprint) await pinServerCert(confirmedPortalUrl);
+      if (acceptedFingerprint) {
+        // The pin covers every host the profile uses, not only the portal's.
+        const { applyTrustedCertificates } = await import('../lib/security/ssl-trust');
+        await applyTrustedCertificates({
+          urls: [confirmedPortalUrl, apiUrl, cgiUrl],
+          fingerprint: acceptedFingerprint,
+          enabled: true,
+        });
       }
 
       // If credentials are provided, try to login
@@ -401,12 +408,25 @@ export default function ProfileForm() {
       const { useAuthStore } = await import('../stores/auth');
       useAuthStore.getState().logout(profileId);
 
+      // The attempt may have turned on self-signed trust for this unsaved
+      // server. Put trust back to what the saved profiles ask for, or the
+      // native layer keeps accepting any certificate.
+      if (allowSelfSignedCerts) {
+        const { applyTrustedCertificates } = await import('../lib/security/ssl-trust');
+        await applyTrustedCertificates();
+      }
+
       // Don't show error if cancelled by user
       if (err instanceof DiscoveryError && err.code === 'CANCELLED') {
         log.profileForm('Discovery cancelled by user', LogLevel.INFO);
         return;
       }
-      setError((err as Error).message || t('setup.connection_failed'));
+      const message = (err as Error).message || t('setup.connection_failed');
+      // An untrusted self-signed certificate fails every probe, so it reads as
+      // "API not found". Plain http has no certificate, so no hint there.
+      const maybeCert = !allowSelfSignedCerts && !portalUrl.startsWith('http://')
+        && err instanceof DiscoveryError && (err.code === 'API_NOT_FOUND' || err.code === 'PORTAL_UNREACHABLE');
+      setError(maybeCert ? `${message} ${t('setup.self_signed_hint')}` : message);
       setSuccess(false);
     } finally {
       abortControllerRef.current = null;

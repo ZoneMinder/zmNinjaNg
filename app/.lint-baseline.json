@@ -9,7 +9,7 @@
   "react-hooks/preserve-manual-memoization": 8,
   "react-hooks/refs": 20,
   "react-hooks/set-state-in-effect": 11,
-  "react-hooks/static-components": 10,
+  "react-hooks/static-components": 3,
   "react-refresh/only-export-components": 8,
   "unused-eslint-disable-directive": 1
 }

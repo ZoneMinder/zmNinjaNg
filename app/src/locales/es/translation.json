@@ -167,7 +167,8 @@
     "page_previous": "Página anterior",
     "page_next": "Página siguiente",
     "page_position": "{{page}} / {{pages}}",
-    "zms_probe_failed": "La vista en vivo no se reproduce: la ruta del stream {{path}} respondió {{status}}. Revisa «URL de Transmisión» en el perfil."
+    "zms_probe_failed": "La vista en vivo no se reproduce: la ruta del stream {{path}} respondió {{status}}. Revisa «URL de Transmisión» en el perfil.",
+    "zms_probe_refused": "La vista en vivo no puede reproducirse: la ruta de stream {{path}} envió una imagen, pero la app no pudo mostrarla. Suele deberse a un certificado no confiable: activa \"Permitir certificados autofirmados\" en Ajustes > Red y confía en él."
   },
   "events": {
     "thumbnail_labels": "Etiquetas en miniaturas",
@@ -636,6 +637,8 @@
     "minutes": "minutos",
     "disable_log_redaction_desc": "Mostrar contraseñas/tokens en registros",
     "disable_log_redaction_warning": "Los registros incluirán contraseñas y tokens. Desactive al terminar.",
+    "log_max_entries": "Entradas de registro guardadas",
+    "log_max_entries_desc": "Entradas del registro de la app en este dispositivo, de {{min}} a {{max}}",
     "force_disable_multiport": "Desactivar streaming multipuerto",
     "force_disable_multiport_desc": "Ignorar los puertos de stream por monitor del servidor y usar el puerto predeterminado",
     "show_developer_notices": "Mostrar avisos del desarrollador",
@@ -711,7 +714,8 @@
     "zms_probe_ok": "{{url}} responde",
     "zms_probe_failed": "Stream fallido ({{status}}): {{url}}",
     "zms_probe_unknown": "No se pudo comprobar {{url}}",
-    "zms_probe_checking": "Comprobando {{url}}…"
+    "zms_probe_checking": "Comprobando {{url}}…",
+    "zms_probe_refused": "Imagen no mostrada (¿certificado?): {{url}}"
   },
   "ssl": {
     "trust_dialog_title": "Certificado no confiable",
@@ -764,7 +768,12 @@
     "entries_count": "{{current}} de {{max}} entradas",
     "clear_confirm_title": "¿Borrar logs?",
     "clear_confirm_message": "Borra el buffer y el archivo persistente.",
-    "clear_confirm_action": "Borrar"
+    "clear_confirm_action": "Borrar",
+    "range_label": "Rango",
+    "range_invalid": "El inicio es posterior al fin",
+    "range_empty": "No hay entradas en este rango. La entrada más antigua es del {{date}}.",
+    "storage_unavailable": "Registros guardados no disponibles. Solo esta sesión.",
+    "load_more": "Cargar Más"
   },
   "monitor_detail": {
     "recent_events": "Eventos recientes",
@@ -1195,7 +1204,8 @@
     "group_no_active_members": "Ningún servidor activo en este grupo",
     "details": "Detalles",
     "more_actions": "Más acciones",
-    "jump_to_server": "Ir al servidor"
+    "jump_to_server": "Ir al servidor",
+    "check_refused": "Imagen no mostrada (¿certificado?)"
   },
   "profile_picker": {
     "label": "Perfil"
@@ -1235,7 +1245,9 @@
     "protocol_mismatch": "¡Conflicto de protocolo! El portal usa {{portalProtocol}}:// pero la API usa {{apiProtocol}}://. Ambos deben usar el mismo protocolo (HTTP o HTTPS).",
     "cgi_url_guessed": "El servidor no informó su ruta de stream, así que {{cgiUrl}} es una suposición. Si la vista en vivo sigue en blanco, revisa «URL de Transmisión» en el perfil.",
     "cgi_url_unverified": "{{cgiUrl}} no devolvió ninguna imagen durante la configuración. Si la vista en directo sigue en blanco, revisa la \"URL de streaming\" del perfil.",
-    "save_anyway": "Guardar de todos modos"
+    "save_anyway": "Guardar de todos modos",
+    "cert_fetch_failed": "No se pudo leer el certificado del servidor. Revisa la dirección o desactiva \"Permitir certificados autofirmados\" si el servidor tiene uno de confianza.",
+    "self_signed_hint": "Si tu servidor usa un certificado autofirmado, activa \"Permitir certificados autofirmados\" e inténtalo de nuevo."
   },
   "live_activity": {
     "title": "Actividad en vivo",
@@ -1445,7 +1457,8 @@
       "scrubber": "Scrub para eventos",
       "center": "Ajustar al rango",
       "go_now": "Ir a ahora",
-      "live": "Actualizar con nuevos eventos"
+      "live": "Actualizar con nuevos eventos",
+      "alarm_markers": "Mostrar fotogramas de alarma como marcas en eventos"
     },
     "live": "Vivo",
     "cause_filter": "Causa",
@@ -1453,7 +1466,10 @@
     "cause_motion": "Movimiento detectado",
     "cause_continuous": "Continuo",
     "cause_signal": "Señal",
-    "cause_forced": "Forzado"
+    "cause_forced": "Forzado",
+    "alarm_markers": "Marcas de alarma",
+    "hide_monitor": "Ocultar {{name}}",
+    "clear_date_range": "Borrar intervalo de fechas"
   },
   "error": {
     "something_went_wrong": "Algo salió mal",

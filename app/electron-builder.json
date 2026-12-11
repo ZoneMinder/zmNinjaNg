@@ -23,6 +23,9 @@
     "hardenedRuntime": true,
     "notarize": false,
     "icon": "electron/icons/icon.icns",
+    "extendInfo": {
+      "NSLocalNetworkUsageDescription": "zmNinjaNg needs local network access to connect to ZoneMinder servers on your network."
+    },
     "artifactName": "${productName}_${version}-b${env.BUILD_NUMBER}_aarch64.${ext}"
   },
   "linux": {

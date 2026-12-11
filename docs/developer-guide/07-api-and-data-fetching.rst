@@ -41,6 +41,7 @@ GET     ``/events/<id>.json``                                       Single event
 PUT     ``/events/<id>.json``                                       Update event metadata                                                     ``events.ts``
 DELETE  ``/events/<id>.json``                                       Delete an event                                                           ``events.ts``
 GET     ``/events/index/MonitorId:<id>/StartDateTime >:<ts>.json``  Count a monitor's events newer than a timestamp                           ``events.ts``
+GET     ``/frames/index/EventId >=:<a>/EventId <=:<b>/...``         Alarm frames (Score >:0) of an event id range (Timeline markers)          ``frames.ts``
 GET     ``/servers.json``                                           List ZoneMinder servers                                                   ``server.ts``
 GET     ``/host/daemonCheck.json``                                  Check if ZoneMinder daemon is running                                     ``server.ts``
 GET     ``/host/getLoad.json``                                      Server CPU load                                                           ``server.ts``
@@ -619,6 +620,14 @@ predicate:
 already run token refresh and a reLogin inside the request (see "Reactive 401
 handling"), so an auth error that surfaces to React Query is final. Retrying it
 adds latency and server load and changes nothing.
+
+The one case where a later attempt does help is a login that failed for a
+transport reason, such as a LAN server that is unreachable for a second after
+the machine wakes. Queries that ran during that second end in an auth error
+and stay there. So every successful ``login`` in the auth store calls
+``refetchFailedProfileQueries(profileId)`` (also in ``stores/query-cache.ts``),
+which refetches that profile's on-screen queries that are in error, and
+nothing else.
 
 Offline behaviour, and the stale-over-error gate
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

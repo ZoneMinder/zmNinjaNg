@@ -954,3 +954,41 @@ describe('Auth Store', () => {
     });
   });
 });
+
+// A login that fails while the server is briefly unreachable surfaces as an
+// auth error, and 401s are never retried (shouldRetryQuery). Without a refetch
+// on the next successful login the page keeps showing "Authentication
+// required" until the user navigates away.
+describe('login success refetches failed queries', () => {
+  it("refetches the profile's errored queries and leaves other profiles alone", async () => {
+    const { QueryClient, QueryObserver } = await import('@tanstack/react-query');
+    const { setQueryClient } = await import('../query-cache');
+    registerAuthClientResolver(() => mockClient);
+    resetAuthGates();
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    setQueryClient(client);
+
+    let aFails = true;
+    const aFn = vi.fn(async () => {
+      if (aFails) throw Object.assign(new Error('Unauthorized'), { status: 401 });
+      return 'ok';
+    });
+    const bFn = vi.fn(async () => {
+      throw Object.assign(new Error('Unauthorized'), { status: 401 });
+    });
+    const unsubA = new QueryObserver(client, { queryKey: ['events', aId], queryFn: aFn }).subscribe(() => {});
+    const unsubB = new QueryObserver(client, { queryKey: ['events', bId], queryFn: bFn }).subscribe(() => {});
+    await vi.waitFor(() => expect(client.getQueryState(['events', aId])?.status).toBe('error'));
+    await vi.waitFor(() => expect(client.getQueryState(['events', bId])?.status).toBe('error'));
+
+    aFails = false;
+    vi.mocked(apiLogin).mockResolvedValue({ access_token: 'a', refresh_token: 'r', access_token_expires: 60, refresh_token_expires: 120 });
+    await useAuthStore.getState().login(aId, 'user', 'pass');
+
+    await vi.waitFor(() => expect(client.getQueryData(['events', aId])).toBe('ok'));
+    expect(bFn).toHaveBeenCalledTimes(1);
+    unsubA();
+    unsubB();
+    client.clear();
+  });
+});

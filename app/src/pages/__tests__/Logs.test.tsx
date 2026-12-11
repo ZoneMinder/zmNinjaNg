@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
@@ -7,6 +7,9 @@ import Logs from '../Logs';
 import { seedProfiles, resetProfileFixture, asProfileId } from '../../tests/profile-fixture';
 import { resetFakeStoreGates } from '../../tests/fake-store-gates';
 import { useSettingsStore } from '../../stores/settings';
+import { getZMLogs } from '../../api/logs';
+import { formatLocalDateTimeSeconds } from '../../lib/time';
+import { formatAppDateTime } from '../../lib/format-date-time';
 
 vi.mock('../../api/store-gates', () => import('../../tests/fake-store-gates'));
 vi.mock('../../lib/security/secureStorage', () => import('../../tests/fake-secure-storage'));
@@ -135,19 +138,23 @@ vi.mock('../../components/NotificationBadge', () => ({
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, opts?: { date?: string }) => (opts?.date ? `${key} ${opts.date}` : key),
   }),
 }));
 
-const mockTruncate = vi.fn().mockResolvedValue(undefined);
+// The saved log as it is when IndexedDB can't open: only the memory buffer
+// is listed. Logs.saved.test.tsx covers the page against a real database.
+const mockClear = vi.fn().mockResolvedValue(undefined);
 vi.mock('../../lib/log-file', () => ({
   getLogFile: () => ({
-    truncate: mockTruncate,
-    readAll: vi.fn().mockResolvedValue([]),
-    append: vi.fn().mockResolvedValue(undefined),
-    revealLocation: vi.fn().mockResolvedValue(undefined),
+    available: false,
+    clear: mockClear,
+    flush: vi.fn().mockResolvedValue(undefined),
+    append: vi.fn(),
+    query: vi.fn().mockResolvedValue({ entries: [], next: null }),
+    oldest: vi.fn().mockResolvedValue(undefined),
+    count: vi.fn().mockResolvedValue(0),
     initialize: vi.fn().mockResolvedValue(undefined),
-    capabilities: { share: false, reveal: false },
   }),
 }));
 
@@ -170,7 +177,12 @@ describe('Logs Page', () => {
     await user.click(screen.getByTestId('logs-clear-button'));
     await user.click(screen.getByTestId('logs-clear-confirm'));
     expect(clearLogs).toHaveBeenCalled();
-    expect(mockTruncate).toHaveBeenCalled();
+    expect(mockClear).toHaveBeenCalled();
+  });
+
+  it('says saved logs are unavailable when the log database could not open', async () => {
+    render(<Logs />);
+    await waitFor(() => expect(screen.getByTestId('logs-status-line').textContent).toBe('logs.storage_unavailable'));
   });
 
   it('filters logs by component', async () => {
@@ -205,5 +217,119 @@ describe('Logs Page', () => {
     const stored = useSettingsStore.getState().getProfileSettings(asProfileId('profile-1'));
     expect(stored.logLevel).toBe(4);
     expect(stored.componentLogLevels).toEqual({});
+  });
+
+  describe('date and time range (refs #627)', () => {
+    // The fixture entries are one second apart from 2024-01-01T00:00:00Z.
+    const local = (iso: string) => formatLocalDateTimeSeconds(new Date(iso));
+
+    const shown = (iso: string) =>
+      formatAppDateTime(new Date(iso), useSettingsStore.getState().getProfileSettings(asProfileId('profile-1')));
+
+    const setRange = async (user: ReturnType<typeof userEvent.setup>, start: string, end: string) => {
+      await user.click(screen.getByTestId('logs-range-trigger'));
+      if (start) fireEvent.change(screen.getByTestId('logs-range-start'), { target: { value: local(start) } });
+      if (end) fireEvent.change(screen.getByTestId('logs-range-end'), { target: { value: local(end) } });
+      fireEvent.blur(screen.getByTestId('logs-range-end'));
+    };
+
+    it('narrows app logs to the range', async () => {
+      const user = userEvent.setup();
+      render(<Logs />);
+
+      await setRange(user, '2024-01-01T00:00:01Z', '2024-01-01T00:00:01Z');
+
+      expect(screen.getAllByTestId('log-entry')).toHaveLength(1);
+      expect(screen.getByText('API log')).toBeTruthy();
+    });
+
+    // ZoneMinder's /logs API ignores filter segments, so the ZM tab has no
+    // range and always shows the newest rows.
+    it('offers no range on the ZM tab and fetches the newest rows unfiltered', async () => {
+      const user = userEvent.setup();
+      render(<Logs />);
+      await setRange(user, '2024-01-01T00:00:01Z', '2024-01-01T00:00:01Z');
+      await user.click(screen.getByTestId('log-source-server'));
+
+      expect(screen.queryByTestId('logs-range-trigger')).toBeNull();
+      expect(vi.mocked(getZMLogs).mock.calls.at(-1)![1]).toEqual({ limit: 100 });
+    });
+
+    // /logs returns 100 rows a page; Load more asks for the next page and
+    // appends it, while the server says there is one.
+    it('loads the next page of ZM logs and appends it', async () => {
+      const row = (Id: number, Message: string) => ({
+        Log: { Id, TimeKey: String(1700000000 - Id), Component: 'zmc_m1', Level: 0, Message, File: 'zmc.cpp', Line: '1', Pid: '1' },
+      });
+      const page = (logs: unknown[], nextPage: boolean) =>
+        ({ logs, pagination: { page: 1, current: logs.length, count: 2, prevPage: false, nextPage, pageCount: 2, limit: 100 } }) as never;
+      vi.mocked(getZMLogs)
+        .mockResolvedValueOnce(page([row(1, 'newest row')], true))
+        .mockResolvedValueOnce(page([row(2, 'older row')], false));
+      const user = userEvent.setup();
+      render(<Logs />);
+      await user.click(screen.getByTestId('log-source-server'));
+      await screen.findByText('newest row');
+
+      await user.click(screen.getByTestId('logs-load-more'));
+
+      await screen.findByText('older row');
+      expect(screen.getByText('newest row')).toBeTruthy();
+      expect(vi.mocked(getZMLogs).mock.calls.at(-1)![1]).toEqual({ limit: 100, page: 2 });
+      expect(screen.queryByTestId('logs-load-more')).toBeNull();
+    });
+
+    // Pages count from the newest row, so rows ZoneMinder writes between
+    // clicks shift page 2 back over rows already listed.
+    it('does not list a row twice when the next page overlaps the first', async () => {
+      const row = (Id: number, Message: string) => ({
+        Log: { Id, TimeKey: String(1700000000 - Id), Component: 'zmc_m1', Level: 0, Message, File: 'zmc.cpp', Line: '1', Pid: '1' },
+      });
+      const page = (logs: unknown[], nextPage: boolean) =>
+        ({ logs, pagination: { page: 1, current: logs.length, count: 3, prevPage: false, nextPage, pageCount: 2, limit: 100 } }) as never;
+      vi.mocked(getZMLogs)
+        .mockResolvedValueOnce(page([row(1, 'newest row'), row(2, 'middle row')], true))
+        .mockResolvedValueOnce(page([row(2, 'middle row'), row(3, 'oldest row')], false));
+      const user = userEvent.setup();
+      render(<Logs />);
+      await user.click(screen.getByTestId('log-source-server'));
+      await screen.findByText('newest row');
+
+      await user.click(screen.getByTestId('logs-load-more'));
+
+      await screen.findByText('oldest row');
+      expect(screen.getAllByText('middle row')).toHaveLength(1);
+    });
+
+    it('explains a start after the end and lists nothing', async () => {
+      const user = userEvent.setup();
+      render(<Logs />);
+
+      await setRange(user, '2024-01-02T00:00:00Z', '2024-01-01T00:00:00Z');
+
+      expect(screen.queryAllByTestId('log-entry')).toHaveLength(0);
+      expect(screen.getByTestId('logs-empty-state').textContent).toContain('logs.range_invalid');
+    });
+
+    it('says how far back the in-memory entries go when there is no file', async () => {
+      const user = userEvent.setup();
+      render(<Logs />);
+
+      await setRange(user, '2022-01-01T00:00:00Z', '2022-01-02T00:00:00Z');
+
+      const empty = screen.getByTestId('logs-empty-state');
+      expect(empty.textContent).toContain('logs.range_empty');
+      expect(empty.textContent).toContain(shown('2024-01-01T00:00:00Z'));
+    });
+
+    it('clears the range', async () => {
+      const user = userEvent.setup();
+      render(<Logs />);
+      await setRange(user, '2024-01-01T00:00:01Z', '2024-01-01T00:00:01Z');
+
+      await user.click(screen.getByTestId('logs-range-clear'));
+
+      expect(screen.getAllByTestId('log-entry')).toHaveLength(3);
+    });
   });
 });

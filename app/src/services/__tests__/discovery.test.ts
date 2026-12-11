@@ -9,6 +9,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { discoverZoneminder, DiscoveryError } from '../discovery';
 import type { ApiClient } from '../../api/client';
+import { imageLoads } from '../../tests/fake-image-load';
 
 vi.mock('../../api/store-gates', () => ({
   createStoreApiClient: vi.fn((_baseURL: string) => {
@@ -43,6 +44,11 @@ vi.mock('../../lib/logger', () => ({
 // The stream-path probe goes through lib/http; each test scripts its answers.
 const httpGet = vi.fn();
 vi.mock('../../lib/http', () => ({ httpGet: (...args: unknown[]) => httpGet(...args) }));
+// Image loads answer from the same fake server as httpGet (refs #629).
+vi.mock('../../lib/zm/image-load', async () => {
+  const { imageFromHttp } = await import('../../tests/fake-image-load');
+  return { loadImage: (url: string) => imageFromHttp(httpGet, url) };
+});
 
 // Import after mocks
 import { createStoreApiClient } from '../../api/store-gates';
@@ -394,11 +400,12 @@ describe('discovery checks the streaming URL with a frame', () => {
       .mockResolvedValueOnce({ status: 200, data: monitorList });
     const mockPost = vi.fn().mockResolvedValueOnce({ status: 200, data: { access_token: 'tok' } });
     vi.mocked(createStoreApiClient).mockReturnValue({ get: mockGet, post: mockPost } as unknown as ApiClient);
+    return { mockPost };
   }
-  const probed = () => httpGet.mock.calls.map(([url]) => String(url).split('?')[0]);
+  const probed = () => imageLoads.map((url) => url.split('?')[0]);
   const creds = { username: 'admin', password: 'pw' };
 
-  beforeEach(() => { httpGet.mockReset(); });
+  beforeEach(() => { httpGet.mockReset(); imageLoads.length = 0; });
 
   it('keeps the server-reported URL when it returns a frame', async () => {
     serverWith('/proxied/nph-zms');
@@ -440,5 +447,34 @@ describe('discovery checks the streaming URL with a frame', () => {
     expect(result.cgiUrl).toBe('http://zm.example.com/proxied/nph-zms');
     expect(result.cgiUrlVerified).toBeUndefined();
     expect(httpGet).not.toHaveBeenCalled();
+  });
+
+  // The add-server form asks the user to trust a self-signed certificate
+  // here: before the login sends the password, and before the frame check,
+  // which an unpinned certificate fails on Android (refs #629).
+  it('calls onApiFound with the portal before logging in or loading a frame', async () => {
+    const { mockPost } = serverWith('/zm/cgi-bin/nph-zms');
+    httpGet.mockResolvedValue(image);
+    const order: string[] = [];
+    mockPost.mockReset().mockImplementationOnce(async () => { order.push('login'); return { status: 200, data: { access_token: 'tok' } }; });
+
+    await discoverZoneminder('http://zm.example.com', {
+      ...creds,
+      onApiFound: async (portalUrl) => { order.push(`trust ${portalUrl} after ${imageLoads.length} frames`); },
+    });
+
+    expect(order).toEqual(['trust http://zm.example.com/zm after 0 frames', 'login']);
+    expect(imageLoads).toHaveLength(1);
+  });
+
+  it('stops discovery with the error onApiFound throws', async () => {
+    serverWith('/zm/cgi-bin/nph-zms');
+    const stop = new DiscoveryError('no certificate', 'STOPPED');
+
+    await expect(discoverZoneminder('http://zm.example.com', {
+      ...creds,
+      onApiFound: async () => { throw stop; },
+    })).rejects.toBe(stop);
+    expect(imageLoads).toEqual([]);
   });
 });
