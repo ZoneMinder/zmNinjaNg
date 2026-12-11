@@ -25,15 +25,6 @@ export default [
     settleMs: 1000,
   },
   {
-    name: 'template-picker',
-    open: async (page, go) => {
-      await montage(page, go);
-      await page.getByTestId('montage-template-toggle').click();
-    },
-    crop: (page) => page.getByTestId('montage-template-menu'),
-    settleMs: 1000,
-  },
-  {
     name: 'fullscreen',
     open: async (page, go) => {
       await montage(page, go);
@@ -51,5 +42,28 @@ export default [
       await page.getByTestId('montage-edit-toggle').click({ force: true });
     },
     settleMs: 5000,
+  },
+  // Templates last: picking one stays on for the rest of the run.
+  {
+    name: 'layout-menu',
+    open: async (page, go) => {
+      await montage(page, go);
+      await page.getByTestId('montage-layout-trigger').click();
+    },
+    crop: (page) => page.getByRole('dialog'),
+    settleMs: 1000,
+  },
+  {
+    name: 'slot-picker',
+    open: async (page, go) => {
+      // Close the Layout sheet the shot before left open.
+      await page.keyboard.press('Escape');
+      await montage(page, go);
+      await page.getByTestId('montage-layout-trigger').click();
+      await page.getByTestId('montage-template-option-t1').click();
+      await page.getByTestId('montage-template-slot-empty-big').click();
+    },
+    crop: (page) => page.getByTestId('template-slot-picker'),
+    settleMs: 3000,
   },
 ];

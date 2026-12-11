@@ -17,7 +17,7 @@ On a computer, hovering a tile can open an enlarged live preview, the same one t
 ```{figure} ../_static/img/screens/montage/toolbar.jpg
 :align: center
 :width: 360px
-:alt: The Montage toolbar on a phone: group filter, column presets, Templates, Edit Layout, Fullscreen, Refresh and the more menu
+:alt: The Montage toolbar on a phone: group filter, Layout, Edit Layout, Fullscreen, Refresh and the more menu
 
 The Montage toolbar
 ```
@@ -25,8 +25,7 @@ The Montage toolbar
 The toolbar appears above the grid. You can hide or show it using the eye icon in the app header (desktop sidebar or mobile top bar). The toolbar contains:
 
 - **Group filter**: narrow the grid to cameras in a specific ZoneMinder group
-- **Column presets**: set the number of columns (1, 2, 3, 4, 6, 8) or apply a saved layout
-- **Templates**: switch to a fixed layout of camera slots (see [Templates](#templates))
+- **Layout**: set the number of columns (1 to 5, or **Custom**), apply or save a named layout, or switch to a template (see [Templates](#templates))
 - **Fit**: choose whether feeds crop to fill each cell (Cover) or scale to fit without cropping (Fit)
 - **Refresh**: manually reload all feeds
 - **Edit Layout**: enter edit mode to drag and resize cells
@@ -61,19 +60,21 @@ servers with a camera on the same ID keep separate cells.
 
 ## Templates
 
-```{figure} ../_static/img/screens/montage/template-picker.jpg
+```{figure} ../_static/img/screens/montage/layout-menu.jpg
 :align: right
 :width: 240px
-:alt: The Templates menu open: No template at the top, then fourteen numbered thumbnails of the layouts
+:alt: The Layout menu open on a phone: column counts, Custom and Save layout, then fourteen numbered template thumbnails
 
-The Templates menu
+The Layout menu
 ```
 
-The **Templates** menu in the toolbar swaps the free-form grid for a fixed
-layout of camera slots: one or two large slots with smaller ones around
-them. There are fourteen, each shown as a thumbnail of its shape. **No
-template** at the top goes back to the free-form grid, laid out exactly as
-you left it.
+The templates sit at the end of the **Layout** menu in the toolbar. A
+template swaps the free-form grid for a fixed layout of camera slots: one or
+two large slots with smaller ones around them. There are fourteen, each
+shown as a thumbnail of its shape. While one is on, the menu's button reads
+**Template** and its number. To go back to the free-form grid, pick a column
+count or a saved layout from the same menu: the template turns off and your
+pick applies to the free-form grid.
 
 To put a camera in a slot, click the empty slot and pick one from the list.
 While aggregating, the list is grouped by server. A camera already in
@@ -82,19 +83,35 @@ current camera again empties the slot. To change the camera in a filled
 slot, use **Change camera** in the tile's ⋮ menu. In Edit Mode, drag a
 tile by the grip in its header onto another slot to swap the two cameras.
 
+```{figure} ../_static/img/screens/montage/slot-picker.jpg
+:align: right
+:width: 240px
+:alt: The camera list for a template slot, with Fill empty slots at the bottom
+
+Choosing a camera for a slot
+```
+
+**Fill empty slots** at the bottom of the camera list fills every empty slot
+at once, big slot first, with the cameras that aren't in a slot yet, in
+order of monitor ID. While aggregating, they're ordered by server name
+first. Slots that already show a camera keep it, and cameras left over once
+the slots run out stay off the template. The button is greyed out when
+there's nothing to fill.
+
 Each template remembers its own cameras, so filling slots in one template
 leaves the others as they were. The template you're using and its cameras
 are kept per group, the same as the free-form layout.
 
 A slot stays empty while its camera is hidden in **Show monitors**, outside
 the current group filter, or left out by **Skip offline monitors**, and
-fills again when the camera comes back. While aggregating, the limit on open
-tiles covers slots too, shared between servers the same way as in the
+fills again when the camera comes back. **Fill empty slots** counts such a
+slot as empty and puts another camera in it. While aggregating, the limit on
+open tiles covers slots too, shared between servers the same way as in the
 free-form grid; a slot past the limit stays empty and the overflow notice
 shows.
 
-Column presets, saved layouts and **Fill Width** apply to the free-form
-grid, so they're hidden while a template is on.
+**Save Layout** and **Fill Width** apply to the free-form grid, so they're
+hidden while a template is on.
 
 ## Edit Mode
 

@@ -10,9 +10,11 @@ result the app could produce itself (#631).
 ## What
 
 A set of built-in template layouts on the montage page. A template is a fixed
-grid of camera slots. The user picks one from a dropdown in the toolbar,
-assigns a camera to each slot, and can swap two slots by dragging one onto the
-other. "No template" returns to the free-form montage, unchanged.
+grid of camera slots. The user picks one from the toolbar's Layout menu,
+assigns a camera to each slot (one at a time, or every empty slot at once),
+and can swap two slots by dragging one onto the other. Picking a column count
+or a saved layout from the same menu returns to the free-form montage with
+that choice applied.
 
 ## How
 
@@ -71,8 +73,12 @@ monitor-list effects, the width handler and the header-height effect leave
 restore effect re-runs when the template is turned off and rebuilds the
 layout from `workingLayout` at the current width.
 
-The column presets, saved layouts and Fill Width rebuild `workingLayout` from
-the tiles on screen, so the toolbar hides them while a template is on.
+The column presets and saved layouts rebuild `workingLayout` from the tiles
+the grid hook holds, which in a template are only the slotted ones. Picking
+one while a template is on goes through `useLayoutChoice`: it keeps the
+choice in a ref, turns the template off, and applies the choice from the
+effect that sees the template off, when the grid hook has every tile again.
+Save layout and Fill Width are hidden while a template is on.
 
 ### Rendering
 
@@ -84,14 +90,20 @@ slot swaps the two (`swapSlots`).
 
 ### Pickers
 
-`TemplatePicker` is a `DropdownMenu` with a `DropdownMenuRadioGroup`: "No
-template" plus one radio item per template, each showing its number and a
-`TemplateIcon` generated from the same `cells`, and named "Template N" for
-screen readers.
+`GridLayoutControls` (the Layout menu) lists the templates after the saved
+layouts: a `DropdownMenuRadioGroup` on desktop, `aria-pressed` buttons in the
+phone sheet. Each shows its number and a `TemplateIcon` generated from the
+same `cells`, and is named "Template N" for screen readers. The menu's button
+reads "Template N" while one is on, and no column preset shows as pressed.
 
 `TemplateSlotPicker` is a `ui/dialog` listing the page's visible tiles,
 grouped by server in All mode. Tiles already in another slot of the template
-are disabled. Its content stops `pointerdown` propagation: it renders inside
+are disabled. "Fill empty slots" writes `fillEmptySlots` in one go: slots
+whose camera shows are kept; every slot that renders empty (no tile, or a
+tile that isn't a candidate) gets, in cell order, the next candidate not
+already in a slot, sorted by server name, server id, then monitor id as a
+number. Leftover cameras stay out; leftover slots stay empty. Its content
+stops `pointerdown` propagation: it renders inside
 the pinch-zoom container, React carries portal events up the component tree,
 and on a touchscreen device use-gesture's pinch handler captures the pointer
 on every pointerdown it receives.

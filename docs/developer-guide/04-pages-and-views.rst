@@ -435,7 +435,8 @@ bucket holds ``activeTemplate`` and ``templateSlots``, a map per template from
 slot id to tile id (``tileIdFor``: bare monitor id in single mode,
 ``profileId:monitorId`` while aggregating). The helpers in
 ``templateSlots.ts`` (``slotsFor``, ``pickSlot``, ``swapSlots``,
-``templateTiles``) are pure functions with their own unit tests.
+``templateTiles``, ``fillEmptySlots``) are pure functions with their own unit
+tests.
 
 Template tiles use the free-form tile path rather than a second one. While a
 template is on, ``useMontageTemplate`` gives ``Montage.tsx`` only the visible
@@ -449,16 +450,27 @@ path renders empty.
 
 ``useMontageGrid`` takes ``activeTemplate`` and leaves ``layout`` alone while
 it is set, because ``monitors`` then holds only the slotted tiles; turning
-the template off re-runs the restore effect. The column presets, saved
-layouts and Fill Width write ``workingLayout`` from the tiles on screen, so
-the toolbar hides them in template mode.
+the template off re-runs the restore effect.
+
+Templates are picked in ``GridLayoutControls``, the same Layout menu as the
+column presets and saved layouts, and picking one of those is how a template
+is left. Both rebuild ``workingLayout`` from the tiles the grid hook holds,
+which in a template are only the slotted ones, so applying them in the same
+tick as turning the template off would persist a layout missing every other
+tile. ``useLayoutChoice`` (in ``useMontageTemplate.ts``) keeps the choice in a
+ref, turns the template off, and applies it from the effect that sees
+``activeTemplate`` null, with that render's handlers. Save layout and Fill
+Width are hidden in template mode.
 
 The slot picker (``TemplateSlotPicker``) is a ``ui/dialog``. Radix renders
 dialog content in a portal, a DOM node outside the component's parent, but
 React still bubbles its events up the component tree. The picker sits inside
 the montage's pinch-zoom container, and on a touchscreen device use-gesture's
 pinch handler calls ``setPointerCapture`` on every ``pointerdown`` it gets,
-so the dialog content stops ``pointerdown`` from propagating.
+so the dialog content stops ``pointerdown`` from propagating. Its Fill empty
+slots button writes ``fillEmptySlots``: every slot that renders empty, in
+cell order, gets the next monitor not already in a slot, ordered by server
+then numeric monitor id.
 
 Toolbar toggle
 ~~~~~~~~~~~~~~
