@@ -1,13 +1,12 @@
 /**
  * Template Slot Picker
  *
- * Simple modal (not Radix Dialog) so a click on a camera row always reaches
- * the button. Radix Dialog's focus trap and overlay intercept clicks in a
- * way that made the first row unresponsive here; a plain fixed overlay with
- * a stopPropagation on the panel does the same job without the trap.
+ * The camera list a template slot opens: one row per candidate tile, grouped
+ * by server in All mode. Picking the slot's own camera again clears it.
  */
 
 import { useTranslation } from 'react-i18next';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { groupByOwningProfile } from '../../lib/profile/profile-sections';
 import { MonitorThumbnail } from '../monitors/MonitorThumbnail';
 import { cn } from '../../lib/utils';
@@ -46,45 +45,24 @@ export function TemplateSlotPicker({
   // a profileChip; single mode is one unnamed section.
   const sections = groupByOwningProfile(candidates);
 
-  if (!open) return null;
-
   return (
-
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
-      onClick={() => onOpenChange(false)}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') onOpenChange(false);
-      }}
-      role="button"
-      tabIndex={-1}
-      aria-label={t('common.close')}
-    >
-
-      <div
-        className="bg-background rounded-lg shadow-xl w-full max-w-md max-h-[80vh] flex flex-col"
-        role="dialog"
-        aria-modal="true"
-        tabIndex={-1}
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {/* The picker renders inside the montage's pinch-zoom container, and
+          React passes portal events up the component tree, not the DOM. On a
+          touchscreen device use-gesture's pinch handler listens for pointer
+          events and calls setPointerCapture on every pointerdown it gets, so
+          a press on a row here was captured by the grid's gesture code.
+          Stopping pointerdown at the content keeps it out. */}
+      <DialogContent
+        className="max-w-md"
+        aria-describedby={undefined}
         onPointerDown={(e) => e.stopPropagation()}
         data-testid="template-slot-picker"
       >
-          
-        <div className="flex items-center justify-between p-4 border-b">
-          <h2 className="text-lg font-semibold">
-            {t('montage.template_pick_camera_title')}
-          </h2>
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            className="text-muted-foreground hover:text-foreground text-xl leading-none px-2"
-            aria-label={t('common.close')}
-          >
-            ×
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-2" style={{ maxHeight: '60vh' }}>
+        <DialogHeader>
+          <DialogTitle>{t('montage.template_pick_camera_title')}</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-2">
           {sections.length === 0 && (
             <p className="text-sm text-muted-foreground p-4 text-center">
               {t('montage.template_no_monitors')}
@@ -108,6 +86,7 @@ export function TemplateSlotPicker({
                     type="button"
                     onClick={() => onPick(checked ? null : key)}
                     disabled={disabled}
+                    aria-pressed={checked}
                     className={cn(
                       'flex items-center gap-3 rounded-md px-2 py-2 w-full text-left min-w-0',
                       disabled ? 'opacity-40 cursor-not-allowed' : 'hover:bg-muted/50 cursor-pointer',
@@ -131,7 +110,7 @@ export function TemplateSlotPicker({
                         />
                       </div>
                     )}
-                    <span className="text-sm font-medium truncate min-w-0 flex-1">
+                    <span className="text-sm font-medium truncate min-w-0 flex-1" title={item.Monitor.Name}>
                       {item.Monitor.Name}
                     </span>
                   </button>
@@ -140,7 +119,7 @@ export function TemplateSlotPicker({
             </div>
           ))}
         </div>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
