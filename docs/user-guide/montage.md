@@ -77,9 +77,16 @@ another template later.
 
 Cameras fill the cells in the order the grid already shows them, large cell
 first. The template also sets the number of columns: template 1 is four
-columns wide, and its large cell takes three of them. Each tile's height
-still follows its camera's shape, so the template's shape is exact only when
-the cameras share an aspect ratio; with a mix, the rows shift a little.
+columns wide, and its large cell takes three of them. The cells keep the
+template's shape, so a cell three rows tall is exactly as tall as three
+one-row cells beside it, and the shape holds when you resize the window or
+come back to the page later. A template row is as tall as a one-column tile
+of the camera shape most common in your montage, so a camera of another shape
+(or a big cell, which is rarely the shape of one camera) shows bars or is
+cropped inside its cell, depending on the feed setting in the ⋮ menu.
+
+After you pick a template, the **Layout** button shows its name, such as
+**Template 6**, until you pick a column count or load a saved layout.
 
 Cameras past the template's last cell go below it, one column each, and so
 do cameras added later. With fewer cameras than cells, the last cells stay
@@ -120,8 +127,8 @@ shows and hides it, and that choice is remembered for the server. It is worth
 turning on for a tablet, where a swipe lands on a tile rather than the page.
 
 To swap two cells, tap the first one. It gets a ring and a hint asks for
-the second one; tap that and the two trade places, each keeping its own
-camera's shape. Tap the first cell again, or press Escape, to cancel. A
+the second one; tap that and the two trade places and sizes, so the layout
+keeps its shape. Tap the first cell again, or press Escape, to cancel. A
 pinned cell can't be swapped. With a keyboard, Tab to a cell and press Enter
 or Space, then do the same on the other cell.
 

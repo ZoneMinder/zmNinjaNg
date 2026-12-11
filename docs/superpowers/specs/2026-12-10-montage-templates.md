@@ -46,19 +46,42 @@ a template and a list of tile ids into grid items.
 - Monitors take the cells in montage order (the order the grid already uses
   for its tiles), cell `i` for monitor `i`, so the big cell gets the first
   monitor. With fewer monitors than cells the last cells are absent.
-- A cell's `x` and `w` come from the template. Its `y` is the template row
-  times the height of a one-unit tile, so vertical compaction packs the
-  tiles in the template's order. `recalcHeights` sets each height from the
-  monitor's aspect, as in the column grid, and the page scrolls. Mixed aspect
-  ratios make the shape approximate.
+- A cell's `x`, `y`, `w` and `h` all come from the template. One template
+  row is the height of a one-column tile of the aspect most common among the
+  montage's monitors (the first monitor's on a tie, 9/16 with none), so a
+  three-row cell is exactly three one-row tiles tall. A monitor's video
+  letterboxes or crops inside its cell by the Fit setting; heights are not
+  taken from the monitors, since a big cell (6x3 is 2:1) matches no monitor
+  and the cells beside it would end at another height. The page scrolls.
 - Monitors past the last cell get default one-column tiles below the
   template. Monitors added later land the same way, through the existing
   monitor-list effect.
 - The result persists like a column preset (`gridCols` and
-  `workingLayout`), and the page clears `activeLayoutName`.
+  `workingLayout`), and the page sets `activeLayoutName` to the template's
+  translated name ("Template 6"), so the Layout button reads that until a
+  column count or another layout replaces it.
 
-The menu shows no active or checked state for templates, since a template is
-a one-shot starting layout. Save layout stays in the menu.
+The menu shows no checked state for templates, since a template is a
+one-shot starting layout. Save layout stays in the menu.
+
+### Keeping the shape
+
+A template's heights aren't its monitors', so nothing may rebuild them from
+the monitors afterwards:
+
+- A window resize or a header change (fullscreen) re-fits the layout with
+  `rescaleLayout` instead of rebuilding it, scaling from the width it was last
+  sized for. A tile at its monitor's height for the old size gets its
+  monitor's height for the new one, which is what a rebuild would give, so the
+  column grid is unchanged. Any other tile, and every tile's `y`, scales by
+  the ratio of the new template row unit to the old, so template cells stay
+  whole row units.
+- Every layout write records `sizedAt` (`{ width, headerPx }`) on the group
+  bucket, and a saved layout records it too. Opening the page and loading a
+  saved layout re-fit the stored layout from that size. A layout with no
+  `sizedAt`, stored before it existed, is rebuilt from its monitors as before.
+- Paths that build a layout still size from the monitors: a column preset,
+  a newly added monitor, a tile the user resizes, and Fill Width.
 
 ### Click-to-swap
 
@@ -74,21 +97,29 @@ grid's `onDragStart` and `onDragStop`: a drag that ended in its starting
 cell within `MONTAGE_GRID.swapTapSlopPx` (8 px) of where it started. A press
 on the tile's own controls is not a pick.
 
-`swapTiles` swaps `x`, `y` and `w`, recomputes both heights from their
-monitors, and persists like a drag. Pinned tiles cannot be picked or swapped.
+`swapTiles` swaps `x`, `y`, `w` and `h` as they are and persists like a
+drag, so a swap keeps the layout's shape, a template's included. Pinned tiles cannot be picked or swapped.
 `handleDragStop` returns early when the tile ends where it started, so a tap
 does not also write the grid's compacted layout.
 
 ## Tests
 
 - `useMontageGrid.test.ts`: template layout math (cell positions, big tile
-  height, extra monitors below, fewer monitors than cells), swap (places
-  traded, heights per monitor, persisted, pinned refused, inert outside edit
-  mode), and a drag that moved nothing writes nothing.
+  height, extra monitors below, fewer monitors than cells), the t6 shape
+  (right column and bottom row level with the big cell) at apply, through
+  resizes and back with no drift, in fullscreen, on reopening the page and on
+  loading a saved copy, t1/t11/t14 cells in whole row units, the most common
+  aspect choosing the row unit, a column layout matching freshly built
+  camera heights across five widths and back, swap (whole rectangles traded,
+  persisted, pinned refused, inert outside edit mode), and a drag that moved
+  nothing writes nothing.
 - `GridLayoutControls.test.tsx`: templates in the dropdown and the phone
   sheet apply the picked config and close the menu; Save layout is offered.
-- `Montage.test.tsx`: the page clears the active layout name on a template;
+- `Montage.test.tsx`: the page names the layout after the template and saves
+  a layout with its `sizedAt`;
   tap, keyboard, Escape and moved-press cases for click-to-swap.
 - `montage.feature`: pick template 1, the first tile is about three times as
-  wide as the second, Save layout is offered, and two clicks in edit mode
-  swap the first two tiles.
+  wide as the second, Save layout is offered; pick template 6, its right
+  column's last tile and its big cell end level with the bottom row, and the
+  Layout button reads "Template 6"; two clicks in edit mode swap the first
+  two tiles.

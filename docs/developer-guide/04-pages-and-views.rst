@@ -340,7 +340,7 @@ disconnect and rebuild the ``ResizeObserver`` on every render.
 Inside the observer, the first non-zero measurement calls ``onWidthChange``
 immediately so the initial layout can be built. Later changes update
 ``currentWidthRef.current`` right away but debounce the callback by
-``GRID_LAYOUT.resizeDebounceMs`` (500 ms), so heights are recomputed once the
+``GRID_LAYOUT.resizeDebounceMs`` (500 ms), so the layout is re-fitted once the
 user stops dragging the window edge rather than on every intermediate frame.
 
 That callback reads store values and writes back to them, which can loop. To
@@ -371,8 +371,9 @@ writes back to them.
 Aspect-ratio height
 ~~~~~~~~~~~~~~~~~~~
 
-``calculateHeightUnits`` in ``useMontageGrid.ts`` converts a tile's pixel
-width into grid row units, so a 16:9 camera gets a 16:9 tile:
+``calculateHeightUnits`` in ``src/components/montage/hooks/tileHeights.ts``
+converts a tile's pixel width into grid row units, so a 16:9 camera gets a
+16:9 tile:
 
 .. code:: typescript
 
@@ -388,6 +389,24 @@ width into grid row units, so a 16:9 camera gets a 16:9 tile:
 lets the arithmetic land on an exact pixel height instead of quantizing to a
 row and leaving black bars.
 
+The paths that build a layout use this: a column preset
+(``buildDefaultLayout``), a newly added monitor's tile, a tile the user
+resizes (``handleResizeStop``), Fill Width, and a stored layout with no
+recorded size. A window resize or a header change (fullscreen hides the
+header bar) does not rebuild heights. ``rescaleLayout`` in the same file
+re-fits the layout from the width and header it was last sized for
+(``lastCalcWidthRef`` and ``tileHeaderPxRef``): a tile whose height is its monitor's height at the old size gets
+its monitor's height at the new one, which keeps the column grid exactly as a
+rebuild would, and any other tile scales by the template row unit (see
+`Fixed templates`_ below). Every tile's ``y`` scales by the same factor, so
+the order compaction works from is kept.
+
+Every layout the hook writes carries ``sizedAt``, the ``{ width, headerPx }``
+its heights were made for. The restore effect and ``handleLoadSavedLayout``
+pass a stored layout through ``fitStoredLayout``, which re-fits it from
+``sizedAt`` with ``rescaleLayout``, or rebuilds it from its monitors when
+``sizedAt`` is missing (layouts stored before it existed) or malformed.
+
 Saved layouts
 ~~~~~~~~~~~~~
 
@@ -398,12 +417,15 @@ active ``groupKey`` and hands back that group's ``bucket``.
 
 - **Save**: ``handleSaveLayout(name)`` in ``Montage.tsx`` appends to
   ``bucket.savedLayouts`` through the settings store action
-  ``updateMontageGroupLayout(profileId, groupKey, patch)``.
+  ``updateMontageGroupLayout(profileId, groupKey, patch)``, with the hook's
+  ``layoutSize()`` as the entry's ``sizedAt``.
 - **Load**: ``handleLoadLayout(saved)`` calls the hook's
-  ``handleLoadSavedLayout(layout, displayCols)``.
+  ``handleLoadSavedLayout(layout, displayCols, sizedAt)``.
 - **Delete**: ``handleDeleteLayout(index)``.
 - **Active name**: ``bucket.activeLayoutName`` tracks the currently loaded
-  saved layout, cleared when the user switches to a preset column count.
+  saved layout or applied fixed template, cleared when the user switches to
+  a preset column count. It holds translated text, so a template's name stays
+  in the language it was applied in.
 
 See :doc:`12-shared-services-and-components` for the group-scoped settings
 shape.
@@ -435,17 +457,27 @@ and ``TemplateIcon`` draws the same cells as the Layout menu's thumbnails.
 
 Picking one in ``GridLayoutControls`` calls ``applyTemplate(config)`` on
 ``useMontageGrid``, through ``handleApplyTemplate`` in ``Montage.tsx``, which
-also clears ``activeLayoutName``. The hook gives the grid ``config.cols``
-display columns, so a template unit is ``COL_SUBDIVISION`` grid columns wide.
-``templateItems`` places the first monitors in the cells, in montage order.
-A cell's ``y`` is its template row times the height of a one-unit tile from
-the default builder. Vertical compaction packs the tiles from those starting
-points, so the order of the ``y`` values matters more than their size.
-``recalcHeights`` then sizes each tile from its monitor's aspect. Monitors
-past the last cell come from ``buildDefaultLayout``, shifted below the
-template's bottom row. The hook persists ``gridCols`` and ``workingLayout``
-like ``handleApplyGridLayout`` does, and from then on the layout is like any
-other.
+also sets ``activeLayoutName`` to the template's name ("Template 6"). The hook
+gives the grid ``config.cols`` display columns, so a template unit is
+``COL_SUBDIVISION`` grid columns wide. ``templateItems`` places the first
+monitors in the cells, in montage order, with ``y`` and ``h`` in whole row
+units. The row unit comes from ``templateRowUnits`` in ``tileHeights.ts``: the
+height of a one-column tile of the aspect most common among the montage's
+monitors, the first monitor's on a tie. A three-row cell is therefore exactly
+three one-row tiles tall, and a video of another shape letterboxes or crops
+by the Fit setting. Heights are not taken from the monitors, because a big
+cell is a box (6x3 is 2:1) that no single monitor matches, and the column
+beside it would end at a different height.
+
+Monitors past the last cell come from ``buildDefaultLayout``, shifted below
+the template's bottom row. The hook persists ``gridCols`` and
+``workingLayout`` like ``handleApplyGridLayout`` does. From then on the
+layout is like any other; it keeps its shape through a resize because
+``rescaleLayout`` scales a tile that isn't at its monitor's height by the
+ratio of the new row unit to the old one, which keeps every cell a whole
+number of row units. The row unit is taken over all the montage's monitors,
+not only the placed ones, so a resize can work it out again without knowing
+which tiles came from the template.
 
 Edit mode's click-to-swap lives in ``MontageGridSections`` (the selection)
 and ``swapTiles(aId, bId)`` on the hook (the write). In edit mode
@@ -455,8 +487,8 @@ So a tap is read from the grid's own ``onDragStart`` and ``onDragStop``: a
 drag that ended in the cell it started in, within
 ``MONTAGE_GRID.swapTapSlopPx`` of where it started. A keyboard Enter or
 Space arrives as a click with ``detail`` 0 and picks the same way.
-``swapTiles`` swaps ``x``, ``y`` and ``w``, recomputes both heights and
-persists like a drag. It refuses pinned tiles. Because a tap is also a drag
+``swapTiles`` swaps the whole ``x``, ``y``, ``w`` and ``h`` and persists
+like a drag, so a swap keeps any layout's shape. It refuses pinned tiles. Because a tap is also a drag
 that moved nothing, ``handleDragStop`` returns early when the tile ends where
 it started; otherwise every tap would write the grid's compacted layout over
 the stored one.
