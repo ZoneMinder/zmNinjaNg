@@ -604,8 +604,10 @@ export default function Montage() {
           : cn(
               'flex flex-col bg-background relative',
               // A template owns the full viewport height and never scrolls:
-              // its grid is sized by the container, not by the page.
-              activeTemplate && 'h-[calc(100dvh-var(--sai-top,0px))] overflow-hidden'
+              // its grid is sized by the container, not by the page. The height
+              // is AppLayout's <main> minus its padding: the 3rem mobile header
+              // (md+ has a sai-top strip instead) and the bottom safe area.
+              activeTemplate && 'h-[calc(100dvh-3rem-var(--sai-top,env(safe-area-inset-top))-var(--sai-bottom,env(safe-area-inset-bottom)))] md:h-[calc(100dvh-var(--sai-top,env(safe-area-inset-top))-var(--sai-bottom,env(safe-area-inset-bottom)))] overflow-hidden'
             )
       )}
     >
