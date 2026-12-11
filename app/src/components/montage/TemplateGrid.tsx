@@ -96,27 +96,22 @@ export function TemplateGrid({
                 {rendered}
               </div>
             ) : (
-               <div
-                 role="button"
-                 tabIndex={0}
-                 className="w-full h-full flex items-center justify-center cursor-pointer"
-                 onClick={() => onPickSlot?.(slotId)}
-                 onKeyDown={(e) => {
-                   if (e.key === 'Enter' || e.key === ' ') {
-                     e.preventDefault();
-                     onPickSlot?.(slotId);
-                   }
-                 }}
-                 data-testid={`montage-template-slot-empty-${slotId}`}
-               >
-                <span
-                  className={cn(
-                    'text-xs text-center leading-tight px-6',
-                    isFullscreen ? 'text-white/70' : 'text-muted-foreground'
-                  )}
+              <div className="relative w-full h-full">
+                <button
+                  type="button"
+                  className="w-full h-full flex items-center justify-center cursor-pointer"
+                  onClick={() => onPickSlot?.(slotId)}
+                  data-testid={`montage-template-slot-empty-${slotId}`}
                 >
-                  {t('montage.template_pick_camera')}
-                </span>
+                  <span
+                    className={cn(
+                      'text-xs text-center leading-tight px-6',
+                      isFullscreen ? 'text-white/70' : 'text-muted-foreground'
+                    )}
+                  >
+                    {t('montage.template_pick_camera')}
+                  </span>
+                </button>
                 <Button
                   variant="ghost"
                   size="icon"

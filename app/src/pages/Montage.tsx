@@ -283,7 +283,7 @@ export default function Montage() {
   }, [scrollContainer]);
 
   useEffect(() => {
-    if (!scrollContainer) return;
+    if (!scrollContainer || !activeTemplate) return;
     const update = () => {
       const r = scrollContainer.getBoundingClientRect();
       // In fullscreen the toolbar is a fixed overlay drawn on top of the scroll
@@ -307,7 +307,7 @@ export default function Montage() {
       window.removeEventListener('resize', update);
       window.clearInterval(interval);
     };
-  }, [scrollContainer, isFullscreen]);
+  }, [scrollContainer, isFullscreen, activeTemplate]);
 
   const { isTileGated, registerTile } = useViewportGating({
     enabled: isAllMode && settings.allModeViewportGating,
