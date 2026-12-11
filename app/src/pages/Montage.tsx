@@ -323,6 +323,7 @@ export default function Montage() {
       settingKey: 'montageIsFullscreen',
     });
 
+
   // Grid layout management
   const {
     layout,
@@ -623,11 +624,8 @@ export default function Montage() {
           : cn(
               'flex flex-col bg-background relative',
               // A template owns the full viewport height and never scrolls:
-              // its grid is sized by the container, not by the page. The
-              // normal montage keeps the browser's own scroll instead.
-              activeTemplate
-                ? 'h-[calc(100dvh-var(--sai-top,0px))] overflow-hidden'
-                : 'overflow-auto'
+              // its grid is sized by the container, not by the page.
+              activeTemplate && 'h-[calc(100dvh-var(--sai-top,0px))] overflow-hidden'
             )
       )}
     >
@@ -763,8 +761,8 @@ export default function Montage() {
         ref={setScrollContainer}
         {...pinchZoom.bind()}
         className={cn(
-          'flex-1 relative bg-muted/10 min-h-0',
-          activeTemplate ? 'overflow-hidden' : 'overflow-auto',
+          'flex-1 bg-muted/10',
+          activeTemplate ? 'relative min-h-0 overflow-hidden' : 'overflow-auto',
           isFullscreen
             ? 'pt-[calc(var(--fullscreen-toolbar-h)+var(--sai-top,env(safe-area-inset-top)))] overscroll-contain'
             : 'touch-pan-y'
