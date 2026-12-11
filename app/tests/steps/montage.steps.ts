@@ -411,6 +411,32 @@ Then('the first montage tile should be about {int} times as wide as the second',
     .toBeCloseTo(ratio, 0);
 });
 
+// t6: a 6x3 big cell, a right column of four and a bottom row of six. Its
+// tiles come in cell order: big, right-0..3, bottom-0..5. The right column's
+// last tile must sit on the bottom row's line, and the big cell must end
+// there too; ragged heights leave the last tile floating above it.
+Then('the template t6 right column should end level with its bottom row', async ({ page }) => {
+  await expect
+    .poll(async () => {
+      const tops = await montageTiles(page).evaluateAll((tiles) =>
+        tiles.slice(0, 6).map((tile) => {
+          const box = tile.getBoundingClientRect();
+          return { top: box.top, bottom: box.bottom };
+        })
+      );
+      expect(tops.length, 'needs six monitors to fill big, right column and a bottom tile').toBe(6);
+      const [big, , , , right3, bottom0] = tops;
+      return Math.max(Math.abs(right3.top - bottom0.top), Math.abs(big.bottom - bottom0.top));
+    }, { timeout: testConfig.timeouts.element })
+    .toBeLessThanOrEqual(3);
+});
+
+Then('the montage layout button should read {string}', async ({ page }, label: string) => {
+  await expect(page.getByTestId('montage-layout-trigger')).toContainText(label, {
+    timeout: testConfig.timeouts.element,
+  });
+});
+
 Then('the layout menu should offer Save layout', async ({ page }) => {
   await page.getByTestId('montage-layout-trigger').click();
   const save = page.getByTestId('montage-save-layout-menu-trigger');

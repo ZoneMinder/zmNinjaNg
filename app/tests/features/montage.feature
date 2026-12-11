@@ -129,6 +129,9 @@ Feature: Montage Live Grid
     When I pick the montage template "t1" from the layout menu
     Then the first montage tile should be about 3 times as wide as the second
     And the layout menu should offer Save layout
+    When I pick the montage template "t6" from the layout menu
+    Then the template t6 right column should end level with its bottom row
+    And the montage layout button should read "Template 6"
     When I enter montage edit mode
     And I click the first two montage tiles one after the other
     Then the first two montage tiles should have swapped places
