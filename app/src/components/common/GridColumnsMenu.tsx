@@ -49,9 +49,6 @@ export interface GridColumnsMenuProps {
   /** Render data-grid-cols on the trigger (used by e2e tests). */
   showGridColsAttr?: boolean;
   presets: GridPresetItem[];
-  /** No preset shows as pressed, for when something other than a column
-   *  count is in charge (a montage template). */
-  noActivePreset?: boolean;
   /** The custom entry is offered only when all three are given. */
   customIcon?: LucideIcon;
   customLabel?: string;
@@ -72,7 +69,6 @@ export function GridColumnsMenu({
   triggerTestId,
   showGridColsAttr,
   presets,
-  noActivePreset,
   customIcon: CustomIcon,
   customLabel,
   onApplyGridLayout,
@@ -115,8 +111,8 @@ export function GridColumnsMenu({
               {presets.map(({ cols, icon: Icon, label, testId }) => (
                 <Button
                   key={cols}
-                  variant={!noActivePreset && gridCols === cols ? 'default' : 'outline'}
-                  aria-pressed={!noActivePreset && gridCols === cols}
+                  variant={gridCols === cols ? 'default' : 'outline'}
+                  aria-pressed={gridCols === cols}
                   data-testid={testId}
                   onClick={() => {
                     onApplyGridLayout(cols);

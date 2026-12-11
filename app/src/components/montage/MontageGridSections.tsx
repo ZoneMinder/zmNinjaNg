@@ -9,7 +9,6 @@
  * component stays agnostic of that branching.
  */
 
-import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { NavigateFunction } from 'react-router-dom';
@@ -30,11 +29,6 @@ import { MontageMonitor } from '../monitors/MontageMonitor';
 import { MontageTileErrorBoundary } from './MontageTileErrorBoundary';
 import { ProfileSectionList } from '../profiles/ProfileSectionList';
 import { internalColsForCols, tileIdFor, type MontageTileMonitorData } from './hooks/useMontageGrid';
-import { TemplateGrid } from './TemplateGrid';
-import type { TemplateConfig } from './templates';
-import { TemplateSlotPicker } from './TemplateSlotPicker';
-import { TemplateDragHandle } from './TemplateDragHandle';
-import { swapSlots, pickSlot, tilesInOtherSlots, fillEmptySlots, type TemplateSlotMap } from './templateSlots';
 
 const WrappedGridLayout = WidthProvider(GridLayout);
 
@@ -42,14 +36,6 @@ const WrappedGridLayout = WidthProvider(GridLayout);
  *  All mode (see useScopedMonitors), mirroring Monitors.tsx's MonitorGridItem. */
 export interface MontageTileItem extends MontageTileMonitorData {
   profileChip?: string;
-}
-
-/** What a tile in a template slot gets on top of a free-form tile. */
-interface TemplateTileOptions {
-  onChangeCamera: () => void;
-  /** Edit mode only: rendered in the tile header to drag the camera to
-   *  another slot. */
-  dragHandle?: ReactNode;
 }
 
 export type MontageGroupedSections = Array<
@@ -102,15 +88,6 @@ interface MontageGridSectionsProps {
   /** The aggregate the sections belong to; scopes their collapse state. Null
    *  only before a profile is current, when there are no sections either. */
   scopeId: ProfileId | null;
-  /** The active template, or undefined for the free-form grid. Its slotted
-   *  tiles are already in `cappedMonitors`; a slot whose tile is not there
-   *  renders empty. */
-  template?: TemplateConfig;
-  /** The active template's slot map (slot id -> tile id). */
-  templateSlots?: TemplateSlotMap | null;
-  /** Every tile the slot picker may offer: visible, filtered, in scope. */
-  templateCandidates?: MontageTileItem[];
-  onTemplateSlotsChange?: (next: TemplateSlotMap) => void;
   layout: Layout[];
   gridCols: number;
   isEditMode: boolean;
@@ -161,10 +138,6 @@ export function MontageGridSections({
   cappedMonitors,
   groupedSections,
   scopeId,
-  template,
-  templateSlots,
-  templateCandidates = [],
-  onTemplateSlotsChange,
   layout,
   gridCols,
   isEditMode,
@@ -193,28 +166,13 @@ export function MontageGridSections({
 }: MontageGridSectionsProps) {
   const { t } = useTranslation();
 
-  const [pickingSlotId, setPickingSlotId] = useState<string | null>(null);
-
   // layout is one flat array covering every tile (single WrappedGridLayout in
   // the ungrouped case); grouped rendering slices it per profile so each
   // server gets its own independent grid region. x stays within
   // internalColsForCols(gridCols) regardless of subset size, so a section's
   // own vertical compaction is all that changes per instance.
   const layoutByTileId = new Map(layout.map((item) => [item.i, item]));
-
-  const slots = templateSlots ?? {};
-  const handlePick = (tileId: string | null) => {
-    if (pickingSlotId) onTemplateSlotsChange?.(pickSlot(slots, pickingSlotId, tileId));
-    setPickingSlotId(null);
-  };
-  const filledSlots = template ? fillEmptySlots(template.cells, slots, templateCandidates) : slots;
-  const handleFillEmpty = () => {
-    onTemplateSlotsChange?.(filledSlots);
-    setPickingSlotId(null);
-  };
-
   const globalIndexByTileId = new Map(cappedMonitors.map((item, i) => [tileIdFor(item), i]));
-  const tileById = new Map(cappedMonitors.map((item) => [tileIdFor(item), item]));
 
   const sharedGridLayoutProps = {
     cols: internalColsForCols(gridCols),
@@ -232,22 +190,17 @@ export function MontageGridSections({
     onResizeStop,
   };
 
-  // `slot` is set only for a tile in a template slot: it fills the slot,
-  // carries the change-camera and drag-to-swap hooks, and has no pin (a
-  // template has no free-form drag to pin against).
-  const renderTile = (item: MontageTileItem, slot?: TemplateTileOptions): ReactNode => {
+  const renderTile = (item: MontageTileItem): ReactNode => {
     const { Monitor, Monitor_Status, profileId, profileChip } = item;
     const tileId = tileIdFor(item);
     const idx = globalIndexByTileId.get(tileId) ?? -1;
     const ownerProfile = resolveOwnerProfile(profileId);
-    const pinned = !slot && isMonitorPinned(tileId);
     return (
       <div
         key={tileId}
         className={cn(
           "relative focus:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-          slot && "w-full h-full",
-          pinned && "pin-locked",
+          isMonitorPinned(tileId) && "pin-locked",
           isTvMode && idx === focusedMonitorIndex && "ring-2 ring-primary"
         )}
         role="button"
@@ -279,10 +232,8 @@ export function MontageGridSections({
               profileChip={profileChip}
               isFullscreen={isFullscreen}
               isEditing={isEditMode}
-              isPinned={pinned}
-              onPinToggle={slot ? undefined : () => onPinToggle(tileId)}
-              onChangeCamera={slot?.onChangeCamera}
-              titleIcon={slot?.dragHandle}
+              isPinned={isMonitorPinned(tileId)}
+              onPinToggle={() => onPinToggle(tileId)}
               objectFit={objectFit}
               showOverlay={showMonitorLabels}
               newEventCount={resolveNewEventCount(item)}
@@ -307,32 +258,11 @@ export function MontageGridSections({
       <div
         className={cn(
           'w-full',
-          template && 'relative h-full',
           isFullscreen && 'pl-[var(--sai-left,env(safe-area-inset-left))] pr-[var(--sai-right,env(safe-area-inset-right))]'
         )}
         data-testid="montage-grid"
       >
-        {/* A template replaces the free-form grid, server sections included. */}
-        {template ? (
-          <div className="absolute inset-0">
-            <TemplateGrid
-              config={template}
-              isFullscreen={isFullscreen}
-              templateSlots={slots}
-              onPickSlot={setPickingSlotId}
-              renderSlot={(slotId, tileId) => {
-                const tile = tileById.get(tileId);
-                return tile
-                  ? renderTile(tile, {
-                      onChangeCamera: () => setPickingSlotId(slotId),
-                      dragHandle: isEditMode ? <TemplateDragHandle slotId={slotId} /> : undefined,
-                    })
-                  : null;
-              }}
-              onSwapSlots={(from, to) => onTemplateSlotsChange?.(swapSlots(slots, from, to))}
-            />
-          </div>
-        ) : groupedSections && scopeId ? (
+        {groupedSections && scopeId ? (
           <ProfileSectionList
             sections={groupedSections}
             surface="montage-group"
@@ -346,14 +276,14 @@ export function MontageGridSections({
                 .filter((item): item is Layout => !!item);
               return (
                 <WrappedGridLayout layout={sectionLayout} {...sharedGridLayoutProps}>
-                  {items.map((item) => renderTile(item))}
+                  {items.map(renderTile)}
                 </WrappedGridLayout>
               );
             }}
           />
         ) : (
           <WrappedGridLayout layout={layout} {...sharedGridLayoutProps}>
-            {cappedMonitors.map((item) => renderTile(item))}
+            {cappedMonitors.map(renderTile)}
           </WrappedGridLayout>
         )}
       </div>
@@ -361,22 +291,6 @@ export function MontageGridSections({
         <p className="text-sm text-muted-foreground mt-3 px-1" data-testid="montage-stream-cap-overflow">
           {t('montage.stream_cap_overflow', { count: overflowCount })}
         </p>
-      )}
-      {template && (
-        <TemplateSlotPicker
-          open={pickingSlotId !== null}
-          onOpenChange={(open) => {
-            if (!open) setPickingSlotId(null);
-          }}
-          slotId={pickingSlotId}
-          candidates={templateCandidates}
-          fallbackProfileId={scopeId}
-          current={pickingSlotId ? slots[pickingSlotId] ?? null : null}
-          taken={tilesInOtherSlots(slots, pickingSlotId ?? '')}
-          onPick={handlePick}
-          onFillEmpty={handleFillEmpty}
-          canFillEmpty={filledSlots !== slots}
-        />
       )}
     </>
   );

@@ -976,13 +976,7 @@
     "menu_show_monitors": "نمایش مانیتورها",
     "tile_error": "کاشی ناموفق",
     "alarm_status": "آلارم روی {{monitor}}",
-    "template": "قالب‌ها",
-    "template_pick_camera": "انتخاب دوربین",
-    "template_pick_camera_button": "انتخاب دوربین",
-    "template_pick_camera_title": "انتخاب دوربین",
-    "template_no_monitors": "دوربینی در دسترس نیست",
-    "template_change_camera": "تغییر دوربین",
-    "template_fill_empty": "پر کردن خودکار بقیه",
+    "fixed_templates": "قالب‌های ثابت",
     "template_number": "قالب {{number}}"
   },
   "notification_history": {

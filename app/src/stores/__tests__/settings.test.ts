@@ -199,8 +199,6 @@ describe('settings migration v0 -> v1', () => {
     };
     const p = migrated.profileSettings['profile-a'];
     expect(p.montageByGroup[ALL_GROUPS_KEY]).toEqual({
-      activeTemplate: null,
-      templateSlots: {},
       workingLayout: [{ i: '1', x: 0, y: 0, w: 6, h: 4 }],
       savedLayouts: [{ name: 'Wall', layout: [], displayCols: 3 }],
       activeLayoutName: 'Wall',
@@ -252,31 +250,6 @@ describe('settings migration v0 -> v1', () => {
     await useSettingsStore.persist.rehydrate();
     expect(useSettingsStore.getState().profileSettings['profile-r'].hoverPreview.replay).toBe(true);
     localStorage.removeItem(STORAGE_KEYS.settingsStore);
-  });
-
-  // refs #631: montage templates arrived in v14. A bucket stored at v13 has
-  // neither key, and Montage.tsx reads them without a fallback.
-  it('gives a montage bucket stored at v13 the template keys, keeping stored values', () => {
-    const stored = {
-      profileSettings: {
-        'profile-t': {
-          montageByGroup: {
-            [ALL_GROUPS_KEY]: { workingLayout: [], savedLayouts: [], activeLayoutName: null, gridCols: 3, hiddenMonitorIds: ['2'] },
-            g1: { workingLayout: [], savedLayouts: [], activeLayoutName: null, gridCols: 2, hiddenMonitorIds: [], activeTemplate: 't2', templateSlots: { t2: { big: '5' } } },
-          },
-        },
-      },
-    };
-    const migrated = migrateSettings(stored, 13) as {
-      profileSettings: Record<string, ProfileSettings>;
-    };
-    const groups = migrated.profileSettings['profile-t'].montageByGroup;
-    expect(groups[ALL_GROUPS_KEY]).toEqual({
-      workingLayout: [], savedLayouts: [], activeLayoutName: null, gridCols: 3, hiddenMonitorIds: ['2'],
-      activeTemplate: null, templateSlots: {},
-    });
-    expect(groups.g1.activeTemplate).toBe('t2');
-    expect(groups.g1.templateSlots).toEqual({ t2: { big: '5' } });
   });
 
   it('leaves a profile that never opened the context panel without an eventContext', () => {

@@ -976,13 +976,7 @@
     "menu_show_monitors": "Show monitors",
     "tile_error": "Tile failed",
     "alarm_status": "Alarm on {{monitor}}",
-    "template": "Templates",
-    "template_pick_camera": "Choose a camera",
-    "template_pick_camera_button": "Choose camera",
-    "template_pick_camera_title": "Choose a camera",
-    "template_no_monitors": "No cameras available",
-    "template_change_camera": "Change camera",
-    "template_fill_empty": "Autofill rest",
+    "fixed_templates": "Fixed templates",
     "template_number": "Template {{number}}"
   },
   "notification_history": {

@@ -976,13 +976,7 @@
     "menu_show_monitors": "Mostra monitor",
     "tile_error": "Riquadro non riuscito",
     "alarm_status": "Allarme su {{monitor}}",
-    "template": "Modelli",
-    "template_pick_camera": "Scegli una telecamera",
-    "template_pick_camera_button": "Scegli telecamera",
-    "template_pick_camera_title": "Scegli una telecamera",
-    "template_no_monitors": "Nessuna telecamera disponibile",
-    "template_change_camera": "Cambia telecamera",
-    "template_fill_empty": "Riempi il resto automaticamente",
+    "fixed_templates": "Modelli fissi",
     "template_number": "Modello {{number}}"
   },
   "notification_history": {

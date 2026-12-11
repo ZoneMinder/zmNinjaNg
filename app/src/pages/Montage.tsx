@@ -41,6 +41,8 @@ import { useTranslation } from 'react-i18next';
 import { usePinchZoom } from '../hooks/usePinchZoom';
 import { useInsomnia } from '../hooks/useInsomnia';
 import { NotificationBadge } from '../components/NotificationBadge';
+import type { Layout } from 'react-grid-layout';
+import type { TemplateConfig } from '../components/montage/templates';
 import type { Profile, MonitorData, ProfileId } from '../api/types';
 
 // Extracted hooks and components
@@ -53,8 +55,6 @@ import {
   useMontageGrid,
   useContainerResize,
   useMontageVisibilityItems,
-  useMontageTemplate,
-  useLayoutChoice,
   type MontageTileItem,
   type MontageGroupedSections,
 } from '../components/montage';
@@ -176,11 +176,6 @@ export default function Montage() {
   // turns itself off for it.
   const [isEditMode, setIsEditMode] = useState(false);
 
-  // Montage template (refs #631): while one is active, tileItems is only the
-  // visible tiles its slots name, and everything below handles those.
-  const { template, activeTemplate, templateSlots, setActiveTemplate, setTemplateSlots, tileItems } =
-    useMontageTemplate(bucket, updateGroupLayout, visibleMonitors);
-
   // Paging (refs #507): the slice happens BEFORE the stream budget below, not
   // after. A budget spent on the whole list and then paged would give page 1
   // the twelve tiles it allowed and page 2 the four that were left; paging
@@ -195,13 +190,11 @@ export default function Montage() {
   // user arranged (I2). Showing everything while editing keeps those six paths
   // seeing the whole list, which is what they have always assumed.
   //
-  // A template never pages: its slots are the whole screen.
-  //
   // Which page resets when the scope or the group filter changes, since page 4
   // of the previous list says nothing about this one.
   const paging = useMonitorPaging({
-    items: tileItems,
-    pageSize: isEditMode || activeTemplate ? MONITOR_PAGING.off : settings.monitorsPerPage,
+    items: visibleMonitors,
+    pageSize: isEditMode ? MONITOR_PAGING.off : settings.monitorsPerPage,
     resetKey: `${currentProfileId ?? ''}:${groupKey}`,
   });
 
@@ -310,6 +303,7 @@ export default function Montage() {
     currentWidthRef,
     handleApplyGridLayout,
     handleLoadSavedLayout,
+    applyTemplate,
     handleLayoutChange,
     handleDragStop,
     handleFillWidth,
@@ -331,17 +325,6 @@ export default function Montage() {
       : settings.displayMode === 'compact'
         ? MONTAGE_GRID.cardHeaderHeightCompactPx
         : MONTAGE_GRID.cardHeaderHeightPx,
-    activeTemplate,
-  });
-
-  // The Layout menu's column counts and saved layouts also leave a template;
-  // the hook holds the choice until the grid hook has every tile again.
-  const { applyColumns, loadLayout } = useLayoutChoice({
-    activeTemplate,
-    setActiveTemplate,
-    applyGridLayout: handleApplyGridLayout,
-    loadSavedLayout: handleLoadSavedLayout,
-    update: updateGroupLayout,
   });
 
   // Tile render resolvers passed to MontageGridSections: the owning profile
@@ -478,6 +461,16 @@ export default function Montage() {
     enabled: !isFullscreen,
   });
 
+  const handleApplyGridLayoutWithClear = (cols: number) => {
+    handleApplyGridLayout(cols);
+    updateGroupLayout({ activeLayoutName: null });
+  };
+
+  const handleApplyTemplate = (config: TemplateConfig) => {
+    applyTemplate(config);
+    updateGroupLayout({ activeLayoutName: null });
+  };
+
   const handleFeedFitChange = (value: string) => {
     if (!currentProfileId) return;
     updateSettings(currentProfileId, {
@@ -492,6 +485,11 @@ export default function Montage() {
       savedLayouts: [...bucket.savedLayouts, entry],
       activeLayoutName: name,
     });
+  };
+
+  const handleLoadLayout = (saved: { name: string; layout: Layout[]; displayCols: number }) => {
+    handleLoadSavedLayout(saved.layout, saved.displayCols);
+    updateGroupLayout({ activeLayoutName: saved.name });
   };
 
   const handleDeleteLayout = (index: number) => {
@@ -562,9 +560,7 @@ export default function Montage() {
   // so the kebab that would un-hide them was gone and nothing else in the app
   // edits that list. With monitors present but all hidden the page renders
   // normally and says so under the toolbar instead (refs #337).
-  // A template can be active with zero monitors in the current group, so the
-  // empty state also steps aside for it.
-  if (monitors.length === 0 && !activeTemplate) {
+  if (monitors.length === 0) {
     return (
       <div className="p-8">
         <div className="flex items-center justify-between mb-6">
@@ -600,14 +596,7 @@ export default function Montage() {
       className={cn(
         isFullscreen
           ? 'fixed inset-0 z-40 bg-black flex flex-col'
-          : cn(
-              'flex flex-col bg-background relative',
-              // A template owns the full viewport height and never scrolls:
-              // its grid is sized by the container, not by the page. The height
-              // is AppLayout's <main> minus its padding: the 3rem mobile header
-              // (md+ has a sai-top strip instead) and the bottom safe area.
-              activeTemplate && 'h-[calc(100dvh-3rem-var(--sai-top,env(safe-area-inset-top))-var(--sai-bottom,env(safe-area-inset-bottom)))] md:h-[calc(100dvh-var(--sai-top,env(safe-area-inset-top))-var(--sai-bottom,env(safe-area-inset-bottom)))] overflow-hidden'
-            )
+          : 'flex flex-col bg-background relative'
       )}
     >
       {/* Header - Hidden in fullscreen mode */}
@@ -645,13 +634,12 @@ export default function Montage() {
                 isMobile={isMobile}
                 gridCols={gridCols}
                 activeLayoutName={activeLayoutName}
-                onApplyGridLayout={applyColumns}
+                onApplyGridLayout={handleApplyGridLayoutWithClear}
                 savedLayouts={bucket.savedLayouts}
                 onSaveLayout={handleSaveLayout}
-                onLoadLayout={loadLayout}
+                onLoadLayout={handleLoadLayout}
                 onDeleteLayout={handleDeleteLayout}
-                activeTemplate={activeTemplate}
-                onSelectTemplate={setActiveTemplate}
+                onApplyTemplate={handleApplyTemplate}
               />
               <Button
                 onClick={handleEditModeToggle}
@@ -667,7 +655,7 @@ export default function Montage() {
                   {isEditMode ? t('montage.done_editing') : t('montage.edit_layout')}
                 </span>
               </Button>
-              {isEditMode && !activeTemplate && (
+              {isEditMode && (
                 <Button
                   onClick={handleFillWidth}
                   variant="outline"
@@ -738,16 +726,14 @@ export default function Montage() {
         ref={setScrollContainer}
         {...pinchZoom.bind()}
         className={cn(
-          'flex-1 bg-muted/10',
-          activeTemplate ? 'relative min-h-0 overflow-hidden' : 'overflow-auto',
+          'flex-1 overflow-auto bg-muted/10',
           isFullscreen
             ? 'pt-[calc(var(--fullscreen-toolbar-h)+var(--sai-top,env(safe-area-inset-top)))] overscroll-contain'
             : 'touch-pan-y'
         )}
       >
         <div
-          className={activeTemplate ? 'absolute inset-0' : undefined}
-          style={activeTemplate ? undefined : {
+          style={{
             transform: `scale(${pinchZoom.scale})`,
             transformOrigin: 'top left',
             transition: pinchZoom.isPinching ? 'none' : 'transform 0.2s ease-out',
@@ -756,11 +742,8 @@ export default function Montage() {
           {/* Not in fullscreen: the notice tells the user to reach for the
               kebab's show-monitors list, and fullscreen's own thin toolbar
               carries no kebab. Pointing at a control that is not on screen is
-              worse than an empty grid the user put there deliberately.
-              A template is an exception: its slots are empty by definition
-              until the user fills them, so the "all hidden" notice does not
-              apply. */}
-          {cappedMonitors.length === 0 && !isFullscreen && !activeTemplate && (
+              worse than an empty grid the user put there deliberately. */}
+          {cappedMonitors.length === 0 && !isFullscreen && (
             <div data-testid="montage-all-hidden">
               <EmptyState
                 icon={Video}
@@ -772,10 +755,6 @@ export default function Montage() {
             cappedMonitors={cappedMonitors}
             groupedSections={groupedSections}
             scopeId={currentProfileId}
-            template={template}
-            templateSlots={templateSlots}
-            templateCandidates={visibleMonitors}
-            onTemplateSlotsChange={setTemplateSlots}
             layout={layout}
             gridCols={gridCols}
             isEditMode={isEditMode}
@@ -805,7 +784,7 @@ export default function Montage() {
         </div>
       </div>
 
-      {showScrollPad && !isFullscreen && !activeTemplate && <ScrollPad targetRef={scrollContainerRef} />}
+      {showScrollPad && !isFullscreen && <ScrollPad targetRef={scrollContainerRef} />}
     </div>
   );
 }

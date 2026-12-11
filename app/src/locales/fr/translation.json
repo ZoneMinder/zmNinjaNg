@@ -976,13 +976,7 @@
     "menu_show_monitors": "Moniteurs",
     "tile_error": "Erreur de tuile",
     "alarm_status": "Alarme sur {{monitor}}",
-    "template": "Modèles",
-    "template_pick_camera": "Choisir une caméra",
-    "template_pick_camera_button": "Choisir la caméra",
-    "template_pick_camera_title": "Choisir une caméra",
-    "template_no_monitors": "Aucune caméra disponible",
-    "template_change_camera": "Changer de caméra",
-    "template_fill_empty": "Remplir le reste automatiquement",
+    "fixed_templates": "Modèles fixes",
     "template_number": "Modèle {{number}}"
   },
   "notification_history": {

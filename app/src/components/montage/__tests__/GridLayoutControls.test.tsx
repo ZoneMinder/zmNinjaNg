@@ -3,9 +3,10 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { GridLayoutControls } from '../GridLayoutControls';
+import { TEMPLATES } from '../templates';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -33,8 +34,7 @@ const baseProps = {
   onSaveLayout: vi.fn(),
   onLoadLayout: vi.fn(),
   onDeleteLayout: vi.fn(),
-  activeTemplate: null,
-  onSelectTemplate: vi.fn(),
+  onApplyTemplate: vi.fn(),
 };
 
 describe('GridLayoutControls', () => {
@@ -136,52 +136,35 @@ describe('GridLayoutControls', () => {
     expect(screen.getByTestId('montage-grid-preset-5')).toBeInTheDocument();
   });
 
-  // refs #631: templates sit in the same menu as the column presets. Each is a
-  // radio item with a spoken name; picking a preset is how a template is left.
-  describe('templates', () => {
-    it('names each template, marks the active one, and closes on pick', async () => {
+  // refs #631: fixed templates sit in the same menu as the column presets.
+  // Each is a one-shot action with a spoken name; nothing marks one as active.
+  describe('fixed templates', () => {
+    it('applies the picked template and closes the menu', async () => {
       const user = userEvent.setup();
-      render(<GridLayoutControls {...baseProps} activeTemplate="t2" />);
+      render(<GridLayoutControls {...baseProps} />);
 
       await user.click(screen.getByTestId('montage-layout-trigger'));
-      expect(screen.getByRole('menuitemradio', { name: 'montage.template_number 2' }))
-        .toHaveAttribute('aria-checked', 'true');
-      expect(screen.getByRole('menuitemradio', { name: 'montage.template_number 3' }))
-        .toHaveAttribute('aria-checked', 'false');
+      const group = screen.getByRole('group', { name: 'montage.fixed_templates' });
+      await user.click(within(group).getByRole('menuitem', { name: 'montage.template_number 3' }));
 
-      await user.click(screen.getByRole('menuitemradio', { name: 'montage.template_number 3' }));
-      expect(baseProps.onSelectTemplate).toHaveBeenLastCalledWith('t3');
+      expect(baseProps.onApplyTemplate).toHaveBeenLastCalledWith(TEMPLATES.t3);
       expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     });
 
-    it('names the trigger after the active template, over a saved layout name', () => {
-      render(<GridLayoutControls {...baseProps} activeTemplate="t4" activeLayoutName="Wall" />);
-      expect(screen.getByTestId('montage-layout-trigger')).toHaveTextContent('montage.template_number 4');
+    it('still offers Save layout next to the templates', async () => {
+      const user = userEvent.setup();
+      render(<GridLayoutControls {...baseProps} />);
+      await user.click(screen.getByTestId('montage-layout-trigger'));
+      expect(screen.getByTestId('montage-save-layout-menu-trigger')).toHaveTextContent('montage.save_layout');
     });
 
-    it('offers no Save layout while a template is on', async () => {
+    it('applies a template from the mobile sheet and closes it', async () => {
       const user = userEvent.setup();
-      render(<GridLayoutControls {...baseProps} activeTemplate="t1" />);
-      await user.click(screen.getByTestId('montage-layout-trigger'));
-      expect(screen.getByRole('menuitemradio', { name: 'montage.template_number 1' }))
-        .toHaveAttribute('aria-checked', 'true');
-      expect(screen.queryByText('montage.save_layout')).not.toBeInTheDocument();
-    });
-
-    it('presses the active template in the mobile sheet and no column preset', async () => {
-      const user = userEvent.setup();
-      render(<GridLayoutControls {...baseProps} isMobile activeTemplate="t2" />);
+      render(<GridLayoutControls {...baseProps} isMobile />);
       await user.click(screen.getByTestId('montage-layout-trigger'));
 
-      expect(await screen.findByRole('button', { name: 'montage.template_number 2' }))
-        .toHaveAttribute('aria-pressed', 'true');
-      expect(screen.getByRole('button', { name: 'montage.template_number 3' }))
-        .toHaveAttribute('aria-pressed', 'false');
-      expect(screen.getByTestId('montage-grid-preset-2')).toHaveAttribute('aria-pressed', 'false');
-      expect(screen.queryByTestId('montage-save-layout-sheet-trigger')).not.toBeInTheDocument();
-
-      await user.click(screen.getByRole('button', { name: 'montage.template_number 3' }));
-      expect(baseProps.onSelectTemplate).toHaveBeenLastCalledWith('t3');
+      await user.click(await screen.findByRole('button', { name: 'montage.template_number 2' }));
+      expect(baseProps.onApplyTemplate).toHaveBeenLastCalledWith(TEMPLATES.t2);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
   });

@@ -976,13 +976,7 @@
     "menu_show_monitors": "显示监视器",
     "tile_error": "图块错误",
     "alarm_status": "{{monitor}} 报警",
-    "template": "模板",
-    "template_pick_camera": "选择摄像头",
-    "template_pick_camera_button": "选择摄像头",
-    "template_pick_camera_title": "选择摄像头",
-    "template_no_monitors": "没有可用的摄像头",
-    "template_change_camera": "更换摄像头",
-    "template_fill_empty": "自动填充其余",
+    "fixed_templates": "固定模板",
     "template_number": "模板 {{number}}"
   },
   "notification_history": {

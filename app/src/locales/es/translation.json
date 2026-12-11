@@ -976,13 +976,7 @@
     "menu_show_monitors": "Monitores",
     "tile_error": "Error de mosaico",
     "alarm_status": "Alarma en {{monitor}}",
-    "template": "Plantillas",
-    "template_pick_camera": "Elegir una cámara",
-    "template_pick_camera_button": "Elegir cámara",
-    "template_pick_camera_title": "Elegir una cámara",
-    "template_no_monitors": "No hay cámaras disponibles",
-    "template_change_camera": "Cambiar cámara",
-    "template_fill_empty": "Autocompletar el resto",
+    "fixed_templates": "Plantillas fijas",
     "template_number": "Plantilla {{number}}"
   },
   "notification_history": {

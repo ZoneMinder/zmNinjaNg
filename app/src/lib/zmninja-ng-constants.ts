@@ -1280,10 +1280,6 @@ export const MONTAGE_GRID = {
   // that actually renders or the difference letterboxes the video (refs #359).
   cardHeaderHeightCompactPx: 28,
 
-  // Width of the frame shown under the pointer while a template tile is
-  // dragged onto another slot (px); the height follows the frame's aspect.
-  templateDragImageWidthPx: 128,
-
   // All-mode only cap on total tiles (== streams) rendered across every
   // profile's monitors combined. Single mode has no cap (unchanged,
   // unlimited) - this only guards the aggregate view, where N profiles each

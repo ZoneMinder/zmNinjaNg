@@ -28,6 +28,7 @@ vi.mock('../../lib/security/secureStorage', () => import('../../tests/fake-secur
 
 const useScopedMonitorsMock = vi.fn();
 const useMontageGridMock = vi.fn();
+const applyTemplateMock = vi.fn();
 const useGroupFilterMock = vi.fn();
 
 vi.mock('../../hooks/useScopedMonitors', () => ({
@@ -41,8 +42,6 @@ vi.mock('../../hooks/useGroupFilter', () => ({
 // Mutable so a test can seed a stored hidden list and assert what the page
 // then renders; reset in beforeEach.
 let hiddenMonitorIds: string[] = [];
-let activeTemplate: string | null = null;
-let templateSlots: Record<string, Record<string, string>> = {};
 
 // update() forwards to the settings-store mock exactly as the real hook does
 // (against currentProfileId, which is the ALL sentinel in All mode), so page
@@ -57,8 +56,6 @@ vi.mock('../../hooks/useMontageGroupState', () => ({
       activeLayoutName: null,
       gridCols: 2,
       hiddenMonitorIds,
-      activeTemplate,
-      templateSlots,
     },
     update: (patch: unknown) => updateMontageGroupLayoutMock(currentProfileId, 'ALL', patch),
   }),
@@ -115,18 +112,15 @@ vi.mock('../../components/montage', async (importOriginal) => {
       onSaveLayout,
       onLoadLayout,
       onDeleteLayout,
-      activeTemplate: active,
-      onSelectTemplate,
+      onApplyTemplate,
     }: {
       onApplyGridLayout: (cols: number) => void;
       onSaveLayout: (name: string) => void;
       onLoadLayout: (saved: { name: string; layout: unknown[]; displayCols: number }) => void;
       onDeleteLayout: (index: number) => void;
-      activeTemplate: string | null;
-      onSelectTemplate: (id: string) => void;
+      onApplyTemplate: (config: { cols: number }) => void;
     }) => (
-      <div data-testid="grid-layout-controls-stub" data-active-template={active ?? 'none'}>
-        <button data-testid="grid-template-stub" onClick={() => onSelectTemplate('t2')} />
+      <div data-testid="grid-layout-controls-stub">
         <button data-testid="grid-apply-stub" onClick={() => onApplyGridLayout(3)} />
         <button data-testid="grid-save-stub" onClick={() => onSaveLayout('Wall')} />
         <button
@@ -134,6 +128,7 @@ vi.mock('../../components/montage', async (importOriginal) => {
           onClick={() => onLoadLayout({ name: 'Wall', layout: [], displayCols: 3 })}
         />
         <button data-testid="grid-delete-stub" onClick={() => onDeleteLayout(0)} />
+        <button data-testid="grid-template-stub" onClick={() => onApplyTemplate({ cols: 4 })} />
       </div>
     ),
     FullscreenControls: () => <div data-testid="fullscreen-controls-stub" />,
@@ -310,12 +305,11 @@ const monitor = (id: string, name: string, sequence?: string) => ({
 describe('Montage Page', () => {
   beforeEach(() => {
     hiddenMonitorIds = [];
-    activeTemplate = null;
-    templateSlots = {};
     pausedRenders.length = 0;
     updateMontageGroupLayoutMock.mockClear();
     useScopedMonitorsMock.mockReset();
     useMontageGridMock.mockReset();
+    applyTemplateMock.mockReset();
     useGroupFilterMock.mockReset();
     useGroupFilterMock.mockReturnValue({ isFilterActive: false, filteredMonitorIds: [], isFilterReady: true });
     useMontageGridMock.mockReturnValue({
@@ -324,6 +318,7 @@ describe('Montage Page', () => {
       currentWidthRef: { current: 800 },
       handleApplyGridLayout: vi.fn(),
       handleLoadSavedLayout: vi.fn(),
+      applyTemplate: applyTemplateMock,
       handleLayoutChange: vi.fn(),
       handleDragStop: vi.fn(),
       handleFillWidth: vi.fn(),
@@ -518,6 +513,17 @@ describe('Montage Page', () => {
     it('clears the active saved-layout name when a column count is applied', () => {
       renderAllMode();
       fireEvent.click(screen.getByTestId('grid-apply-stub'));
+      expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith(ALL_PROFILES_ID, 'ALL', {
+        activeLayoutName: null,
+      });
+    });
+
+    // refs #631: a template is a new starting layout, so it is no longer the
+    // saved layout the trigger was named after.
+    it('applies a fixed template and clears the active saved-layout name', () => {
+      renderAllMode();
+      fireEvent.click(screen.getByTestId('grid-template-stub'));
+      expect(applyTemplateMock).toHaveBeenCalledWith({ cols: 4 });
       expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith(ALL_PROFILES_ID, 'ALL', {
         activeLayoutName: null,
       });
@@ -1684,161 +1690,5 @@ describe('Montage Page skip-offline filter (refs #527)', () => {
     render(<Montage />);
 
     expect(screen.getByTestId('montage-monitor-2')).toHaveTextContent('Dead Cam');
-  });
-});
-
-// Montage templates (refs #631). Slots hold tile ids and each template keeps
-// its own map; the slotted tiles go through the page's own tile pipeline, so
-// hiding, the All-mode stream cap and new-event counts all apply to them.
-describe('Montage templates', () => {
-  const scoped = (ids: string[], profileId = 'profile-1', profileName = 'Home') =>
-    ids.map((id) => ({ profileId, profileName, item: monitor(id, `Cam ${profileName} ${id}`) }));
-  const returnMonitors = (monitors: ReturnType<typeof scoped>) =>
-    useScopedMonitorsMock.mockReturnValue({ monitors, errors: [], isLoading: false, refetchProfile: vi.fn() });
-
-  beforeEach(() => {
-    hiddenMonitorIds = [];
-    activeTemplate = 't1';
-    templateSlots = {};
-    updateMontageGroupLayoutMock.mockClear();
-    useMonitorNewEventsMock.mockClear();
-    useGroupFilterMock.mockReturnValue({ isFilterActive: false, filteredMonitorIds: [], isFilterReady: true });
-    useMontageGridMock.mockReturnValue({
-      layout: [], gridCols: 2, currentWidthRef: { current: 800 },
-      handleApplyGridLayout: vi.fn(), handleLoadSavedLayout: vi.fn(), handleLayoutChange: vi.fn(),
-      handleDragStop: vi.fn(), handleFillWidth: vi.fn(), handleResizeStop: vi.fn(),
-      handleWidthChange: vi.fn(), togglePinMonitor: vi.fn(), isMonitorPinned: () => false,
-    });
-  });
-
-  afterEach(() => {
-    resetProfileFixture();
-    resetFakeStoreGates();
-  });
-
-  it('renders the slotted monitor\'s tile in its slot and nothing else', () => {
-    singleProfile();
-    templateSlots = { t1: { big: '2' } };
-    returnMonitors(scoped(['1', '2', '3']));
-
-    render(<Montage />);
-
-    expect(within(screen.getByTestId('montage-template-slot-big')).getByTestId('montage-monitor-2'))
-      .toHaveTextContent('Cam Home 2');
-    expect(screen.queryByTestId('montage-monitor-1')).not.toBeInTheDocument();
-    expect(useMonitorNewEventsMock).toHaveBeenLastCalledWith(['2']);
-  });
-
-  it('leaves a slot empty when its monitor is hidden', () => {
-    singleProfile();
-    hiddenMonitorIds = ['2'];
-    templateSlots = { t1: { big: '2' } };
-    returnMonitors(scoped(['1', '2']));
-
-    render(<Montage />);
-
-    expect(screen.getByTestId('montage-template-slot-big')).toHaveTextContent('montage.template_pick_camera');
-    expect(screen.queryByTestId('montage-monitor-2')).not.toBeInTheDocument();
-  });
-
-  it('holds All-mode slots to the stream cap', () => {
-    allMode([{ id: 'profile-1', name: 'Home' }, { id: 'profile-2', name: 'Office' }], { allModeMaxStreams: 1 });
-    templateSlots = { t1: { big: 'profile-1:1', 'right-0': 'profile-2:1' } };
-    returnMonitors([...scoped(['1']), ...scoped(['1'], 'profile-2', 'Office')]);
-
-    const { container } = render(<Montage />);
-
-    expect(container.querySelectorAll('[data-testid^="montage-monitor-"]')).toHaveLength(1);
-    expect(screen.getByTestId('montage-stream-cap-overflow')).toHaveTextContent('montage.stream_cap_overflow-1');
-  });
-
-  it('renders the template, not the server sections, while grouping by server', () => {
-    allMode([{ id: 'profile-1', name: 'Home' }, { id: 'profile-2', name: 'Office' }], { monitorsGroupByServer: true });
-    templateSlots = { t1: { big: 'profile-2:1' } };
-    returnMonitors([...scoped(['1']), ...scoped(['1'], 'profile-2', 'Office')]);
-
-    render(<Montage />);
-
-    expect(within(screen.getByTestId('montage-template-slot-big')).getByTestId('montage-monitor-profile-2:1'))
-      .toHaveTextContent('Cam Office 1');
-  });
-
-  it('writes a pick into the active template\'s map only', () => {
-    singleProfile();
-    templateSlots = { t1: { big: '2' }, t11: { big: '1' } };
-    returnMonitors(scoped(['1', '2']));
-
-    render(<Montage />);
-    fireEvent.click(screen.getByTestId('montage-template-slot-empty-right-0'));
-    fireEvent.click(screen.getByTestId('template-slot-right-0-monitor-button-1'));
-
-    expect(updateMontageGroupLayoutMock).toHaveBeenLastCalledWith('profile-1', 'ALL', {
-      templateSlots: { t1: { big: '2', 'right-0': '1' }, t11: { big: '1' } },
-    });
-  });
-
-  it('disables a camera already in another slot of the template', () => {
-    singleProfile();
-    templateSlots = { t1: { big: '2' } };
-    returnMonitors(scoped(['1', '2']));
-
-    render(<Montage />);
-    fireEvent.click(screen.getByTestId('montage-template-slot-empty-right-0'));
-
-    expect(screen.getByTestId('template-slot-right-0-monitor-button-2')).toBeDisabled();
-    expect(screen.getByTestId('template-slot-right-0-monitor-button-1')).not.toBeDisabled();
-  });
-
-  it('fills only the empty slots by monitor id from the slot picker, then closes it', () => {
-    singleProfile();
-    hiddenMonitorIds = ['7'];
-    templateSlots = { t1: { 'right-0': '3', 'right-1': '7' }, t11: { big: '1' } };
-    returnMonitors(scoped(['10', '2', '3', '7']));
-
-    render(<Montage />);
-    fireEvent.click(screen.getByTestId('montage-template-slot-empty-big'));
-    fireEvent.click(screen.getByTestId('template-slot-picker-fill-empty'));
-
-    expect(updateMontageGroupLayoutMock).toHaveBeenLastCalledWith('profile-1', 'ALL', {
-      templateSlots: { t1: { big: '2', 'right-0': '3', 'right-1': '10' }, t11: { big: '1' } },
-    });
-    expect(screen.queryByTestId('template-slot-picker')).not.toBeInTheDocument();
-  });
-
-  it('disables Autofill rest once every camera is placed', () => {
-    singleProfile();
-    templateSlots = { t1: { 'right-0': '1' } };
-    returnMonitors(scoped(['1']));
-
-    render(<Montage />);
-    fireEvent.click(screen.getByTestId('montage-template-slot-empty-big'));
-
-    expect(screen.getByTestId('template-slot-picker-fill-empty')).toBeDisabled();
-  });
-
-  it('switches templates from the Layout menu', () => {
-    singleProfile();
-    returnMonitors(scoped(['1']));
-
-    render(<Montage />);
-    expect(screen.getByTestId('grid-layout-controls-stub')).toHaveAttribute('data-active-template', 't1');
-    fireEvent.click(screen.getByTestId('grid-template-stub'));
-
-    expect(updateMontageGroupLayoutMock).toHaveBeenLastCalledWith('profile-1', 'ALL', { activeTemplate: 't2' });
-  });
-
-  // The ordering itself is proven against the real grid hook in
-  // useMontageTemplate.test.ts; this pins the page's wiring to it.
-  it('turns the template off before a column count touches the free-form layout', () => {
-    singleProfile();
-    returnMonitors(scoped(['1', '2']));
-    const handleApplyGridLayout = vi.fn();
-    useMontageGridMock.mockReturnValue({ ...useMontageGridMock(), handleApplyGridLayout });
-
-    render(<Montage />);
-    fireEvent.click(screen.getByTestId('grid-apply-stub'));
-
-    expect(updateMontageGroupLayoutMock).toHaveBeenLastCalledWith('profile-1', 'ALL', { activeTemplate: null });
-    expect(handleApplyGridLayout).not.toHaveBeenCalled();
   });
 });

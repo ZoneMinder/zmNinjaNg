@@ -994,13 +994,7 @@
     "menu_show_monitors": "Показать мониторы",
     "tile_error": "Ошибка при размещении плитки",
     "alarm_status": "Тревога на {{monitor}}",
-    "template": "Шаблоны",
-    "template_pick_camera": "Выбери камеру",
-    "template_pick_camera_button": "Выбрать камеру",
-    "template_pick_camera_title": "Выбери камеру",
-    "template_no_monitors": "Нет доступных камер",
-    "template_change_camera": "Сменить камеру",
-    "template_fill_empty": "Заполнить остальные автоматически",
+    "fixed_templates": "Фиксированные шаблоны",
     "template_number": "Шаблон {{number}}"
   },
   "notification_history": {

@@ -383,9 +383,7 @@ Then('the info popover should show a resolution and the capture settings', async
 });
 
 
-// --- Templates (in the Layout menu) ---
-
-const templateGrid = (page: Page) => page.getByTestId('montage-template-grid');
+// --- Fixed templates (in the Layout menu) ---
 
 When('I pick the montage template {string} from the layout menu', async ({ page }, templateId: string) => {
   await page.getByTestId('montage-layout-trigger').click();
@@ -395,57 +393,28 @@ When('I pick the montage template {string} from the layout menu', async ({ page 
   await expect(option).toBeHidden({ timeout: testConfig.timeouts.element });
 });
 
-Then('the montage template grid should be visible', async ({ page }) => {
-  await expect(templateGrid(page)).toBeVisible({ timeout: testConfig.timeouts.element });
+// The tiles themselves, not the montage-monitor-media element inside each.
+const montageTiles = (page: Page) => page.locator('[role="button"][data-testid^="montage-monitor-"]');
+
+const tileWidths = (page: Page) =>
+  montageTiles(page).evaluateAll((tiles) =>
+    tiles.map((tile) => tile.getBoundingClientRect().width)
+  );
+
+// Template t1 gives the first monitor three of its four columns.
+Then('the first montage tile should be about {int} times as wide as the second', async ({ page }, ratio: number) => {
+  await expect
+    .poll(async () => {
+      const [first, second] = await tileWidths(page);
+      return Math.round((first / second) * 10) / 10;
+    }, { timeout: testConfig.timeouts.element })
+    .toBeCloseTo(ratio, 0);
 });
 
-Then('the montage template grid should not be visible', async ({ page }) => {
-  await expect(templateGrid(page)).toBeHidden({ timeout: testConfig.timeouts.element });
+Then('the layout menu should offer Save layout', async ({ page }) => {
+  await page.getByTestId('montage-layout-trigger').click();
+  const save = page.getByTestId('montage-save-layout-menu-trigger');
+  await expect(save).toBeVisible({ timeout: testConfig.timeouts.element });
+  await page.keyboard.press('Escape');
+  await expect(save).toBeHidden({ timeout: testConfig.timeouts.element });
 });
-
-let pickedTemplateTileId: string | null = null;
-
-When('I fill the {string} template slot with the first camera in the picker', async ({ page }, slotId: string) => {
-  await page.getByTestId(`montage-template-slot-empty-${slotId}`).click();
-  const picker = page.getByTestId('template-slot-picker');
-  await expect(picker).toBeVisible({ timeout: testConfig.timeouts.element });
-  const prefix = `template-slot-${slotId}-monitor-button-`;
-  const row = picker.locator(`[data-testid^="${prefix}"]:enabled`).first();
-  await expect(row).toBeVisible({ timeout: testConfig.timeouts.element });
-  pickedTemplateTileId = (await row.getAttribute('data-testid'))!.slice(prefix.length);
-  await row.click();
-  await expect(picker).toBeHidden({ timeout: testConfig.timeouts.element });
-});
-
-Then('the {string} template slot should show that camera\'s tile', async ({ page }, slotId: string) => {
-  expect(pickedTemplateTileId).toBeTruthy();
-  await expect(
-    page.getByTestId(`montage-template-slot-${slotId}`).getByTestId(`montage-monitor-${pickedTemplateTileId}`)
-  ).toBeVisible({ timeout: testConfig.timeouts.element });
-});
-
-let lowestTemplateTileId: string | null = null;
-
-// Opens the picker from an empty slot, notes the lowest-id camera it offers
-// (single mode: tile id is the monitor id), then fills every empty slot.
-When('I fill the empty template slots from the {string} slot picker', async ({ page }, slotId: string) => {
-  await page.getByTestId(`montage-template-slot-empty-${slotId}`).click();
-  const picker = page.getByTestId('template-slot-picker');
-  await expect(picker).toBeVisible({ timeout: testConfig.timeouts.element });
-  const prefix = `template-slot-${slotId}-monitor-button-`;
-  const ids = await picker
-    .locator(`[data-testid^="${prefix}"]`)
-    .evaluateAll((rows, p) => rows.map((row) => row.getAttribute('data-testid')!.slice(p.length)), prefix);
-  expect(ids.length).toBeGreaterThan(0);
-  lowestTemplateTileId = ids.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))[0];
-  await page.getByTestId('template-slot-picker-fill-empty').click();
-  await expect(picker).toBeHidden({ timeout: testConfig.timeouts.element });
-});
-
-Then('the {string} template slot should show the lowest-id camera\'s tile', async ({ page }, slotId: string) => {
-  expect(lowestTemplateTileId).toBeTruthy();
-  await expect(
-    page.getByTestId(`montage-template-slot-${slotId}`).getByTestId(`montage-monitor-${lowestTemplateTileId}`)
-  ).toBeVisible({ timeout: testConfig.timeouts.element });
-});
-

@@ -976,13 +976,7 @@
     "menu_show_monitors": "Monitore",
     "tile_error": "Kachelfehler",
     "alarm_status": "Alarm bei {{monitor}}",
-    "template": "Vorlagen",
-    "template_pick_camera": "Kamera wählen",
-    "template_pick_camera_button": "Kamera wählen",
-    "template_pick_camera_title": "Kamera wählen",
-    "template_no_monitors": "Keine Kameras verfügbar",
-    "template_change_camera": "Kamera wechseln",
-    "template_fill_empty": "Rest automatisch füllen",
+    "fixed_templates": "Feste Vorlagen",
     "template_number": "Vorlage {{number}}"
   },
   "notification_history": {

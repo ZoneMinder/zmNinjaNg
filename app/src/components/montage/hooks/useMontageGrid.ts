@@ -16,6 +16,7 @@ import { monitorCacheKey } from '../../../stores/monitors';
 import type { Layout } from 'react-grid-layout';
 import type { Monitor, MonitorData, ProfileId } from '../../../api/types';
 import type { ProfileSettings } from '../../../stores/settings';
+import { templateItems, type TemplateConfig } from '../templates';
 
 /** A montage tile's monitor data, plus its owning profile in All mode
  *  (undefined in single mode, where the tile id degrades to the bare
@@ -131,11 +132,6 @@ interface UseMontageGridOptions {
    *  mismatch letterboxes every video vertically inside its tile because
    *  object-fit: contain centers the difference (refs #359). */
   tileHeaderPx?: number;
-  /** Active montage template id, or null. While a template is active the
-   *  page renders its slots instead of this grid and `monitors` holds only
-   *  the slot tiles, so the hook leaves `layout` alone: it keeps the
-   *  free-form layout for when the template is turned off (refs #631). */
-  activeTemplate?: string | null;
 }
 
 interface UseMontageGridReturn {
@@ -144,6 +140,7 @@ interface UseMontageGridReturn {
   currentWidthRef: React.MutableRefObject<number>;
   handleApplyGridLayout: (cols: number) => void;
   handleLoadSavedLayout: (savedLayout: Layout[], displayCols: number) => void;
+  applyTemplate: (config: TemplateConfig) => void;
   handleLayoutChange: (nextLayout: Layout[]) => void;
   handleResizeStop: (layout: Layout[], oldItem: Layout, newItem: Layout) => void;
   handleWidthChange: (width: number) => void;
@@ -160,7 +157,6 @@ export function useMontageGrid({
   isEditMode,
   groupKey,
   tileHeaderPx = MONTAGE_GRID.cardHeaderHeightPx,
-  activeTemplate = null,
 }: UseMontageGridOptions): UseMontageGridReturn {
   const { t } = useTranslation();
   const updateMontageGroupLayout = useSettingsStore(
@@ -251,9 +247,9 @@ export function useMontageGrid({
   useEffect(() => {
     if (tileHeaderPxRef.current === tileHeaderPx) return;
     tileHeaderPxRef.current = tileHeaderPx;
-    if (currentWidthRef.current === 0 || activeTemplate) return;
+    if (currentWidthRef.current === 0) return;
     setLayout((prev) => recalcHeights(prev, currentWidthRef.current, displayColsRef.current));
-  }, [tileHeaderPx, recalcHeights, activeTemplate]);
+  }, [tileHeaderPx, recalcHeights]);
 
   // Update displayCols when profile changes (external change only)
   useEffect(() => {
@@ -262,9 +258,7 @@ export function useMontageGrid({
 
   // Build initial layout once when we have monitors + width.
   // Also re-runs when displayCols changes (user picked a new column count).
-  // Re-runs when a template is turned off, to restore the free-form layout.
   useEffect(() => {
-    if (activeTemplate) return;
     if (monitors.length === 0) return;
     if (!hasWidth || currentWidthRef.current === 0) return;
 
@@ -302,12 +296,11 @@ export function useMontageGrid({
     }
     initializedRef.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [displayCols, hasWidth, groupKey, activeTemplate]);
+  }, [displayCols, hasWidth, groupKey]);
 
   // When the monitor list changes (new/removed monitors), add missing ones
   // but don't reset existing positions.
   useEffect(() => {
-    if (activeTemplate) return;
     if (!initializedRef.current) return;
     if (monitors.length === 0) return;
 
@@ -323,7 +316,7 @@ export function useMontageGrid({
       const defaults = buildDefaultLayout(newMonitors, displayCols, currentWidthRef.current);
       return [...prev, ...defaults];
     });
-  }, [monitors, displayCols, buildDefaultLayout, activeTemplate]);
+  }, [monitors, displayCols, buildDefaultLayout]);
 
   const handleApplyGridLayout = useCallback(
     (cols: number) => {
@@ -364,6 +357,39 @@ export function useMontageGrid({
     [updateMontageGroupLayout, recalcHeights]
   );
 
+  // A fixed template is only a starting layout (refs #631): monitors take its
+  // cells in montage order, one template column being one display column, and
+  // the result is an ordinary free-form layout from then on. A cell's y is its
+  // template row times a one-cell tile's height; vertical compaction packs the
+  // tiles from there, so tiles of other aspects still land in the same shape.
+  const applyTemplate = useCallback(
+    (config: TemplateConfig) => {
+      const profileId = profileIdRef.current;
+      if (!profileId) return;
+
+      const width = currentWidthRef.current;
+      const placed = monitors.slice(0, config.cells.length);
+      const [rowUnit] = buildDefaultLayout(placed.slice(0, 1), config.cols, width).map((item) => item.h);
+      const cells = templateItems(config, placed.map(tileIdFor), COL_SUBDIVISION, rowUnit)
+        .map((item) => ({ ...item, minW: 1, minH: 50 }));
+      const below = config.rows * rowUnit;
+      const extra = buildDefaultLayout(monitors.slice(config.cells.length), config.cols, width)
+        .map((item) => ({ ...item, y: item.y + below }));
+      const nextLayout = [...recalcHeights(cells, width, config.cols), ...extra];
+
+      // The restore effect runs only when the column count changes.
+      skipRestoreRef.current = config.cols !== displayColsRef.current;
+      setDisplayCols(config.cols);
+      setLayout(nextLayout);
+
+      updateMontageGroupLayout(profileId, groupKeyRef.current, {
+        gridCols: config.cols,
+        workingLayout: nextLayout,
+      });
+    },
+    [monitors, updateMontageGroupLayout, buildDefaultLayout, recalcHeights]
+  );
+
   const handleWidthChange = useCallback(
     (width: number) => {
       const isFirstMeasurement = lastCalcWidthRef.current === 0;
@@ -374,10 +400,6 @@ export function useMontageGrid({
         setHasWidth(true);
         return;
       }
-      // The monitor map holds only slot tiles while a template is active, so
-      // a recalc here would give every free-form tile the fallback height.
-      // The restore effect recalculates at the current width on the way out.
-      if (activeTemplate) return;
 
       // Recalculate heights to match new column pixel widths so aspect
       // ratios stay correct (especially for "Fit"/contain mode).
@@ -386,7 +408,7 @@ export function useMontageGrid({
       lastCalcWidthRef.current = width;
       setLayout((prev) => recalcHeights(prev, width, displayColsRef.current));
     },
-    [recalcHeights, activeTemplate]
+    [recalcHeights]
   );
 
   // onLayoutChange fires on EVERY re-render due to RGL compaction.
@@ -495,6 +517,7 @@ export function useMontageGrid({
     currentWidthRef,
     handleApplyGridLayout,
     handleLoadSavedLayout,
+    applyTemplate,
     handleLayoutChange,
     handleDragStop,
     handleFillWidth,

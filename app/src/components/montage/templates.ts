@@ -7,11 +7,11 @@
  * and to change: `cols` and `rows` give the grid size, and `cells` lists
  * every camera with its position and size.
  *
- * Coordinates are in grid units, not pixels: `TemplateGrid` turns them into
- * CSS Grid `span`s over `1fr` tracks, so every cell scales proportionally
- * when the container is resized. The cell shape follows the container's
- * aspect ratio (square container -> square cells, wide container -> wider
- * than tall), the same as any other template.
+ * Coordinates are in grid units, not pixels. `applyTemplate` in
+ * `useMontageGrid` turns a template into a starting free-form layout with
+ * one display column per template column; each tile's height then follows
+ * its camera's aspect ratio, as in any other layout. `TemplateIcon` draws
+ * the same cells as the picker's preview.
  */
 
 /** One camera in a template: id, position and size in grid units. */
@@ -32,6 +32,23 @@ export interface TemplateConfig {
   /** Every camera in the grid, big one included. */
   cells: TemplateCell[];
 }
+
+/**
+ * A template's cells as grid items for `tileIds`, in cell order (big cell
+ * first): one template column is `colUnits` grid columns and one template
+ * row is `rowUnits` grid rows. Tile ids past the last cell are left out, and
+ * heights are left at 0 for the caller to size.
+ */
+export const templateItems = (
+  config: TemplateConfig,
+  tileIds: string[],
+  colUnits: number,
+  rowUnits: number
+) =>
+  tileIds.slice(0, config.cells.length).map((i, index) => {
+    const cell = config.cells[index];
+    return { i, x: cell.x * colUnits, y: cell.y * rowUnits, w: cell.w * colUnits, h: 0 };
+  });
 
 /** Template registry. */
 export const TEMPLATES: Record<string, TemplateConfig> = {

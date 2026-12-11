@@ -2,10 +2,9 @@
  * Grid Layout Controls
  *
  * Montage wrapper around GridColumnsMenu.
- * Adds save/load/delete layout menu sections and dialogs, and the montage
- * templates (refs #631). Picking a template turns it on; picking a column
- * count or a saved layout is how the user leaves it, so there is no
- * "No template" item.
+ * Adds save/load/delete layout menu sections and dialogs, and the fixed
+ * templates (refs #631). A template is a one-shot starting layout, so no
+ * template item is ever shown as the active one.
  */
 
 import { useState } from 'react';
@@ -15,8 +14,6 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
 } from '../ui/dropdown-menu';
 import {
   Dialog,
@@ -32,7 +29,7 @@ import { LayoutDashboard, Grid2x2, Grid3x3, GripVertical, LayoutGrid, Save, Tras
 import { toast } from 'sonner';
 import type { Layout } from 'react-grid-layout';
 import { GridColumnsMenu, CustomColumnsDialog } from '../common/GridColumnsMenu';
-import { TEMPLATES } from './templates';
+import { TEMPLATES, type TemplateConfig } from './templates';
 import { TemplateIcon } from './TemplateIcon';
 
 /** Template ids (t1, t2, ...) with the number the user sees. */
@@ -57,9 +54,7 @@ interface GridLayoutControlsProps {
   onSaveLayout: (name: string) => void;
   onLoadLayout: (saved: SavedLayout) => void;
   onDeleteLayout: (index: number) => void;
-  /** Active template id, or null for the free-form grid. */
-  activeTemplate: string | null;
-  onSelectTemplate: (templateId: string) => void;
+  onApplyTemplate: (config: TemplateConfig) => void;
 }
 
 export function GridLayoutControls({
@@ -71,8 +66,7 @@ export function GridLayoutControls({
   onSaveLayout,
   onLoadLayout,
   onDeleteLayout,
-  activeTemplate,
-  onSelectTemplate,
+  onApplyTemplate,
 }: GridLayoutControlsProps) {
   const { t } = useTranslation();
   const [isCustomGridDialogOpen, setIsCustomGridDialogOpen] = useState(false);
@@ -111,7 +105,6 @@ export function GridLayoutControls({
   };
 
   const templateName = (number: string) => t('montage.template_number', { number });
-  const activeTemplateNumber = TEMPLATE_ENTRIES.find((entry) => entry.id === activeTemplate)?.number;
 
   const presets = [
     { cols: 1, icon: LayoutGrid, label: t('montage.1col'), testId: 'montage-grid-preset-1' },
@@ -128,15 +121,10 @@ export function GridLayoutControls({
         gridCols={gridCols}
         title={t('montage.layout')}
         triggerIcon={LayoutDashboard}
-        triggerLabel={
-          activeTemplateNumber
-            ? templateName(activeTemplateNumber)
-            : activeLayoutName || `${gridCols} ${t('montage.columns_label')}`
-        }
+        triggerLabel={activeLayoutName || `${gridCols} ${t('montage.columns_label')}`}
         triggerTestId="montage-layout-trigger"
         showGridColsAttr
         presets={presets}
-        noActivePreset={!!activeTemplate}
         customIcon={GripVertical}
         customLabel={t('montage.custom')}
         onApplyGridLayout={onApplyGridLayout}
@@ -177,35 +165,30 @@ export function GridLayoutControls({
                 ))}
               </>
             )}
-            {/* Saving in a template would store the free-form layout, which
-                is not what is on screen. */}
-            {!activeTemplate && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  closeSheet();
-                  setIsSaveDialogOpen(true);
-                }}
-                className="justify-start"
-                data-testid="montage-save-layout-sheet-trigger"
-              >
-                <Save className="h-4 w-4 mr-2" />
-                {t('montage.save_layout')}
-              </Button>
-            )}
+            <Button
+              variant="outline"
+              onClick={() => {
+                closeSheet();
+                setIsSaveDialogOpen(true);
+              }}
+              className="justify-start"
+              data-testid="montage-save-layout-sheet-trigger"
+            >
+              <Save className="h-4 w-4 mr-2" />
+              {t('montage.save_layout')}
+            </Button>
             <div className="text-xs font-medium text-muted-foreground pt-2 px-1">
-              {t('montage.template')}
+              {t('montage.fixed_templates')}
             </div>
             <div className="grid grid-cols-4 gap-2">
               {TEMPLATE_ENTRIES.map(({ id, config, number }) => (
                 <Button
                   key={id}
-                  variant={activeTemplate === id ? 'default' : 'outline'}
-                  aria-pressed={activeTemplate === id}
+                  variant="outline"
                   aria-label={templateName(number)}
                   title={templateName(number)}
                   onClick={() => {
-                    onSelectTemplate(id);
+                    onApplyTemplate(config);
                     closeSheet();
                   }}
                   className="gap-1 px-2"
@@ -254,26 +237,18 @@ export function GridLayoutControls({
                 ))}
               </>
             )}
-            {!activeTemplate && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => setIsSaveDialogOpen(true)} data-testid="montage-save-layout-menu-trigger">
-                  <Save className="h-4 w-4 mr-2" />
-                  {t('montage.save_layout')}
-                </DropdownMenuItem>
-              </>
-            )}
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-xs">{t('montage.template')}</DropdownMenuLabel>
-            <DropdownMenuRadioGroup
-              value={activeTemplate ?? ''}
-              onValueChange={onSelectTemplate}
-              className="grid grid-cols-2 gap-1"
-            >
+            <DropdownMenuItem onClick={() => setIsSaveDialogOpen(true)} data-testid="montage-save-layout-menu-trigger">
+              <Save className="h-4 w-4 mr-2" />
+              {t('montage.save_layout')}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-xs">{t('montage.fixed_templates')}</DropdownMenuLabel>
+            <div role="group" aria-label={t('montage.fixed_templates')} className="grid grid-cols-2 gap-1">
               {TEMPLATE_ENTRIES.map(({ id, config, number }) => (
-                <DropdownMenuRadioItem
+                <DropdownMenuItem
                   key={id}
-                  value={id}
+                  onClick={() => onApplyTemplate(config)}
                   className="gap-2"
                   aria-label={templateName(number)}
                   title={templateName(number)}
@@ -281,9 +256,9 @@ export function GridLayoutControls({
                 >
                   <span className="text-[10px] font-mono leading-none">{number}.</span>
                   <TemplateIcon config={config} className="h-6 w-6" />
-                </DropdownMenuRadioItem>
+                </DropdownMenuItem>
               ))}
-            </DropdownMenuRadioGroup>
+            </div>
           </>
         )}
       />

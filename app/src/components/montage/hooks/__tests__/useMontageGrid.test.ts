@@ -5,6 +5,8 @@ import { COL_SUBDIVISION, isLegacyLayout, useMontageGrid } from '../useMontageGr
 import { useSettingsStore } from '../../../../stores/settings';
 import type { MonitorData } from '../../../../api/types';
 import { asProfileId, ALL_PROFILES_ID } from '../../../../api/types';
+import { TEMPLATES } from '../../templates';
+import { MONTAGE_GRID } from '../../../../lib/zmninja-ng-constants';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -336,45 +338,6 @@ describe('tile header allowance (#359)', () => {
   });
 });
 
-// refs #631: while a template is active the page hands the hook only the
-// slot tiles. The free-form layout must come back as it was, at the width
-// the container has by then, and nothing may be written to the store.
-describe('template session', () => {
-  const profileId = 'template-profile';
-  const stored: Layout[] = [
-    { i: '1', x: 0, y: 0, w: COL_SUBDIVISION, h: 10 },
-    { i: '2', x: COL_SUBDIVISION, y: 0, w: COL_SUBDIVISION, h: 10 },
-  ];
-
-  it('leaves the free-form layout alone and restores it when the template is turned off', () => {
-    useSettingsStore.setState({ profileSettings: {} });
-    useSettingsStore.getState().updateMontageGroupLayout(profileId, 'A', { gridCols: 2, workingLayout: stored });
-    const settings = useSettingsStore.getState().getProfileSettings(profileId);
-    const all = [makeMonitor('1'), makeMonitor('2', 'ROTATE_90')];
-    const base = { profileId: asProfileId(profileId), settings, isEditMode: false, groupKey: 'A' };
-    type HookProps = Parameters<typeof useMontageGrid>[0];
-    const { result, rerender } = renderHook(
-      (props: HookProps) => useMontageGrid(props),
-      { initialProps: { ...base, monitors: all } as HookProps }
-    );
-    act(() => { result.current.handleWidthChange(1200); });
-    const freeForm = result.current.layout;
-    expect(freeForm.map((item) => item.i)).toEqual(['1', '2']);
-
-    rerender({ ...base, monitors: [all[1]], activeTemplate: 't1' });
-    act(() => { result.current.handleWidthChange(900); });
-    rerender({ ...base, monitors: [all[1]], activeTemplate: 't1', tileHeaderPx: 0 });
-    expect(result.current.layout).toBe(freeForm);
-
-    rerender({ ...base, monitors: all, activeTemplate: null, tileHeaderPx: 0 });
-    // 900px over 2 columns, no header: 450 * 1080/1920 = 253.125 -> 254.
-    expect(result.current.layout.map(({ i, x, y, w, h }) => ({ i, x, y, w, h }))[0])
-      .toEqual({ i: '1', x: 0, y: 0, w: COL_SUBDIVISION, h: 254 });
-    expect(result.current.layout.map((item) => item.i)).toEqual(['1', '2']);
-    expect(useSettingsStore.getState().getProfileSettings(profileId).montageByGroup.A.workingLayout).toEqual(stored);
-  });
-});
-
 describe('group-switch re-init', () => {
   const profileId = 'test-profile';
   const monitors = [makeMonitor('10'), makeMonitor('20')];
@@ -557,5 +520,76 @@ describe('All mode: editing persists into the ALL bucket', () => {
 
     const maxRight = Math.max(...(storedLayout() ?? []).map((i) => i.x + i.w));
     expect(maxRight).toBe(2 * COL_SUBDIVISION);
+  });
+});
+
+// refs #631: a fixed template is a starting layout for the free-form grid.
+// Monitors take its cells in montage order, the big cell first.
+describe('applyTemplate', () => {
+  const profileId = 'template-profile';
+  const t1 = TEMPLATES.t1;
+
+  const renderWith = (count: number) => {
+    useSettingsStore.setState({ profileSettings: {} });
+    useSettingsStore.getState().updateMontageGroupLayout(profileId, 'A', { gridCols: 2, workingLayout: [] });
+    const monitors = Array.from({ length: count }, (_, i) => makeMonitor(`${i + 1}`));
+    type HookProps = Parameters<typeof useMontageGrid>[0];
+    const { result } = renderHook(
+      (props: HookProps) => useMontageGrid(props),
+      {
+        initialProps: {
+          monitors,
+          profileId: asProfileId(profileId),
+          settings: useSettingsStore.getState().getProfileSettings(profileId),
+          isEditMode: false,
+          groupKey: 'A',
+        },
+      }
+    );
+    act(() => { result.current.handleWidthChange(1200); });
+    act(() => { result.current.applyTemplate(t1); });
+    return result;
+  };
+
+  const stored = () => useSettingsStore.getState().getProfileSettings(profileId).montageByGroup.A;
+
+  it('lays eight monitors out in the template cells and persists it', () => {
+    const result = renderWith(8);
+    const items = result.current.layout;
+    const S = COL_SUBDIVISION;
+    const small = items[1].h;
+
+    expect(result.current.gridCols).toBe(t1.cols);
+    expect(items.map(({ i, x, y, w }) => ({ i, x, y, w }))).toEqual(
+      t1.cells.map((cell, index) => ({ i: `${index + 1}`, x: cell.x * S, y: cell.y * small, w: cell.w * S }))
+    );
+    // Heights follow each camera's aspect: the big tile's video is three small
+    // videos tall, under one header rather than three (row height is 1px).
+    const header = MONTAGE_GRID.cardHeaderHeightPx;
+    expect(items[0].h - header).toBeGreaterThanOrEqual(3 * (small - header) - 2);
+    expect(items[0].h - header).toBeLessThanOrEqual(3 * (small - header));
+    expect(stored().gridCols).toBe(t1.cols);
+    expect(stored().workingLayout).toEqual(items);
+  });
+
+  it('puts monitors beyond the template below it, one column each', () => {
+    const items = renderWith(10).current.layout;
+    const bottom = Math.max(...items.slice(0, 8).map((item) => item.y + item.h));
+    const extra = items.slice(8);
+
+    expect(extra.map(({ i, x, w }) => ({ i, x, w }))).toEqual([
+      { i: '9', x: 0, w: COL_SUBDIVISION },
+      { i: '10', x: COL_SUBDIVISION, w: COL_SUBDIVISION },
+    ]);
+    extra.forEach((item) => expect(item.y).toBeGreaterThanOrEqual(bottom));
+  });
+
+  it('fills cells in order when there are fewer monitors than cells', () => {
+    const items = renderWith(3).current.layout;
+    expect(items.map(({ i, x, w }) => ({ i, x, w }))).toEqual([
+      { i: '1', x: 0, w: 3 * COL_SUBDIVISION },
+      { i: '2', x: 3 * COL_SUBDIVISION, w: COL_SUBDIVISION },
+      { i: '3', x: 3 * COL_SUBDIVISION, w: COL_SUBDIVISION },
+    ]);
   });
 });
