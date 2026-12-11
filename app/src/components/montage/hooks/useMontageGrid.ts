@@ -16,7 +16,7 @@ import type { Layout } from 'react-grid-layout';
 import type { Monitor, MonitorData, ProfileId } from '../../../api/types';
 import type { ProfileSettings } from '../../../stores/settings';
 import { templateItems, type TemplateConfig } from '../templates';
-import { calculateHeightUnits, templateRowUnits } from './tileHeights';
+import { calculateHeightUnits, rescaleLayout, templateRowUnits } from './tileHeights';
 
 /** A montage tile's monitor data, plus its owning profile in All mode
  *  (undefined in single mode, where the tile id degrades to the bare
@@ -202,15 +202,20 @@ export function useMontageGrid({
     [] // Uses ref, stable identity
   );
 
-  // Recalculate heights when the in-flow header allowance changes (fullscreen
+  // Re-fit the layout when the in-flow header allowance changes (fullscreen
   // toggle), same as a width change: the ref updates first so every later
   // recalc path uses the new value.
   useEffect(() => {
-    if (tileHeaderPxRef.current === tileHeaderPx) return;
+    const from = tileHeaderPxRef.current;
+    if (from === tileHeaderPx) return;
     tileHeaderPxRef.current = tileHeaderPx;
-    if (currentWidthRef.current === 0) return;
-    setLayout((prev) => recalcHeights(prev, currentWidthRef.current, displayColsRef.current));
-  }, [tileHeaderPx, recalcHeights]);
+    const width = currentWidthRef.current;
+    if (width === 0) return;
+    setLayout((prev) => rescaleLayout(
+      prev, monitorMapRef.current, internalColsForCols(displayColsRef.current),
+      { width, headerPx: from }, { width, headerPx: tileHeaderPx }
+    ));
+  }, [tileHeaderPx]);
 
   // Update displayCols when profile changes (external change only)
   useEffect(() => {
@@ -363,14 +368,19 @@ export function useMontageGrid({
         return;
       }
 
-      // Recalculate heights to match new column pixel widths so aspect
-      // ratios stay correct (especially for "Fit"/contain mode).
-      // Jiggle is prevented by handleLayoutChange being a no-op in
+      // Re-fit the layout to the new column pixel widths, scaling from the
+      // width it was last fitted to so repeated resizes don't compound
+      // rounding. Jiggle is prevented by handleLayoutChange being a no-op in
       // non-edit mode: RGL compaction won't trigger re-render loops.
+      const from = lastCalcWidthRef.current;
       lastCalcWidthRef.current = width;
-      setLayout((prev) => recalcHeights(prev, width, displayColsRef.current));
+      const headerPx = tileHeaderPxRef.current;
+      setLayout((prev) => rescaleLayout(
+        prev, monitorMapRef.current, internalColsForCols(displayColsRef.current),
+        { width: from, headerPx }, { width, headerPx }
+      ));
     },
-    [recalcHeights]
+    []
   );
 
   // onLayoutChange fires on EVERY re-render due to RGL compaction.

@@ -5,6 +5,7 @@
 
 import { GRID_LAYOUT, MONTAGE_GRID } from '../../../lib/zmninja-ng-constants';
 import { getMonitorAspectRatio } from '../../../lib/monitor/monitor-rotation';
+import type { Layout } from 'react-grid-layout';
 import type { Monitor } from '../../../api/types';
 
 const parseAspectRatioValue = (monitor: Monitor): number => {
@@ -84,4 +85,36 @@ export const templateRowUnits = (
     if (count > best) [common, best] = [aspect, count];
   }
   return heightUnitsForAspect(common, MONTAGE_GRID.colSubdivision, gridWidth, 0, internalCols, headerPx);
+};
+
+/** Grid width and in-flow tile header height, in px, a layout is sized for. */
+export interface LayoutSize {
+  width: number;
+  headerPx: number;
+}
+
+/**
+ * Re-fit a layout sized for `from` to `to` (a window resize or a header
+ * change) by scaling what is there rather than rebuilding it (refs #631). A
+ * tile at its camera's height for `from` gets its camera's height for `to`;
+ * any other tile, such as a fixed template's cell, scales by the template row
+ * unit, as does every tile's top, so a template keeps its shape and tiles
+ * keep their order.
+ */
+export const rescaleLayout = (
+  layout: Layout[],
+  monitorMap: Map<string, Monitor>,
+  internalCols: number,
+  from: LayoutSize,
+  to: LayoutSize
+): Layout[] => {
+  const scale = templateRowUnits(monitorMap, to.width, internalCols, to.headerPx)
+    / templateRowUnits(monitorMap, from.width, internalCols, from.headerPx);
+  return layout.map((item) => {
+    const w = Math.min(item.w, internalCols);
+    const camera = (size: LayoutSize, width: number) =>
+      calculateHeightUnits(monitorMap, item.i, width, size.width, 0, internalCols, size.headerPx);
+    const h = item.h === camera(from, item.w) ? camera(to, w) : Math.round(item.h * scale);
+    return { ...item, w, x: Math.min(item.x, internalCols - w), y: Math.round(item.y * scale), h };
+  });
 };

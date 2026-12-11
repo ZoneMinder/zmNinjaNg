@@ -590,6 +590,47 @@ describe('applyTemplate', () => {
   });
 });
 
+// A window resize scales the layout it has rather than rebuilding it; tiles
+// sized from their camera must still come out at their camera's height.
+describe('resizing a column layout', () => {
+  const profileId = 'resize-profile';
+  const S = COL_SUBDIVISION;
+  const stored: Layout[] = [
+    { i: '1', x: 0, y: 0, w: 2 * S, h: 10 },
+    { i: '2', x: 2 * S, y: 0, w: S, h: 10 },
+    { i: '3', x: 0, y: 10, w: S, h: 10 },
+    { i: '4', x: S, y: 10, w: 2 * S, h: 10 },
+  ];
+  const monitors = [makeMonitor('1'), makeMonitor('2', 'ROTATE_90'), makeMonitor('3'), makeMonitor('4', 'ROTATE_270')];
+
+  // A hook that first measures `width` builds every height from the camera.
+  const renderAt = (width: number) => {
+    useSettingsStore.setState({ profileSettings: {} });
+    useSettingsStore.getState().updateMontageGroupLayout(profileId, 'A', { gridCols: 3, workingLayout: stored });
+    type HookProps = Parameters<typeof useMontageGrid>[0];
+    const { result } = renderHook((props: HookProps) => useMontageGrid(props), {
+      initialProps: {
+        monitors,
+        profileId: asProfileId(profileId),
+        settings: useSettingsStore.getState().getProfileSettings(profileId),
+        isEditMode: false,
+        groupKey: 'A',
+      },
+    });
+    act(() => { result.current.handleWidthChange(width); });
+    return result;
+  };
+  const heights = (items: Layout[]) => items.map(({ i, h }) => ({ i, h }));
+
+  it('matches the camera heights at every width, there and back', () => {
+    const result = renderAt(1200);
+    for (const width of [900, 1437, 700, 1919, 1200]) {
+      act(() => { result.current.handleWidthChange(width); });
+      expect(heights(result.current.layout)).toEqual(heights(renderAt(width).current.layout));
+    }
+  });
+});
+
 // refs #631: a fixed template's cells are sized from the template, one row
 // unit per template row, so the cells line up whatever the cameras' aspect.
 describe('fixed template shape', () => {
@@ -634,6 +675,23 @@ describe('fixed template shape', () => {
     expect(big.y + big.h).toBe(bottom0.y);
     expect(right2.y + right2.h).toBe(right3.y);
     expect(right3.y).toBe(bottom0.y);
+    expectTemplateShape('t6', result.current.layout);
+  });
+
+  it('keeps the t6 shape through a narrower window and back, without drift', () => {
+    const { result } = renderTemplate('t6', 12);
+    const applied = result.current.layout;
+
+    for (const width of [800, 1437, 633, 1200]) {
+      act(() => { result.current.handleWidthChange(width); });
+      expectTemplateShape('t6', result.current.layout);
+    }
+    expect(result.current.layout).toEqual(applied);
+  });
+
+  it('keeps the t6 shape when the tile header goes away in fullscreen', () => {
+    const { result, rerender, props } = renderTemplate('t6', 12);
+    rerender({ ...props, tileHeaderPx: 0 });
     expectTemplateShape('t6', result.current.layout);
   });
 
