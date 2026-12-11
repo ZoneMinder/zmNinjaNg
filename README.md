@@ -52,7 +52,7 @@ Claude Code agents write most of the code in zmNinjaNg, zmesNg, and pyzmNg. That
 
 #### Pull requests
 
-I'm happy to accept PRs, including ones written by agents, as long as they aren't [AI slop](https://en.wikipedia.org/wiki/AI_slop). Coding agents often write custom code where the codebase already has a helper, and they make mistakes, so every PR has to follow these rules:
+I'm happy to accept PRs, including ones written by agents, as long as they aren't [AI slop](https://en.wikipedia.org/wiki/AI_slop). Coding agents often write custom code where the codebase already has a helper, and they make mistakes, so every PR has to follow these rules (setup and the PR checklist are in [CONTRIBUTING.md](CONTRIBUTING.md)):
 
 - Point your agent at [AGENTS.md](AGENTS.md) and [AGENTS.project.md](AGENTS.project.md). The contracts there name the one approved way to do each thing, such as HTTP requests, logging, and settings. Scripted gates catch some bypasses, and review catches the rest.
 - Run `npm run gates` from `app/` and make sure it passes before you open a PR. [Chapter 14](docs/developer-guide/14-agent-development-model.rst) explains how agents work in this repo.
