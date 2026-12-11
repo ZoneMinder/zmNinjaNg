@@ -449,7 +449,12 @@ export default function Montage() {
       className={cn(
         isFullscreen
           ? 'fixed inset-0 z-40 bg-black flex flex-col'
-          : 'flex flex-col bg-background relative h-[calc(100dvh-var(--sai-top,0px))] overflow-hidden'
+          : cn(
+              'flex flex-col bg-background relative',
+              activeTemplate
+                ? 'h-[calc(100dvh-var(--sai-top,0px))] overflow-hidden'
+                : 'overflow-auto'
+            )
       )}
     >
       {!isFullscreen && (
