@@ -16,7 +16,7 @@ import type { Layout } from 'react-grid-layout';
 import type { Monitor, MonitorData, ProfileId } from '../../../api/types';
 import type { ProfileSettings } from '../../../stores/settings';
 import { templateItems, type TemplateConfig } from '../templates';
-import { calculateHeightUnits } from './tileHeights';
+import { calculateHeightUnits, templateRowUnits } from './tileHeights';
 
 /** A montage tile's monitor data, plus its owning profile in All mode
  *  (undefined in single mode, where the tile id degrades to the bare
@@ -320,9 +320,8 @@ export function useMontageGrid({
 
   // A fixed template is only a starting layout (refs #631): monitors take its
   // cells in montage order, one template column being one display column, and
-  // the result is an ordinary free-form layout from then on. A cell's y is its
-  // template row times a one-cell tile's height; vertical compaction packs the
-  // tiles from there, so tiles of other aspects still land in the same shape.
+  // the result is an ordinary free-form layout from then on. Cells are sized
+  // from the template, not from their cameras, so the shape holds.
   const applyTemplate = useCallback(
     (config: TemplateConfig) => {
       const profileId = profileIdRef.current;
@@ -330,13 +329,15 @@ export function useMontageGrid({
 
       const width = currentWidthRef.current;
       const placed = monitors.slice(0, config.cells.length);
-      const [rowUnit] = buildDefaultLayout(placed.slice(0, 1), config.cols, width).map((item) => item.h);
+      const rowUnit = templateRowUnits(
+        monitorMapRef.current, width, internalColsForCols(config.cols), tileHeaderPxRef.current
+      );
       const cells = templateItems(config, placed.map(tileIdFor), COL_SUBDIVISION, rowUnit)
         .map((item) => ({ ...item, minW: 1, minH: 50 }));
       const below = config.rows * rowUnit;
       const extra = buildDefaultLayout(monitors.slice(config.cells.length), config.cols, width)
         .map((item) => ({ ...item, y: item.y + below }));
-      const nextLayout = [...recalcHeights(cells, width, config.cols), ...extra];
+      const nextLayout = [...cells, ...extra];
 
       // The restore effect runs only when the column count changes.
       skipRestoreRef.current = config.cols !== displayColsRef.current;
@@ -348,7 +349,7 @@ export function useMontageGrid({
         workingLayout: nextLayout,
       });
     },
-    [monitors, updateMontageGroupLayout, buildDefaultLayout, recalcHeights]
+    [monitors, updateMontageGroupLayout, buildDefaultLayout]
   );
 
   const handleWidthChange = useCallback(

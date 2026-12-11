@@ -6,7 +6,6 @@ import { useSettingsStore } from '../../../../stores/settings';
 import type { MonitorData } from '../../../../api/types';
 import { asProfileId, ALL_PROFILES_ID } from '../../../../api/types';
 import { TEMPLATES } from '../../templates';
-import { MONTAGE_GRID } from '../../../../lib/zmninja-ng-constants';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -563,11 +562,8 @@ describe('applyTemplate', () => {
     expect(items.map(({ i, x, y, w }) => ({ i, x, y, w }))).toEqual(
       t1.cells.map((cell, index) => ({ i: `${index + 1}`, x: cell.x * S, y: cell.y * small, w: cell.w * S }))
     );
-    // Heights follow each camera's aspect: the big tile's video is three small
-    // videos tall, under one header rather than three (row height is 1px).
-    const header = MONTAGE_GRID.cardHeaderHeightPx;
-    expect(items[0].h - header).toBeGreaterThanOrEqual(3 * (small - header) - 2);
-    expect(items[0].h - header).toBeLessThanOrEqual(3 * (small - header));
+    // The big cell is three template rows, so exactly three small tiles tall.
+    expect(items[0].h).toBe(3 * small);
     expect(stored().gridCols).toBe(t1.cols);
     expect(stored().workingLayout).toEqual(items);
   });
@@ -591,6 +587,70 @@ describe('applyTemplate', () => {
       { i: '2', x: 3 * COL_SUBDIVISION, w: COL_SUBDIVISION },
       { i: '3', x: 3 * COL_SUBDIVISION, w: COL_SUBDIVISION },
     ]);
+  });
+});
+
+// refs #631: a fixed template's cells are sized from the template, one row
+// unit per template row, so the cells line up whatever the cameras' aspect.
+describe('fixed template shape', () => {
+  const profileId = 'template-shape-profile';
+  type HookProps = Parameters<typeof useMontageGrid>[0];
+
+  // Every third camera is rotated, so a cell's height cannot come from its camera.
+  const orientations = (count: number) =>
+    Array.from({ length: count }, (_, i) => (i % 3 === 2 ? 'ROTATE_90' : 'ROTATE_0'));
+
+  const renderTemplate = (id: string, count: number | string[], width = 1200) => {
+    useSettingsStore.setState({ profileSettings: {} });
+    useSettingsStore.getState().updateMontageGroupLayout(profileId, 'A', { gridCols: 2, workingLayout: [] });
+    const monitors = (typeof count === 'number' ? orientations(count) : count)
+      .map((orientation, i) => makeMonitor(`${i + 1}`, orientation));
+    const props: HookProps = {
+      monitors,
+      profileId: asProfileId(profileId),
+      settings: useSettingsStore.getState().getProfileSettings(profileId),
+      isEditMode: false,
+      groupKey: 'A',
+    };
+    const hook = renderHook((p: HookProps) => useMontageGrid(p), { initialProps: props });
+    act(() => { hook.result.current.handleWidthChange(width); });
+    act(() => { hook.result.current.applyTemplate(TEMPLATES[id]); });
+    return { ...hook, props };
+  };
+
+  // Each cell's top and height are whole multiples of one row unit: the
+  // height of the template's first 1x1 cell.
+  const expectTemplateShape = (id: string, items: Layout[]) => {
+    const { cells } = TEMPLATES[id];
+    const unit = items[cells.findIndex((cell) => cell.h === 1)].h;
+    expect(items.slice(0, cells.length).map(({ y, h }) => ({ y, h })))
+      .toEqual(cells.map((cell) => ({ y: cell.y * unit, h: cell.h * unit })));
+  };
+
+  it('lines the t6 right column and bottom row up with the big cell', () => {
+    const { result } = renderTemplate('t6', 12);
+    const [big, , , right2, right3, bottom0] = result.current.layout;
+
+    expect(big.y + big.h).toBe(bottom0.y);
+    expect(right2.y + right2.h).toBe(right3.y);
+    expect(right3.y).toBe(bottom0.y);
+    expectTemplateShape('t6', result.current.layout);
+  });
+
+  it.each(['t1', 't11', 't14'])('sizes every %s cell from the template', (id) => {
+    const { result } = renderTemplate(id, 20);
+    expectTemplateShape(id, result.current.layout);
+  });
+
+  // t1 at 1200px is four 300px columns: a 16:9 one-column tile is
+  // 300 * 9/16 + 32 -> 201 rows, a rotated one 300 * 16/9 + 32 -> 566.
+  it.each([
+    [['ROTATE_0', 'ROTATE_90', 'ROTATE_90'], 566],
+    [['ROTATE_90', 'ROTATE_0'], 566],
+    [['ROTATE_0', 'ROTATE_90'], 201],
+  ])('takes the row unit from the most common aspect, first camera on a tie (%j)', (cameras, unit) => {
+    const { result } = renderTemplate('t1', cameras);
+    expect(result.current.layout[1].h).toBe(unit);
   });
 });
 
