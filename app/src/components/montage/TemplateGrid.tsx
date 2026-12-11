@@ -1,41 +1,33 @@
 /**
- * DRAFT: renders a template layout as CSS Grid slots.
- *
- * Positioned fixed relative to the viewport so it never depends on the
- * parent height chain - that chain does not resolve to a usable height in
- * the normal (non-fullscreen) montage layout.
+ * Renders a montage template's cells as CSS Grid slots over `1fr` tracks, so
+ * every slot scales with the container. The parent sizes the grid; it fills
+ * that box (absolute inset-0).
  */
 
 import { useTranslation } from 'react-i18next';
-import type { Layout } from 'react-grid-layout';
 import { MoreVertical } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { Button } from '../ui/button';
+import type { TemplateConfig } from './templates';
 
 interface TemplateGridProps {
-  layout: Layout[];
-  internalCols: number;
-  totalRows: number;
+  config: TemplateConfig;
   isFullscreen?: boolean;
   templateSlots?: Record<string, string>;
   onPickSlot?: (slotId: string) => void;
   renderSlot?: (slotId: string, cacheKey: string) => React.ReactNode | null;
-  onSlotContextMenu?: (slotId: string, event: React.MouseEvent) => void;
-  /** DRAFT: swap the cameras in two slots. Called when a tile is dropped on
+  /** Swap the cameras in two slots. Called when a tile is dropped on
    *  another slot. */
   onSwapSlots?: (fromSlotId: string, toSlotId: string) => void;
   className?: string;
 }
 
 export function TemplateGrid({
-  layout,
-  internalCols,
-  totalRows,
+  config,
   isFullscreen = false,
   templateSlots = {},
   onPickSlot,
   renderSlot,
-  onSlotContextMenu,
   className,
   onSwapSlots,
 }: TemplateGridProps) {
@@ -45,12 +37,12 @@ export function TemplateGrid({
     <div
       className={cn('grid absolute inset-0', className)}
       style={{
-        gridTemplateColumns: `repeat(${internalCols}, minmax(0, 1fr))`,
-        gridTemplateRows: `repeat(${totalRows}, minmax(0, 1fr))`,
+        gridTemplateColumns: `repeat(${config.cols}, minmax(0, 1fr))`,
+        gridTemplateRows: `repeat(${config.rows}, minmax(0, 1fr))`,
       }}
       data-testid="montage-template-grid"
     >
-      {layout.map((item) => {
+      {config.cells.map((item) => {
         const slotId = item.i;
         const monitorId = templateSlots[slotId];
         const rendered = renderSlot?.(slotId, monitorId ?? '');
@@ -69,13 +61,8 @@ export function TemplateGrid({
               gridColumn: `${item.x + 1} / span ${item.w}`,
               gridRow: `${item.y + 1} / span ${item.h}`,
             }}
-
             data-testid={`montage-template-slot-${slotId}`}
             data-monitor-id={monitorId ?? ''}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              onSlotContextMenu?.(slotId, e);
-            }}
             onDragOver={(e) => {
               if (!onSwapSlots) return;
               if (e.dataTransfer.types.includes('text/slot-id')) {

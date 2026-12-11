@@ -14,16 +14,6 @@
  * than tall), the same as any other template.
  */
 
-import type { Layout } from 'react-grid-layout';
-
-/** Where the big camera sits in the grid. */
-export type TemplatePosition =
-  | 'top-left'
-  | 'top-right'
-  | 'bottom-left'
-  | 'bottom-right'
-  | 'center';
-
 /** One camera in a template: id, position and size in grid units. */
 export interface TemplateCell {
   /** Stable id: 'big', 'right-0', 'bottom-1', ... */
@@ -39,8 +29,6 @@ export interface TemplateConfig {
   /** Grid size in small-cell units. */
   cols: number;
   rows: number;
-  /** Where the big camera sits (informational; cells carry the geometry). */
-  position: TemplatePosition;
   /** Every camera in the grid, big one included. */
   cells: TemplateCell[];
 }
@@ -53,7 +41,6 @@ export const TEMPLATES: Record<string, TemplateConfig> = {
   t1: {
     cols: 4,
     rows: 4,
-    position: 'top-left',
     cells: [
       { i: 'big', x: 0, y: 0, w: 3, h: 3 },
       { i: 'right-0', x: 3, y: 0, w: 1, h: 1 },
@@ -72,7 +59,6 @@ export const TEMPLATES: Record<string, TemplateConfig> = {
   t2: {
     cols: 4,
     rows: 4,
-    position: 'top-left',
     cells: [
       { i: 'big', x: 0, y: 0, w: 3, h: 3 },
       { i: 'right-0', x: 3, y: 0, w: 1, h: 2 },
@@ -88,7 +74,6 @@ export const TEMPLATES: Record<string, TemplateConfig> = {
   t3: {
     cols: 3,
     rows: 3,
-    position: 'top-left',
     cells: [
       { i: 'big', x: 0, y: 0, w: 2, h: 2 },
       { i: 'right-0', x: 2, y: 0, w: 1, h: 1 },
@@ -104,7 +89,6 @@ export const TEMPLATES: Record<string, TemplateConfig> = {
   t4: {
     cols: 5,
     rows: 4,
-    position: 'top-left',
     cells: [
       { i: 'big', x: 0, y: 0, w: 3, h: 3 },
       { i: 'right-0', x: 3, y: 0, w: 1, h: 1 },
@@ -126,7 +110,6 @@ export const TEMPLATES: Record<string, TemplateConfig> = {
   t5: {
     cols: 6,
     rows: 4,
-    position: 'top-left',
     cells: [
       { i: 'big', x: 0, y: 0, w: 3, h: 3 },
       { i: 'right-0', x: 3, y: 0, w: 1, h: 1 },
@@ -151,7 +134,6 @@ export const TEMPLATES: Record<string, TemplateConfig> = {
   t6: {
     cols: 7,
     rows: 4,
-    position: 'top-left',
     cells: [
       { i: 'big', x: 0, y: 0, w: 6, h: 3 },
       { i: 'right-0', x: 6, y: 0, w: 1, h: 1 },
@@ -172,7 +154,6 @@ export const TEMPLATES: Record<string, TemplateConfig> = {
   t7: {
     cols: 8,
     rows: 4,
-    position: 'top-left',
     cells: [
       { i: 'big', x: 0, y: 0, w: 6, h: 3 },
       { i: 'right-0', x: 6, y: 0, w: 1, h: 1 },
@@ -197,7 +178,6 @@ export const TEMPLATES: Record<string, TemplateConfig> = {
   t8: {
     cols: 9,
     rows: 4,
-    position: 'top-left',
     cells: [
       { i: 'big', x: 0, y: 0, w: 6, h: 3 },
       { i: 'right-0', x: 6, y: 0, w: 1, h: 1 },
@@ -225,7 +205,6 @@ export const TEMPLATES: Record<string, TemplateConfig> = {
   t9: {
     cols: 8,
     rows: 4,
-    position: 'top-left',
     cells: [
       { i: 'big', x: 0, y: 0, w: 6, h: 2 },
       { i: 'right-0', x: 6, y: 0, w: 1, h: 1 },
@@ -255,7 +234,6 @@ export const TEMPLATES: Record<string, TemplateConfig> = {
   t10: {
     cols: 9,
     rows: 4,
-    position: 'top-left',
     cells: [
       { i: 'big', x: 0, y: 0, w: 6, h: 2 },
       { i: 'right-0', x: 6, y: 0, w: 1, h: 1 },
@@ -289,7 +267,6 @@ export const TEMPLATES: Record<string, TemplateConfig> = {
   t11: {
     cols: 4,
     rows: 4,
-    position: 'center',
     cells: [
       { i: 'big', x: 1, y: 1, w: 2, h: 2 },
       { i: 'top-0', x: 0, y: 0, w: 1, h: 1 },
@@ -311,7 +288,6 @@ export const TEMPLATES: Record<string, TemplateConfig> = {
   t12: {
     cols: 4,
     rows: 4,
-    position: 'center',
     cells: [
       { i: 'big', x: 1, y: 1, w: 2, h: 2 },
       { i: 'corner-0', x: 0, y: 0, w: 1, h: 2 },
@@ -329,7 +305,6 @@ export const TEMPLATES: Record<string, TemplateConfig> = {
   t13: {
     cols: 8,
     rows: 4,
-    position: 'center',
     cells: [
       { i: 'big', x: 2, y: 1, w: 4, h: 2 },
       { i: 'top-0', x: 0, y: 0, w: 1, h: 1 },
@@ -363,7 +338,6 @@ export const TEMPLATES: Record<string, TemplateConfig> = {
   t14: {
     cols: 8,
     rows: 4,
-    position: 'center',
     cells: [
       { i: 'big1', x: 2, y: 0, w: 4, h: 2 },
       { i: 'big2', x: 2, y: 2, w: 4, h: 2 },
@@ -386,25 +360,3 @@ export const TEMPLATES: Record<string, TemplateConfig> = {
     ],
   },
 };
-/**
- * Build a react-grid-layout Layout[] for a template.
- *
- * The coordinates are already in grid units in the config, so this is just
- * a copy: the grid size is `config.cols` x `config.rows` and every cell is
- * placed as written. Keeping it explicit makes each template a small,
- * readable table and removes the arithmetic that only worked for a ring
- * around the big camera.
- */
-export function buildTemplateLayout(
-  config: TemplateConfig,
-  _internalCols: number,
-  _totalRows: number
-): Layout[] {
-  return config.cells.map((cell) => ({
-    i: cell.i,
-    x: cell.x,
-    y: cell.y,
-    w: cell.w,
-    h: cell.h,
-  }));
-}

@@ -246,7 +246,7 @@ export function MontageGridSections({
     margin: [0, 0] as [number, number],
     containerPadding: [0, 0] as [number, number],
     compactType: 'vertical' as const,
-    preventCollision: true,
+    preventCollision: false,
     isResizable: isEditMode,
     isDraggable: isEditMode,
     resizeHandles: ['se', 'sw', 'ne', 'nw'] as Array<'s' | 'w' | 'e' | 'n' | 'sw' | 'nw' | 'se' | 'ne'>,
@@ -348,12 +348,10 @@ export function MontageGridSections({
               );
             }}
           />
-        ) : activeTemplate ? (
+        ) : activeTemplate && TEMPLATES[activeTemplate] ? (
           <div className="absolute inset-0">
             <TemplateGrid
-              layout={layout}
-              internalCols={activeTemplate && TEMPLATES[activeTemplate] ? TEMPLATES[activeTemplate].cols : internalColsForCols(gridCols)}
-              totalRows={activeTemplate && TEMPLATES[activeTemplate] ? TEMPLATES[activeTemplate].rows : 60}
+              config={TEMPLATES[activeTemplate]}
               isFullscreen={isFullscreen}
               templateSlots={liveSlots}
               onPickSlot={(slotId) => setPickingSlotId(slotId)}
@@ -445,9 +443,6 @@ export function MontageGridSections({
                     }
                   />
                 );
-              }}
-              onSlotContextMenu={(_slotId) => {
-                // TODO: open camera picker on right-click
               }}
               onSwapSlots={handleSwapSlots}
             />

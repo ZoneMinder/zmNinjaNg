@@ -336,6 +336,45 @@ describe('tile header allowance (#359)', () => {
   });
 });
 
+// refs #631: while a template is active the page hands the hook only the
+// slot tiles. The free-form layout must come back as it was, at the width
+// the container has by then, and nothing may be written to the store.
+describe('template session', () => {
+  const profileId = 'template-profile';
+  const stored: Layout[] = [
+    { i: '1', x: 0, y: 0, w: COL_SUBDIVISION, h: 10 },
+    { i: '2', x: COL_SUBDIVISION, y: 0, w: COL_SUBDIVISION, h: 10 },
+  ];
+
+  it('leaves the free-form layout alone and restores it when the template is turned off', () => {
+    useSettingsStore.setState({ profileSettings: {} });
+    useSettingsStore.getState().updateMontageGroupLayout(profileId, 'A', { gridCols: 2, workingLayout: stored });
+    const settings = useSettingsStore.getState().getProfileSettings(profileId);
+    const all = [makeMonitor('1'), makeMonitor('2', 'ROTATE_90')];
+    const base = { profileId: asProfileId(profileId), settings, isEditMode: false, groupKey: 'A' };
+    type HookProps = Parameters<typeof useMontageGrid>[0];
+    const { result, rerender } = renderHook(
+      (props: HookProps) => useMontageGrid(props),
+      { initialProps: { ...base, monitors: all } as HookProps }
+    );
+    act(() => { result.current.handleWidthChange(1200); });
+    const freeForm = result.current.layout;
+    expect(freeForm.map((item) => item.i)).toEqual(['1', '2']);
+
+    rerender({ ...base, monitors: [all[1]], activeTemplate: 't1' });
+    act(() => { result.current.handleWidthChange(900); });
+    rerender({ ...base, monitors: [all[1]], activeTemplate: 't1', tileHeaderPx: 0 });
+    expect(result.current.layout).toBe(freeForm);
+
+    rerender({ ...base, monitors: all, activeTemplate: null, tileHeaderPx: 0 });
+    // 900px over 2 columns, no header: 450 * 1080/1920 = 253.125 -> 254.
+    expect(result.current.layout.map(({ i, x, y, w, h }) => ({ i, x, y, w, h }))[0])
+      .toEqual({ i: '1', x: 0, y: 0, w: COL_SUBDIVISION, h: 254 });
+    expect(result.current.layout.map((item) => item.i)).toEqual(['1', '2']);
+    expect(useSettingsStore.getState().getProfileSettings(profileId).montageByGroup.A.workingLayout).toEqual(stored);
+  });
+});
+
 describe('group-switch re-init', () => {
   const profileId = 'test-profile';
   const monitors = [makeMonitor('10'), makeMonitor('20')];
