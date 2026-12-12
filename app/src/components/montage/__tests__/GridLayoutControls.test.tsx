@@ -156,7 +156,7 @@ describe('GridLayoutControls', () => {
     await user.click(screen.getByTestId('montage-layout-trigger'));
     for (const cols of [1, 2, 3, 4, 5]) {
       const icon = screen.getByTestId(`montage-grid-preset-${cols}`).querySelector('svg');
-      expect(icon?.getAttribute('viewBox')).toBe(`0 0 ${cols} 1`);
+      expect(icon?.getAttribute('viewBox')).toBe(`0 0 ${cols} 2`);
       // Drawn in the text colour, so the icon stays visible on the pressed
       // (filled) preset button too.
       expect(icon?.getAttribute('stroke')).toBe('currentColor');

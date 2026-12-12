@@ -33,13 +33,20 @@ import { GridColumnsMenu, CustomColumnsDialog } from '../common/GridColumnsMenu'
 import { TEMPLATES, type TemplateConfig } from './templates';
 import { TemplateIcon } from './TemplateIcon';
 
-/** A column preset's icon: a one-row template with that many columns, drawn
- *  like the template thumbnails below it. */
+/** A column preset's icon: a two-row template with that many columns, drawn
+ *  like the template thumbnails below it. Two rows make it read as a grid of
+ *  tiles rather than stripes. */
 const columnsIcon = (cols: number) => {
   const config: TemplateConfig = {
     cols,
-    rows: 1,
-    cells: Array.from({ length: cols }, (_, x) => ({ i: String(x), x, y: 0, w: 1, h: 1 })),
+    rows: 2,
+    cells: Array.from({ length: cols * 2 }, (_, n) => ({
+      i: String(n),
+      x: n % cols,
+      y: Math.floor(n / cols),
+      w: 1,
+      h: 1,
+    })),
   };
   return function ColumnsIcon({ className }: { className?: string }) {
     return <TemplateIcon config={config} className={className} />;
