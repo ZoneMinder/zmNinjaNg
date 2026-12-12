@@ -479,19 +479,22 @@ number of row units. The row unit is taken over all the montage's monitors,
 not only the placed ones, so a resize can work it out again without knowing
 which tiles came from the template.
 
-Edit mode's click-to-swap lives in ``MontageGridSections`` (the selection)
-and ``swapTiles(aId, bId)`` on the hook (the write). In edit mode
-react-grid-layout starts a drag on every press on a tile and keeps the
-pointer release, and on touch it also cancels the click that would follow.
-So a tap is read from the grid's own ``onDragStart`` and ``onDragStop``: a
-drag that ended in the cell it started in, within
-``MONTAGE_GRID.swapTapSlopPx`` of where it started. A keyboard Enter or
-Space arrives as a click with ``detail`` 0 and picks the same way.
-``swapTiles`` swaps the whole ``x``, ``y``, ``w`` and ``h`` and persists
-like a drag, so a swap keeps any layout's shape. It refuses pinned tiles. Because a tap is also a drag
-that moved nothing, ``handleDragStop`` returns early when the tile ends where
-it started; otherwise every tap would write the grid's compacted layout over
-the stored one.
+Edit mode's swap button is ``TileSwapMenu``
+(`src/components/montage/TileSwapMenu.tsx
+<https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/src/components/montage/TileSwapMenu.tsx>`__),
+which ``MontageGridSections`` renders on every unpinned tile outside
+fullscreen. Its menu lists the other unpinned tiles in ``cappedMonitors``,
+with the server name when an aggregate is current, and a pick calls
+``swapTiles(aId, bId)`` on the hook. The button carries ``no-drag``, the grid's ``draggableCancel``
+class, because in edit mode react-grid-layout starts a drag on any other
+press on a tile. The menu renders in a portal, but React bubbles its events
+through the component tree rather than the DOM, so its clicks still reach the
+tile's ``onClick``; the menu content stops them. ``swapTiles`` swaps the
+whole ``x``, ``y``, ``w`` and ``h`` and persists like a drag, so a swap keeps
+any layout's shape. It refuses pinned tiles. Because a press on a tile is a
+drag even when nothing moves, ``handleDragStop`` returns early when the tile
+ends where it started; otherwise every press would write the grid's
+compacted layout over the stored one.
 
 Keeping aggregation affordable
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -107,7 +107,7 @@ Tap **Edit Layout** to rearrange the grid:
 - **Drag** a feed cell to move it
 - **Resize** a cell by dragging its corner handles
 - **Fill Width**: stretch all cells to use the full grid width
-- **Swap**: tap a cell, then tap another, and the two trade places (see below)
+- **Swap**: tap a cell's swap button and pick another monitor, and the two trade places (see below)
 - **Pin**: pin a cell to prevent it from being moved accidentally
 - **Save Layout**: save the current arrangement under a name so you can reload it later
 - **Scroll pad**: buttons on the right edge of the screen that move the grid
@@ -126,11 +126,10 @@ Outside edit mode you can call it up yourself: **Scroll buttons** in the ⋮ men
 shows and hides it, and that choice is remembered for the server. It is worth
 turning on for a tablet, where a swipe lands on a tile rather than the page.
 
-To swap two cells, tap the first one. It gets a ring and a hint asks for
-the second one; tap that and the two trade places and sizes, so the layout
-keeps its shape. Tap the first cell again, or press Escape, to cancel. A
-pinned cell can't be swapped. With a keyboard, Tab to a cell and press Enter
-or Space, then do the same on the other cell.
+To swap two cells, tap the swap button next to a cell's pin. It opens a
+list of the other monitors on the grid; pick one and the two cells trade
+places and sizes, so the layout keeps its shape. In All mode each entry also
+names its server. A pinned cell has no swap button and isn't in the list.
 
 Tap **Done** to leave edit mode.
 

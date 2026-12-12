@@ -1,4 +1,4 @@
-# Montage fixed templates and click-to-swap
+# Montage fixed templates and the swap menu
 
 ## Why
 
@@ -16,8 +16,9 @@ drags and two resizes.
   shape. Nothing about the page changes mode: edit, drag, resize, Fill
   Width, Save layout, saved layouts, paging, the All-mode stream cap,
   viewport gating and server sections work on it as on any layout.
-- Click-to-swap in edit mode, in any free-form layout: tap a tile, tap
-  another, and the two trade places.
+- A swap menu in edit mode, in any free-form layout: each tile's swap
+  button lists the other monitors, and picking one makes the two trade
+  places.
 
 ## How
 
@@ -83,24 +84,23 @@ the monitors afterwards:
 - Paths that build a layout still size from the monitors: a column preset,
   a newly added monitor, a tile the user resizes, and Fill Width.
 
-### Click-to-swap
+### Swap menu
 
-`MontageGridSections` keeps the selected tile. In edit mode a tap selects a
-tile (a ring, `aria-pressed`, and a "Click another monitor to swap" toast),
-a tap on a second tile calls `swapTiles(a, b)`, and a tap on the selected
-tile or Escape cancels. Leaving edit mode clears the selection. Tiles stay
-focusable in edit mode, and Enter or Space picks the same way.
+A first version swapped by tapping one tile and then another. That gesture
+had nothing on screen to suggest it, so it was replaced by a button.
 
-In edit mode react-grid-layout starts a drag on every press and keeps the
-release, and on touch it cancels the click. A tap is therefore read from the
-grid's `onDragStart` and `onDragStop`: a drag that ended in its starting
-cell within `MONTAGE_GRID.swapTapSlopPx` (8 px) of where it started. A press
-on the tile's own controls is not a pick.
+`TileSwapMenu` puts a swap button next to the pin on every unpinned tile in
+edit mode, outside fullscreen. Its menu lists the other unpinned tiles on
+the grid in montage order, by monitor name, with the server name when an
+aggregate is current. A pick calls `swapTiles(a, b)`. The button carries `no-drag` so the
+grid does not start a drag on it, and the menu content stops clicks from
+bubbling to the tile through the React tree.
 
 `swapTiles` swaps `x`, `y`, `w` and `h` as they are and persists like a
-drag, so a swap keeps the layout's shape, a template's included. Pinned tiles cannot be picked or swapped.
-`handleDragStop` returns early when the tile ends where it started, so a tap
-does not also write the grid's compacted layout.
+drag, so a swap keeps the layout's shape, a template's included. Pinned
+tiles cannot be swapped. `handleDragStop` returns early when the tile ends
+where it started, so a press that moved nothing does not write the grid's
+compacted layout.
 
 ## Tests
 
@@ -117,9 +117,10 @@ does not also write the grid's compacted layout.
   sheet apply the picked config and close the menu; Save layout is offered.
 - `Montage.test.tsx`: the page names the layout after the template and saves
   a layout with its `sizedAt`;
-  tap, keyboard, Escape and moved-press cases for click-to-swap.
+  the swap menu calls `swapTiles` with the two picked ids, leaves pinned
+  tiles out and gives them no button, and names the server for an aggregate.
 - `montage.feature`: pick template 1, the first tile is about three times as
   wide as the second, Save layout is offered; pick template 6, its right
   column's last tile and its big cell end level with the bottom row, and the
-  Layout button reads "Template 6"; two clicks in edit mode swap the first
-  two tiles.
+  Layout button reads "Template 6"; in edit mode the first tile's swap menu
+  swaps it with the second.
