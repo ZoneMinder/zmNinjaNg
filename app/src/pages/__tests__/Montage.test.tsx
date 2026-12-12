@@ -621,7 +621,7 @@ describe('Montage Page', () => {
 
     // refs #631: the Layout button is named after the template, the way it is
     // named after a loaded saved layout.
-    it('applies a fixed template and names the layout after it', () => {
+    it('applies a template and names the layout after it', () => {
       renderAllMode();
       fireEvent.click(screen.getByTestId('grid-template-stub'));
       expect(applyTemplateMock).toHaveBeenCalledWith({ cols: 4 });

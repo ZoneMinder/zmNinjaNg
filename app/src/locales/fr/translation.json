@@ -976,7 +976,8 @@
     "menu_show_monitors": "Moniteurs",
     "tile_error": "Erreur de tuile",
     "alarm_status": "Alarme sur {{monitor}}",
-    "fixed_templates": "Modèles fixes",
+    "templates": "Modèles",
+    "columns_section": "Colonnes",
     "template_number": "Modèle {{number}}",
     "swap_with": "Échanger avec…"
   },

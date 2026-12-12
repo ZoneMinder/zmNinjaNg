@@ -976,7 +976,8 @@
     "menu_show_monitors": "نمایش مانیتورها",
     "tile_error": "کاشی ناموفق",
     "alarm_status": "آلارم روی {{monitor}}",
-    "fixed_templates": "قالب‌های ثابت",
+    "templates": "قالب‌ها",
+    "columns_section": "ستون‌ها",
     "template_number": "قالب {{number}}",
     "swap_with": "جابه‌جایی با…"
   },

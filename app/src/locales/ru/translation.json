@@ -994,7 +994,8 @@
     "menu_show_monitors": "Показать мониторы",
     "tile_error": "Ошибка при размещении плитки",
     "alarm_status": "Тревога на {{monitor}}",
-    "fixed_templates": "Фиксированные шаблоны",
+    "templates": "Шаблоны",
+    "columns_section": "Столбцы",
     "template_number": "Шаблон {{number}}",
     "swap_with": "Поменять с…"
   },

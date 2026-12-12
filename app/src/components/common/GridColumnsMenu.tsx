@@ -17,6 +17,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   DropdownMenuSeparator,
+  DropdownMenuLabel,
 } from '../ui/dropdown-menu';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '../ui/sheet';
 import {
@@ -49,6 +50,9 @@ export interface GridColumnsMenuProps {
   /** Render data-grid-cols on the trigger (used by e2e tests). */
   showGridColsAttr?: boolean;
   presets: GridPresetItem[];
+  /** Heading over the presets and the custom entry, which then form one
+   *  group; without it the custom entry sits apart below a separator. */
+  presetsLabel?: string;
   /** The custom entry is offered only when all three are given. */
   customIcon?: LucideIcon;
   customLabel?: string;
@@ -69,6 +73,7 @@ export function GridColumnsMenu({
   triggerTestId,
   showGridColsAttr,
   presets,
+  presetsLabel,
   customIcon: CustomIcon,
   customLabel,
   onApplyGridLayout,
@@ -108,35 +113,40 @@ export function GridColumnsMenu({
               <SheetTitle>{title}</SheetTitle>
             </SheetHeader>
             <div className="grid gap-2 py-4">
-              {presets.map(({ cols, icon: Icon, label, testId }) => (
-                <Button
-                  key={cols}
-                  variant={gridCols === cols ? 'default' : 'outline'}
-                  aria-pressed={gridCols === cols}
-                  data-testid={testId}
-                  onClick={() => {
-                    onApplyGridLayout(cols);
-                    setIsSheetOpen(false);
-                  }}
-                  className="justify-start"
-                >
-                  <Icon className="h-4 w-4 mr-2" />
-                  {label}
-                </Button>
-              ))}
-              {custom && (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setIsSheetOpen(false);
-                    custom.onSelect();
-                  }}
-                  className="justify-start"
-                >
-                  <custom.Icon className="h-4 w-4 mr-2" />
-                  {custom.label}
-                </Button>
+              {presetsLabel && (
+                <div className="text-xs font-medium text-muted-foreground px-1">{presetsLabel}</div>
               )}
+              <div role="group" aria-label={presetsLabel} className="grid gap-2 pb-2">
+                {presets.map(({ cols, icon: Icon, label, testId }) => (
+                  <Button
+                    key={cols}
+                    variant={gridCols === cols ? 'default' : 'outline'}
+                    aria-pressed={gridCols === cols}
+                    data-testid={testId}
+                    onClick={() => {
+                      onApplyGridLayout(cols);
+                      setIsSheetOpen(false);
+                    }}
+                    className="justify-start"
+                  >
+                    <Icon className="h-4 w-4 mr-2" />
+                    {label}
+                  </Button>
+                ))}
+                {custom && (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setIsSheetOpen(false);
+                      custom.onSelect();
+                    }}
+                    className="justify-start"
+                  >
+                    <custom.Icon className="h-4 w-4 mr-2" />
+                    {custom.label}
+                  </Button>
+                )}
+              </div>
               {renderSheetExtras?.(() => setIsSheetOpen(false))}
             </div>
           </SheetContent>
@@ -161,25 +171,28 @@ export function GridColumnsMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {presets.map(({ cols, icon: Icon, label, testId }) => (
-          <DropdownMenuItem
-            key={cols}
-            data-testid={testId}
-            onClick={() => onApplyGridLayout(cols)}
-          >
-            <Icon className="h-4 w-4 mr-2" />
-            {label}
-          </DropdownMenuItem>
-        ))}
-        {custom && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={custom.onSelect}>
-              <custom.Icon className="h-4 w-4 mr-2" />
-              {custom.label}
+        {presetsLabel && <DropdownMenuLabel className="text-xs">{presetsLabel}</DropdownMenuLabel>}
+        <div role="group" aria-label={presetsLabel}>
+          {presets.map(({ cols, icon: Icon, label, testId }) => (
+            <DropdownMenuItem
+              key={cols}
+              data-testid={testId}
+              onClick={() => onApplyGridLayout(cols)}
+            >
+              <Icon className="h-4 w-4 mr-2" />
+              {label}
             </DropdownMenuItem>
-          </>
-        )}
+          ))}
+          {custom && (
+            <>
+              {!presetsLabel && <DropdownMenuSeparator />}
+              <DropdownMenuItem onClick={custom.onSelect}>
+                <custom.Icon className="h-4 w-4 mr-2" />
+                {custom.label}
+              </DropdownMenuItem>
+            </>
+          )}
+        </div>
         {renderMenuExtras?.()}
       </DropdownMenuContent>
     </DropdownMenu>

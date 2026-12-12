@@ -136,15 +136,37 @@ describe('GridLayoutControls', () => {
     expect(screen.getByTestId('montage-grid-preset-5')).toBeInTheDocument();
   });
 
-  // refs #631: fixed templates sit in the same menu as the column presets.
+  // refs #631: Custom is one more column count, so it sits with the presets
+  // under the Columns heading rather than on its own.
+  it('groups Custom with the column presets in the menu', async () => {
+    const user = userEvent.setup();
+    render(<GridLayoutControls {...baseProps} />);
+    await user.click(screen.getByTestId('montage-layout-trigger'));
+    const group = screen.getByRole('group', { name: 'montage.columns_section' });
+    expect(within(group).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'montage.1col', 'montage.2col', 'montage.3col', 'montage.4col', 'montage.5col', 'montage.custom',
+    ]);
+  });
+
+  it('groups Custom with the column presets in the mobile sheet', async () => {
+    const user = userEvent.setup();
+    render(<GridLayoutControls {...baseProps} isMobile />);
+    await user.click(screen.getByTestId('montage-layout-trigger'));
+    const group = await screen.findByRole('group', { name: 'montage.columns_section' });
+    expect(within(group).getAllByRole('button').map((item) => item.textContent)).toEqual([
+      'montage.1col', 'montage.2col', 'montage.3col', 'montage.4col', 'montage.5col', 'montage.custom',
+    ]);
+  });
+
+  // refs #631: templates sit in the same menu as the column presets.
   // Each is a one-shot action with a spoken name; nothing marks one as active.
-  describe('fixed templates', () => {
+  describe('templates', () => {
     it('applies the picked template and closes the menu', async () => {
       const user = userEvent.setup();
       render(<GridLayoutControls {...baseProps} />);
 
       await user.click(screen.getByTestId('montage-layout-trigger'));
-      const group = screen.getByRole('group', { name: 'montage.fixed_templates' });
+      const group = screen.getByRole('group', { name: 'montage.templates' });
       await user.click(within(group).getByRole('menuitem', { name: 'montage.template_number 3' }));
 
       expect(baseProps.onApplyTemplate).toHaveBeenLastCalledWith(TEMPLATES.t3, 'montage.template_number 3');

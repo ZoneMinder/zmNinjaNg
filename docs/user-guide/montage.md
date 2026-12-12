@@ -25,7 +25,7 @@ The Montage toolbar
 The toolbar appears above the grid. You can hide or show it using the eye icon in the app header (desktop sidebar or mobile top bar). The toolbar contains:
 
 - **Group filter**: narrow the grid to cameras in a specific ZoneMinder group
-- **Layout**: set the number of columns (1 to 5, or **Custom**), apply or save a named layout, or start from a fixed template (see [Fixed templates](#fixed-templates))
+- **Layout**: set the number of columns (1 to 5, or **Custom**), apply or save a named layout, or start from a template (see [Templates](#templates))
 - **Fit**: choose whether feeds crop to fill each cell (Cover) or scale to fit without cropping (Fit)
 - **Refresh**: manually reload all feeds
 - **Edit Layout**: enter edit mode to drag and resize cells
@@ -58,17 +58,17 @@ from each profile's own, so rearranging the combined grid leaves each
 server's single-profile layout alone. Tiles are tracked per server, so two
 servers with a camera on the same ID keep separate cells.
 
-## Fixed templates
+## Templates
 
 ```{figure} ../_static/img/screens/montage/layout-menu.jpg
 :align: right
 :width: 240px
-:alt: The Layout menu open on a phone: column counts, Custom and Save layout, then fourteen numbered template thumbnails
+:alt: The Layout menu open on a phone: a Columns section with the column counts and Custom, Save layout, then fourteen numbered template thumbnails
 
 The Layout menu
 ```
 
-The **Layout** menu ends with fourteen fixed templates, each shown as a
+The **Layout** menu ends with fourteen templates, each shown as a
 numbered thumbnail of its shape: one or two large cells with smaller ones
 around them. Picking one rearranges the grid in that shape, and from then on
 it's an ordinary layout: you can drag, resize and swap tiles in [Edit

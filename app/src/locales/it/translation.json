@@ -976,7 +976,8 @@
     "menu_show_monitors": "Mostra monitor",
     "tile_error": "Riquadro non riuscito",
     "alarm_status": "Allarme su {{monitor}}",
-    "fixed_templates": "Modelli fissi",
+    "templates": "Modelli",
+    "columns_section": "Colonne",
     "template_number": "Modello {{number}}",
     "swap_with": "Scambia con…"
   },

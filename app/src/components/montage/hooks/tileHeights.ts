@@ -62,7 +62,7 @@ const heightUnitsForAspect = (
 };
 
 /**
- * Height in grid rows of one fixed-template row (refs #631): a one-column
+ * Height in grid rows of one template row (refs #631): a one-column
  * tile of the aspect most common among the montage's cameras (ties go to the
  * first in montage order; 9/16 with no cameras). Every template cell is a
  * whole number of these, so a three-row cell is exactly three one-row tiles
@@ -99,7 +99,7 @@ export const isLayoutSize = (value: unknown): value is MontageLayoutSize => {
  * Re-fit a layout sized for `from` to `to` (a window resize or a header
  * change) by scaling what is there rather than rebuilding it (refs #631). A
  * tile at its camera's height for `from` gets its camera's height for `to`;
- * any other tile, such as a fixed template's cell, scales by the template row
+ * any other tile, such as a template's cell, scales by the template row
  * unit, as does every tile's top, so a template keeps its shape and tiles
  * keep their order.
  */

@@ -383,7 +383,7 @@ Then('the info popover should show a resolution and the capture settings', async
 });
 
 
-// --- Fixed templates (in the Layout menu) ---
+// --- Templates (in the Layout menu) ---
 
 When('I pick the montage template {string} from the layout menu', async ({ page }, templateId: string) => {
   await page.getByTestId('montage-layout-trigger').click();

@@ -976,7 +976,8 @@
     "menu_show_monitors": "Monitore",
     "tile_error": "Kachelfehler",
     "alarm_status": "Alarm bei {{monitor}}",
-    "fixed_templates": "Feste Vorlagen",
+    "templates": "Vorlagen",
+    "columns_section": "Spalten",
     "template_number": "Vorlage {{number}}",
     "swap_with": "Tauschen mit…"
   },

@@ -398,7 +398,7 @@ re-fits the layout from the width and header it was last sized for
 (``lastCalcWidthRef`` and ``tileHeaderPxRef``): a tile whose height is its monitor's height at the old size gets
 its monitor's height at the new one, which keeps the column grid exactly as a
 rebuild would, and any other tile scales by the template row unit (see
-`Fixed templates`_ below). Every tile's ``y`` scales by the same factor, so
+`Templates`_ below). Every tile's ``y`` scales by the same factor, so
 the order compaction works from is kept.
 
 Every layout the hook writes carries ``sizedAt``, the ``{ width, headerPx }``
@@ -423,7 +423,7 @@ active ``groupKey`` and hands back that group's ``bucket``.
   ``handleLoadSavedLayout(layout, displayCols, sizedAt)``.
 - **Delete**: ``handleDeleteLayout(index)``.
 - **Active name**: ``bucket.activeLayoutName`` tracks the currently loaded
-  saved layout or applied fixed template, cleared when the user switches to
+  saved layout or applied template, cleared when the user switches to
   a preset column count. It holds translated text, so a template's name stays
   in the language it was applied in.
 
@@ -447,10 +447,10 @@ rebuilds the default layout for the stored ``gridCols`` and persists it,
 replacing the stale coordinates. The column-count setting is kept; a custom
 tile arrangement is rebuilt once.
 
-Fixed templates
-~~~~~~~~~~~~~~~
+Templates
+~~~~~~~~~
 
-A fixed template (refs #631) is a starting layout for the grid above, not a
+A template (refs #631) is a starting layout for the grid above, not a
 mode. ``TEMPLATES`` in ``src/components/montage/templates.ts`` lists each
 one's ``cols``, ``rows`` and ``cells`` in template units, big cells first,
 and ``TemplateIcon`` draws the same cells as the Layout menu's thumbnails.

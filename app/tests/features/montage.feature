@@ -124,7 +124,7 @@ Feature: Montage Live Grid
     Then the events page should open filtered to that monitor since the watermark
 
   @web
-  Scenario: A fixed template lays the monitors out in its shape, and edit mode swaps two from the swap menu
+  Scenario: A template lays the monitors out in its shape, and edit mode swaps two from the swap menu
     Then I should see at least 2 monitor in montage grid
     When I pick the montage template "t1" from the layout menu
     Then the first montage tile should be about 3 times as wide as the second

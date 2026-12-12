@@ -522,7 +522,7 @@ describe('All mode: editing persists into the ALL bucket', () => {
   });
 });
 
-// refs #631: a fixed template is a starting layout for the free-form grid.
+// refs #631: a template is a starting layout for the free-form grid.
 // Monitors take its cells in montage order, the big cell first.
 describe('applyTemplate', () => {
   const profileId = 'template-profile';
@@ -631,9 +631,9 @@ describe('resizing a column layout', () => {
   });
 });
 
-// refs #631: a fixed template's cells are sized from the template, one row
+// refs #631: a template's cells are sized from the template, one row
 // unit per template row, so the cells line up whatever the cameras' aspect.
-describe('fixed template shape', () => {
+describe('template shape', () => {
   const profileId = 'template-shape-profile';
   type HookProps = Parameters<typeof useMontageGrid>[0];
 

@@ -1,4 +1,4 @@
-# Montage fixed templates and the swap menu
+# Montage templates and the swap menu
 
 ## Why
 
@@ -11,7 +11,7 @@ drags and two resizes.
 
 ## What
 
-- Fourteen fixed templates in the toolbar's Layout menu, after the saved
+- Fourteen templates in the toolbar's Layout menu, after the saved
   layouts. Picking one writes an ordinary free-form layout in the template's
   shape. Nothing about the page changes mode: edit, drag, resize, Fill
   Width, Save layout, saved layouts, paging, the All-mode stream cap,

@@ -2,7 +2,7 @@
  * Grid Layout Controls
  *
  * Montage wrapper around GridColumnsMenu.
- * Adds save/load/delete layout menu sections and dialogs, and the fixed
+ * Adds save/load/delete layout menu sections and dialogs, and the
  * templates (refs #631). A template is a one-shot starting layout, so no
  * template item is ever shown as checked; the page names the Layout button
  * after the last one applied, as it does for a loaded saved layout.
@@ -127,6 +127,7 @@ export function GridLayoutControls({
         triggerTestId="montage-layout-trigger"
         showGridColsAttr
         presets={presets}
+        presetsLabel={t('montage.columns_section')}
         customIcon={GripVertical}
         customLabel={t('montage.custom')}
         onApplyGridLayout={onApplyGridLayout}
@@ -180,7 +181,7 @@ export function GridLayoutControls({
               {t('montage.save_layout')}
             </Button>
             <div className="text-xs font-medium text-muted-foreground pt-2 px-1">
-              {t('montage.fixed_templates')}
+              {t('montage.templates')}
             </div>
             <div className="grid grid-cols-4 gap-2">
               {TEMPLATE_ENTRIES.map(({ id, config, number }) => (
@@ -245,8 +246,8 @@ export function GridLayoutControls({
               {t('montage.save_layout')}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-xs">{t('montage.fixed_templates')}</DropdownMenuLabel>
-            <div role="group" aria-label={t('montage.fixed_templates')} className="grid grid-cols-2 gap-1">
+            <DropdownMenuLabel className="text-xs">{t('montage.templates')}</DropdownMenuLabel>
+            <div role="group" aria-label={t('montage.templates')} className="grid grid-cols-2 gap-1">
               {TEMPLATE_ENTRIES.map(({ id, config, number }) => (
                 <DropdownMenuItem
                   key={id}

@@ -976,7 +976,8 @@
     "menu_show_monitors": "显示监视器",
     "tile_error": "图块错误",
     "alarm_status": "{{monitor}} 报警",
-    "fixed_templates": "固定模板",
+    "templates": "模板",
+    "columns_section": "列数",
     "template_number": "模板 {{number}}",
     "swap_with": "交换位置…"
   },

@@ -976,7 +976,8 @@
     "menu_show_monitors": "Monitores",
     "tile_error": "Error de mosaico",
     "alarm_status": "Alarma en {{monitor}}",
-    "fixed_templates": "Plantillas fijas",
+    "templates": "Plantillas",
+    "columns_section": "Columnas",
     "template_number": "Plantilla {{number}}",
     "swap_with": "Intercambiar con…"
   },

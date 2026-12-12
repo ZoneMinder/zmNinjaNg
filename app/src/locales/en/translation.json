@@ -976,7 +976,8 @@
     "menu_show_monitors": "Show monitors",
     "tile_error": "Tile failed",
     "alarm_status": "Alarm on {{monitor}}",
-    "fixed_templates": "Fixed templates",
+    "templates": "Templates",
+    "columns_section": "Columns",
     "template_number": "Template {{number}}",
     "swap_with": "Swap with…"
   },

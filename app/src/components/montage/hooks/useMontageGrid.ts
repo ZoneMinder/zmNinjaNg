@@ -347,7 +347,7 @@ export function useMontageGrid({
     [updateMontageGroupLayout, fitStoredLayout]
   );
 
-  // A fixed template is only a starting layout (refs #631): monitors take its
+  // A template is only a starting layout (refs #631): monitors take its
   // cells in montage order, one template column being one display column, and
   // the result is an ordinary free-form layout from then on. Cells are sized
   // from the template, not from their cameras, so the shape holds.
@@ -511,7 +511,7 @@ export function useMontageGrid({
   }, [pinnedIds]);
 
   // The edit-mode swap menu (refs #631): two tiles trade whole rectangles,
-  // so the layout keeps its shape (a fixed template's included), and the
+  // so the layout keeps its shape (a template's included), and the
   // result persists like a drag. A pinned tile stays where it is.
   const swapTiles = useCallback((aId: string, bId: string) => {
     const profileId = profileIdRef.current;
