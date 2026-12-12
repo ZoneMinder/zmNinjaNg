@@ -129,7 +129,8 @@ turning on for a tablet, where a swipe lands on a tile rather than the page.
 To swap two cells, tap the swap button next to a cell's pin. It opens a
 list of the other monitors on the grid; pick one and the two cells trade
 places and sizes, so the layout keeps its shape. In All mode each entry also
-names its server. A pinned cell has no swap button and isn't in the list.
+names its server, and with servers grouped the list holds only that
+server's monitors. A pinned cell has no swap button and isn't in the list.
 
 Tap **Done** to leave edit mode.
 

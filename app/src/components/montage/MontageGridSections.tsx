@@ -260,6 +260,9 @@ export function MontageGridSections({
             targets={cappedMonitors.flatMap((other) => {
               const otherId = tileIdFor(other);
               if (otherId === tileId || isMonitorPinned(otherId)) return [];
+              // Each server section is its own grid: a swap only makes sense
+              // inside one.
+              if (groupedSections && other.profileId !== profileId) return [];
               return [{ tileId: otherId, name: other.Monitor.Name, profileChip: other.profileChip }];
             })}
             onSwap={(otherId) => onSwapTiles(tileId, otherId)}

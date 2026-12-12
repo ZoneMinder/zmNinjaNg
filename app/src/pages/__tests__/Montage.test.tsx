@@ -500,6 +500,28 @@ describe('Montage Page', () => {
       expect(menuLabels()).toEqual(['Front DoorOffice']);
     });
 
+    // Each server section is its own grid, so a swap across sections would
+    // only trade sizes, never places.
+    it('lists only the same server\'s monitors when grouped by server', () => {
+      allMode([{ id: 'profile-1', name: 'Home' }, { id: 'profile-2', name: 'Office' }], {
+        monitorsGroupByServer: true,
+      });
+      useScopedMonitorsMock.mockReturnValue({
+        monitors: [
+          { profileId: 'profile-1', profileName: 'Home', item: monitor('1', 'Front Door') },
+          { profileId: 'profile-1', profileName: 'Home', item: monitor('2', 'Garage') },
+          { profileId: 'profile-2', profileName: 'Office', item: monitor('3', 'Lobby Cam') },
+        ],
+        errors: [],
+        isLoading: false,
+        refetchProfile: vi.fn(),
+      });
+      render(<Montage />);
+      fireEvent.click(screen.getByTestId('montage-edit-toggle'));
+      openSwapMenu(screen.getByTestId('montage-swap-profile-1:1'));
+      expect(menuLabels()).toEqual(['GarageHome']);
+    });
+
     it('shows no swap button outside edit mode', () => {
       singleProfile();
       useScopedMonitorsMock.mockReturnValue({

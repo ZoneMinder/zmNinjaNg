@@ -484,7 +484,9 @@ Edit mode's swap button is ``TileSwapMenu``
 <https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/src/components/montage/TileSwapMenu.tsx>`__),
 which ``MontageGridSections`` renders on every unpinned tile outside
 fullscreen. Its menu lists the other unpinned tiles in ``cappedMonitors``,
-with the server name when an aggregate is current, and a pick calls
+with the server name when an aggregate is current. With servers grouped,
+each section is its own grid, so the menu keeps to the tile's own server. A
+pick calls
 ``swapTiles(aId, bId)`` on the hook. The button carries ``no-drag``, the grid's ``draggableCancel``
 class, because in edit mode react-grid-layout starts a drag on any other
 press on a tile. The menu renders in a portal, but React bubbles its events
