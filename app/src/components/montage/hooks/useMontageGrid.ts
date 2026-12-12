@@ -510,7 +510,7 @@ export function useMontageGrid({
     return pinnedIds.has(monitorId);
   }, [pinnedIds]);
 
-  // Click-to-swap in edit mode (refs #631): two tiles trade whole rectangles,
+  // The edit-mode swap menu (refs #631): two tiles trade whole rectangles,
   // so the layout keeps its shape (a fixed template's included), and the
   // result persists like a drag. A pinned tile stays where it is.
   const swapTiles = useCallback((aId: string, bId: string) => {

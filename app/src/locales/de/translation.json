@@ -978,7 +978,7 @@
     "alarm_status": "Alarm bei {{monitor}}",
     "fixed_templates": "Feste Vorlagen",
     "template_number": "Vorlage {{number}}",
-    "swap_hint": "Anderen Monitor anklicken, um zu tauschen"
+    "swap_with": "Tauschen mit…"
   },
   "notification_history": {
     "title": "Benachrichtigungen",

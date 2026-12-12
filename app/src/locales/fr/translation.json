@@ -978,7 +978,7 @@
     "alarm_status": "Alarme sur {{monitor}}",
     "fixed_templates": "Modèles fixes",
     "template_number": "Modèle {{number}}",
-    "swap_hint": "Cliquez sur un autre moniteur pour échanger"
+    "swap_with": "Échanger avec…"
   },
   "notification_history": {
     "title": "Notifications",

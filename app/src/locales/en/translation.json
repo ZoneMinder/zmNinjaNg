@@ -978,7 +978,7 @@
     "alarm_status": "Alarm on {{monitor}}",
     "fixed_templates": "Fixed templates",
     "template_number": "Template {{number}}",
-    "swap_hint": "Click another monitor to swap"
+    "swap_with": "Swap with…"
   },
   "notification_history": {
     "title": "Notifications",

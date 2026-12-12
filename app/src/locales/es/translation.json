@@ -978,7 +978,7 @@
     "alarm_status": "Alarma en {{monitor}}",
     "fixed_templates": "Plantillas fijas",
     "template_number": "Plantilla {{number}}",
-    "swap_hint": "Haz clic en otro monitor para intercambiar"
+    "swap_with": "Intercambiar con…"
   },
   "notification_history": {
     "title": "Notificaciones",

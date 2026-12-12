@@ -996,7 +996,7 @@
     "alarm_status": "Тревога на {{monitor}}",
     "fixed_templates": "Фиксированные шаблоны",
     "template_number": "Шаблон {{number}}",
-    "swap_hint": "Нажмите на другой монитор, чтобы поменять местами"
+    "swap_with": "Поменять с…"
   },
   "notification_history": {
     "title": "Уведомления",

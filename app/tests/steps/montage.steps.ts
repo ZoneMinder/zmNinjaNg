@@ -445,7 +445,7 @@ Then('the layout menu should offer Save layout', async ({ page }) => {
   await expect(save).toBeHidden({ timeout: testConfig.timeouts.element });
 });
 
-// --- Click-to-swap (edit mode) ---
+// --- Swap menu (edit mode) ---
 
 type TileBox = { id: string; x: number; y: number; width: number };
 let tilesBeforeSwap: TileBox[] = [];
@@ -458,13 +458,14 @@ const readTileBoxes = (page: Page): Promise<TileBox[]> =>
     })
   );
 
-When('I click the first two montage tiles one after the other', async ({ page }) => {
+When('I swap the first montage tile with the second from its swap menu', async ({ page }) => {
   tilesBeforeSwap = await readTileBoxes(page);
-  const [first, second] = [montageTiles(page).nth(0), montageTiles(page).nth(1)];
-  await first.click();
-  await expect(first).toHaveAttribute('aria-pressed', 'true');
-  await second.click();
-  await expect(first).toHaveAttribute('aria-pressed', 'false');
+  const [first, second] = tilesBeforeSwap.map((tile) => tile.id.replace('montage-monitor-', ''));
+  await page.getByTestId(`montage-swap-${first}`).click();
+  const option = page.getByTestId(`montage-swap-option-${second}`);
+  await expect(option).toBeVisible({ timeout: testConfig.timeouts.element });
+  await option.click();
+  await expect(option).toBeHidden({ timeout: testConfig.timeouts.element });
 });
 
 Then('the first two montage tiles should have swapped places', async ({ page }) => {

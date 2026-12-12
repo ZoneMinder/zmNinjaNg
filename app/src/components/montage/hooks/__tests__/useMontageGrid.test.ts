@@ -734,7 +734,7 @@ describe('fixed template shape', () => {
   });
 });
 
-// refs #631: click-to-swap in edit mode trades two tiles' rectangles.
+// refs #631: the edit-mode swap menu trades two tiles' rectangles.
 describe('swapTiles', () => {
   const profileId = 'swap-profile';
   // Tile 2 is rotated, so it is taller than tile 1 at the same width.
