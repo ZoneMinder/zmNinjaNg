@@ -979,6 +979,7 @@
     "templates": "Modelli",
     "columns_section": "Colonne",
     "template_number": "Modello {{number}}",
+    "template_short": "M{{number}}",
     "swap_with": "Scambia con…"
   },
   "notification_history": {

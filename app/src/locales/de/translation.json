@@ -979,6 +979,7 @@
     "templates": "Vorlagen",
     "columns_section": "Spalten",
     "template_number": "Vorlage {{number}}",
+    "template_short": "V{{number}}",
     "swap_with": "Tauschen mit…"
   },
   "notification_history": {

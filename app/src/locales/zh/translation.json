@@ -979,6 +979,7 @@
     "templates": "模板",
     "columns_section": "列数",
     "template_number": "模板 {{number}}",
+    "template_short": "模板{{number}}",
     "swap_with": "交换位置…"
   },
   "notification_history": {

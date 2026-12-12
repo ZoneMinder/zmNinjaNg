@@ -131,7 +131,7 @@ Feature: Montage Live Grid
     And the layout menu should offer Save layout
     When I pick the montage template "t6" from the layout menu
     Then the template t6 right column should end level with its bottom row
-    And the montage layout button should read "Template 6"
+    And the montage layout button should read "T6"
     When I enter montage edit mode
     And I swap the first montage tile with the second from its swap menu
     Then the first two montage tiles should have swapped places

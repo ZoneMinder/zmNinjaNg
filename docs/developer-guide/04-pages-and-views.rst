@@ -457,7 +457,7 @@ and ``TemplateIcon`` draws the same cells as the Layout menu's thumbnails.
 
 Picking one in ``GridLayoutControls`` calls ``applyTemplate(config)`` on
 ``useMontageGrid``, through ``handleApplyTemplate`` in ``Montage.tsx``, which
-also sets ``activeLayoutName`` to the template's name ("Template 6"). The hook
+also sets ``activeLayoutName`` to the template's short name ("T6"). The hook
 gives the grid ``config.cols`` display columns, so a template unit is
 ``COL_SUBDIVISION`` grid columns wide. ``templateItems`` places the first
 monitors in the cells, in montage order, with ``y`` and ``h`` in whole row

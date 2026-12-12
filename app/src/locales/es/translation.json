@@ -979,6 +979,7 @@
     "templates": "Plantillas",
     "columns_section": "Columnas",
     "template_number": "Plantilla {{number}}",
+    "template_short": "P{{number}}",
     "swap_with": "Intercambiar con…"
   },
   "notification_history": {

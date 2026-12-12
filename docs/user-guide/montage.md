@@ -85,8 +85,8 @@ of the camera shape most common in your montage, so a camera of another shape
 (or a big cell, which is rarely the shape of one camera) shows bars or is
 cropped inside its cell, depending on the feed setting in the ⋮ menu.
 
-After you pick a template, the **Layout** button shows its name, such as
-**Template 6**, until you pick a column count or load a saved layout.
+After you pick a template, the **Layout** button shows its number, such as
+**T6** for template 6, until you pick a column count or load a saved layout.
 
 Cameras past the template's last cell go below it, one column each, and so
 do cameras added later. With fewer cameras than cells, the last cells stay

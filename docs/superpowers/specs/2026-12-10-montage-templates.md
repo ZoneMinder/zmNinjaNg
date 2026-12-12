@@ -59,7 +59,7 @@ a template and a list of tile ids into grid items.
   monitor-list effect.
 - The result persists like a column preset (`gridCols` and
   `workingLayout`), and the page sets `activeLayoutName` to the template's
-  translated name ("Template 6"), so the Layout button reads that until a
+  short translated name ("T6"), so the Layout button reads that until a
   column count or another layout replaces it.
 
 The menu shows no checked state for templates, since a template is a
@@ -122,5 +122,5 @@ compacted layout.
 - `montage.feature`: pick template 1, the first tile is about three times as
   wide as the second, Save layout is offered; pick template 6, its right
   column's last tile and its big cell end level with the bottom row, and the
-  Layout button reads "Template 6"; in edit mode the first tile's swap menu
+  Layout button reads "T6"; in edit mode the first tile's swap menu
   swaps it with the second.

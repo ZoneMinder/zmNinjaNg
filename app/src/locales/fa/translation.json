@@ -979,6 +979,7 @@
     "templates": "قالب‌ها",
     "columns_section": "ستون‌ها",
     "template_number": "قالب {{number}}",
+    "template_short": "ق{{number}}",
     "swap_with": "جابه‌جایی با…"
   },
   "notification_history": {

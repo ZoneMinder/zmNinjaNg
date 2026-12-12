@@ -55,7 +55,7 @@ interface GridLayoutControlsProps {
   onSaveLayout: (name: string) => void;
   onLoadLayout: (saved: SavedLayout) => void;
   onDeleteLayout: (index: number) => void;
-  /** `name` is the template's translated name, for the Layout button. */
+  /** `name` is the template's short translated name, for the Layout button. */
   onApplyTemplate: (config: TemplateConfig, name: string) => void;
 }
 
@@ -107,6 +107,8 @@ export function GridLayoutControls({
   };
 
   const templateName = (number: string) => t('montage.template_number', { number });
+  // The Layout button's short name for an applied template, such as T6.
+  const templateShortName = (number: string) => t('montage.template_short', { number });
 
   const presets = [
     { cols: 1, icon: LayoutGrid, label: t('montage.1col'), testId: 'montage-grid-preset-1' },
@@ -191,7 +193,7 @@ export function GridLayoutControls({
                   aria-label={templateName(number)}
                   title={templateName(number)}
                   onClick={() => {
-                    onApplyTemplate(config, templateName(number));
+                    onApplyTemplate(config, templateShortName(number));
                     closeSheet();
                   }}
                   className="gap-1 px-2"
@@ -251,7 +253,7 @@ export function GridLayoutControls({
               {TEMPLATE_ENTRIES.map(({ id, config, number }) => (
                 <DropdownMenuItem
                   key={id}
-                  onClick={() => onApplyTemplate(config, templateName(number))}
+                  onClick={() => onApplyTemplate(config, templateShortName(number))}
                   className="gap-2"
                   aria-label={templateName(number)}
                   title={templateName(number)}

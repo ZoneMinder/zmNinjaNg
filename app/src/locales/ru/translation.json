@@ -997,6 +997,7 @@
     "templates": "Шаблоны",
     "columns_section": "Столбцы",
     "template_number": "Шаблон {{number}}",
+    "template_short": "Ш{{number}}",
     "swap_with": "Поменять с…"
   },
   "notification_history": {

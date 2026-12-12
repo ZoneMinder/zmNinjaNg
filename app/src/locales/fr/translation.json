@@ -979,6 +979,7 @@
     "templates": "Modèles",
     "columns_section": "Colonnes",
     "template_number": "Modèle {{number}}",
+    "template_short": "M{{number}}",
     "swap_with": "Échanger avec…"
   },
   "notification_history": {
