@@ -391,7 +391,7 @@ row and leaving black bars.
 
 The paths that build a layout use this: a column preset
 (``buildDefaultLayout``), a newly added monitor's tile, a tile the user
-resizes (``handleResizeStop``), Fill Width, and a stored layout with no
+resizes (``handleResizeStop``), Fill window, and a stored layout with no
 recorded size. A window resize or a header change (fullscreen hides the
 header bar) does not rebuild heights. ``rescaleLayout`` in the same file
 re-fits the layout from the width and header it was last sized for

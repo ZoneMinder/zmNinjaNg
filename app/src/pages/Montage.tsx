@@ -17,7 +17,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTvKeyHandler } from '../hooks/useTvKeyHandler';
 import { useTvMode } from '../hooks/useTvMode';
 import { Button } from '../components/ui/button';
-import { Video, Maximize, Pencil, ArrowLeftRight, Layers } from 'lucide-react';
+import { Video, Maximize, Pencil, RulerDimensionLine, Layers } from 'lucide-react';
 import { RefreshButton } from '../components/common/RefreshButton';
 import { ErrorBanner } from '../components/ui/query-state';
 import { ZmsProbeBanner } from '../components/monitors/ZmsProbeBanner';
@@ -664,11 +664,11 @@ export default function Montage() {
                   variant="outline"
                   size="icon"
                   className="h-8 w-8 sm:h-9 sm:w-9"
-                  title={t('montage.fill_width', 'Fill Width')}
-                  aria-label={t('montage.fill_width', 'Fill Width')}
+                  title={t('montage.fill_width', 'Fill window')}
+                  aria-label={t('montage.fill_width', 'Fill window')}
                   data-testid="montage-fill-width"
                 >
-                  <ArrowLeftRight className="h-4 w-4" />
+                  <RulerDimensionLine className="h-4 w-4" />
                 </Button>
               )}
               <Button

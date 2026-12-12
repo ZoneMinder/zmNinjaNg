@@ -106,7 +106,7 @@ Tap **Edit Layout** to rearrange the grid:
 
 - **Drag** a feed cell to move it
 - **Resize** a cell by dragging its corner handles
-- **Fill Width**: stretch all cells to use the full grid width
+- **Fill window**: stretch all cells to use the full grid width
 - **Swap**: tap a cell's swap button and pick another monitor, and the two trade places (see below)
 - **Pin**: pin a cell to prevent it from being moved accidentally
 - **Save Layout**: save the current arrangement under a name so you can reload it later
