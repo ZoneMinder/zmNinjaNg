@@ -952,7 +952,7 @@
     "fit_scale_down": "缩小",
     "edit_layout": "编辑",
     "done_editing": "完成",
-    "fill_width": "填充",
+    "fill_width": "填满窗口",
     "pin_monitor": "固定 — 锁定位置",
     "unpin_monitor": "取消固定 — 允许移动",
     "insomnia_enabled": "屏幕将保持唤醒",
@@ -975,7 +975,12 @@
     "menu_refresh": "刷新",
     "menu_show_monitors": "显示监视器",
     "tile_error": "图块错误",
-    "alarm_status": "{{monitor}} 报警"
+    "alarm_status": "{{monitor}} 报警",
+    "templates": "模板",
+    "columns_section": "列数",
+    "template_number": "模板 {{number}}",
+    "template_short": "模板{{number}}",
+    "swap_with": "交换位置…"
   },
   "notification_history": {
     "title": "通知",

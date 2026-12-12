@@ -28,6 +28,8 @@ vi.mock('../../lib/security/secureStorage', () => import('../../tests/fake-secur
 
 const useScopedMonitorsMock = vi.fn();
 const useMontageGridMock = vi.fn();
+const applyTemplateMock = vi.fn();
+const swapTilesMock = vi.fn();
 const useGroupFilterMock = vi.fn();
 
 vi.mock('../../hooks/useScopedMonitors', () => ({
@@ -111,11 +113,13 @@ vi.mock('../../components/montage', async (importOriginal) => {
       onSaveLayout,
       onLoadLayout,
       onDeleteLayout,
+      onApplyTemplate,
     }: {
       onApplyGridLayout: (cols: number) => void;
       onSaveLayout: (name: string) => void;
       onLoadLayout: (saved: { name: string; layout: unknown[]; displayCols: number }) => void;
       onDeleteLayout: (index: number) => void;
+      onApplyTemplate: (config: { cols: number }, name: string) => void;
     }) => (
       <div data-testid="grid-layout-controls-stub">
         <button data-testid="grid-apply-stub" onClick={() => onApplyGridLayout(3)} />
@@ -125,6 +129,7 @@ vi.mock('../../components/montage', async (importOriginal) => {
           onClick={() => onLoadLayout({ name: 'Wall', layout: [], displayCols: 3 })}
         />
         <button data-testid="grid-delete-stub" onClick={() => onDeleteLayout(0)} />
+        <button data-testid="grid-template-stub" onClick={() => onApplyTemplate({ cols: 4 }, 'Template 4')} />
       </div>
     ),
     FullscreenControls: () => <div data-testid="fullscreen-controls-stub" />,
@@ -251,8 +256,9 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
+const navigateMock = vi.fn();
 vi.mock('react-router-dom', () => ({
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigateMock,
 }));
 
 // Spread over the real defaults rather than hand-listed: the page reads
@@ -305,6 +311,9 @@ describe('Montage Page', () => {
     updateMontageGroupLayoutMock.mockClear();
     useScopedMonitorsMock.mockReset();
     useMontageGridMock.mockReset();
+    applyTemplateMock.mockReset();
+    swapTilesMock.mockReset();
+    navigateMock.mockReset();
     useGroupFilterMock.mockReset();
     useGroupFilterMock.mockReturnValue({ isFilterActive: false, filteredMonitorIds: [], isFilterReady: true });
     useMontageGridMock.mockReturnValue({
@@ -313,6 +322,8 @@ describe('Montage Page', () => {
       currentWidthRef: { current: 800 },
       handleApplyGridLayout: vi.fn(),
       handleLoadSavedLayout: vi.fn(),
+      layoutSize: () => ({ width: 800, headerPx: 32 }),
+      applyTemplate: applyTemplateMock,
       handleLayoutChange: vi.fn(),
       handleDragStop: vi.fn(),
       handleFillWidth: vi.fn(),
@@ -320,6 +331,7 @@ describe('Montage Page', () => {
       handleWidthChange: vi.fn(),
       togglePinMonitor: vi.fn(),
       isMonitorPinned: () => false,
+      swapTiles: swapTilesMock,
     });
   });
 
@@ -428,6 +440,101 @@ describe('Montage Page', () => {
     expect(screen.getByTestId('montage-tile-tuning')).toHaveAttribute('data-hover-preview', 'false');
   });
 
+  // refs #631: in edit mode each tile has a swap button whose menu lists the
+  // other tiles; the hook's own test covers what a swap writes.
+  describe('swap menu in edit mode', () => {
+    const tiles = [monitor('1', 'Front Door'), monitor('2', 'Garage'), monitor('3', 'Yard')];
+    const renderEditing = (pinned: string[] = []) => {
+      singleProfile();
+      const gridDefaults = useMontageGridMock.getMockImplementation()?.();
+      useMontageGridMock.mockReturnValue({
+        ...gridDefaults,
+        isMonitorPinned: (tileId: string) => pinned.includes(tileId),
+      });
+      useScopedMonitorsMock.mockReturnValue({
+        monitors: tiles.map((item) => ({ profileId: 'profile-1', profileName: 'Home', item })),
+        errors: [],
+        isLoading: false,
+        refetchProfile: vi.fn(),
+      });
+      render(<Montage />);
+      fireEvent.click(screen.getByTestId('montage-edit-toggle'));
+    };
+    const menuLabels = () =>
+      screen.getAllByRole('menuitem').map((item) => item.textContent);
+    // Opened from the keyboard: a pointer press would also reach the page's
+    // pinch-zoom handler, which needs setPointerCapture that jsdom lacks.
+    const openSwapMenu = (button: HTMLElement) => fireEvent.keyDown(button, { key: 'Enter' });
+
+    it('swaps a tile with the monitor picked from its menu', () => {
+      renderEditing();
+      openSwapMenu(screen.getByTestId('montage-swap-1'));
+      expect(menuLabels()).toEqual(['Garage', 'Yard']);
+      fireEvent.click(screen.getByTestId('montage-swap-option-3'));
+      expect(swapTilesMock).toHaveBeenCalledWith('1', '3');
+      expect(navigateMock).not.toHaveBeenCalled();
+    });
+
+    it('leaves pinned tiles out of the menu and gives them no button', () => {
+      renderEditing(['2']);
+      expect(screen.queryByTestId('montage-swap-2')).not.toBeInTheDocument();
+      openSwapMenu(screen.getByTestId('montage-swap-1'));
+      expect(menuLabels()).toEqual(['Yard']);
+    });
+
+    it('names each server in All mode so two monitors of one name differ', () => {
+      allMode([{ id: 'profile-1', name: 'Home' }, { id: 'profile-2', name: 'Office' }]);
+      useScopedMonitorsMock.mockReturnValue({
+        monitors: [
+          { profileId: 'profile-1', profileName: 'Home', item: monitor('1', 'Front Door') },
+          { profileId: 'profile-2', profileName: 'Office', item: monitor('1', 'Front Door') },
+        ],
+        errors: [],
+        isLoading: false,
+        refetchProfile: vi.fn(),
+      });
+      render(<Montage />);
+      fireEvent.click(screen.getByTestId('montage-edit-toggle'));
+      const [firstButton] = screen.getAllByTestId(/^montage-swap-[^o]/);
+      openSwapMenu(firstButton);
+      expect(menuLabels()).toEqual(['Front DoorOffice']);
+    });
+
+    // Each server section is its own grid, so a swap across sections would
+    // only trade sizes, never places.
+    it('lists only the same server\'s monitors when grouped by server', () => {
+      allMode([{ id: 'profile-1', name: 'Home' }, { id: 'profile-2', name: 'Office' }], {
+        monitorsGroupByServer: true,
+      });
+      useScopedMonitorsMock.mockReturnValue({
+        monitors: [
+          { profileId: 'profile-1', profileName: 'Home', item: monitor('1', 'Front Door') },
+          { profileId: 'profile-1', profileName: 'Home', item: monitor('2', 'Garage') },
+          { profileId: 'profile-2', profileName: 'Office', item: monitor('3', 'Lobby Cam') },
+        ],
+        errors: [],
+        isLoading: false,
+        refetchProfile: vi.fn(),
+      });
+      render(<Montage />);
+      fireEvent.click(screen.getByTestId('montage-edit-toggle'));
+      openSwapMenu(screen.getByTestId('montage-swap-profile-1:1'));
+      expect(menuLabels()).toEqual(['GarageHome']);
+    });
+
+    it('shows no swap button outside edit mode', () => {
+      singleProfile();
+      useScopedMonitorsMock.mockReturnValue({
+        monitors: tiles.map((item) => ({ profileId: 'profile-1', profileName: 'Home', item })),
+        errors: [],
+        isLoading: false,
+        refetchProfile: vi.fn(),
+      });
+      render(<Montage />);
+      expect(screen.queryByTestId('montage-swap-1')).not.toBeInTheDocument();
+    });
+  });
+
   // Layout is a view preference, so All mode edits it against the ALL bucket
   // like every other view-level control - the toggle is live, not disabled
   // with an explanatory tooltip (refs #337).
@@ -512,13 +619,28 @@ describe('Montage Page', () => {
       });
     });
 
+    // refs #631: the Layout button is named after the template, the way it is
+    // named after a loaded saved layout.
+    it('applies a template and names the layout after it', () => {
+      renderAllMode();
+      fireEvent.click(screen.getByTestId('grid-template-stub'));
+      expect(applyTemplateMock).toHaveBeenCalledWith({ cols: 4 });
+      expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith(ALL_PROFILES_ID, 'ALL', {
+        activeLayoutName: 'Template 4',
+      });
+    });
+
     it('persists a saved layout', () => {
       renderAllMode();
       fireEvent.click(screen.getByTestId('grid-save-stub'));
       expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith(
         ALL_PROFILES_ID,
         'ALL',
-        expect.objectContaining({ activeLayoutName: 'Wall' })
+        expect.objectContaining({
+          activeLayoutName: 'Wall',
+          // The size its heights were made for, so it loads at any width.
+          savedLayouts: [expect.objectContaining({ name: 'Wall', sizedAt: { width: 800, headerPx: 32 } })],
+        })
       );
     });
 

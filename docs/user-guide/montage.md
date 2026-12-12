@@ -17,7 +17,7 @@ On a computer, hovering a tile can open an enlarged live preview, the same one t
 ```{figure} ../_static/img/screens/montage/toolbar.jpg
 :align: center
 :width: 360px
-:alt: The Montage toolbar on a phone: group filter, column presets, Edit Layout, Fullscreen, Refresh and the more menu
+:alt: The Montage toolbar on a phone: group filter, Layout, Edit Layout, Fullscreen, Refresh and the more menu
 
 The Montage toolbar
 ```
@@ -25,7 +25,7 @@ The Montage toolbar
 The toolbar appears above the grid. You can hide or show it using the eye icon in the app header (desktop sidebar or mobile top bar). The toolbar contains:
 
 - **Group filter**: narrow the grid to cameras in a specific ZoneMinder group
-- **Column presets**: set the number of columns (1, 2, 3, 4, 6, 8) or apply a saved layout
+- **Layout**: set the number of columns (1 to 5, or **Custom**), apply or save a named layout, or start from a template (see [Templates](#templates))
 - **Fit**: choose whether feeds crop to fill each cell (Cover) or scale to fit without cropping (Fit)
 - **Refresh**: manually reload all feeds
 - **Edit Layout**: enter edit mode to drag and resize cells
@@ -58,6 +58,40 @@ from each profile's own, so rearranging the combined grid leaves each
 server's single-profile layout alone. Tiles are tracked per server, so two
 servers with a camera on the same ID keep separate cells.
 
+## Templates
+
+```{figure} ../_static/img/screens/montage/layout-menu.jpg
+:align: right
+:width: 240px
+:alt: The Layout menu open on a phone: a Columns section with the column counts and Custom, Save layout, then fourteen numbered template thumbnails
+
+The Layout menu
+```
+
+The **Layout** menu ends with fourteen templates, each shown as a
+numbered thumbnail of its shape: one or two large cells with smaller ones
+around them. Picking one rearranges the grid in that shape, and from then on
+it's an ordinary layout: you can drag, resize and swap tiles in [Edit
+Mode](#edit-mode), keep it with **Save Layout**, or pick a column count or
+another template later.
+
+Cameras fill the cells in the order the grid already shows them, large cell
+first. The template also sets the number of columns: template 1 is four
+columns wide, and its large cell takes three of them. The cells keep the
+template's shape, so a cell three rows tall is exactly as tall as three
+one-row cells beside it, and the shape holds when you resize the window or
+come back to the page later. A template row is as tall as a one-column tile
+of the camera shape most common in your montage, so a camera of another shape
+(or a big cell, which is rarely the shape of one camera) shows bars or is
+cropped inside its cell, depending on the feed setting in the ⋮ menu.
+
+After you pick a template, the **Layout** button shows its number, such as
+**T6** for template 6, until you pick a column count or load a saved layout.
+
+Cameras past the template's last cell go below it, one column each, and so
+do cameras added later. With fewer cameras than cells, the last cells stay
+empty and the tiles below move up into the gap.
+
 ## Edit Mode
 
 ```{figure} ../_static/img/screens/montage/edit.jpg
@@ -72,7 +106,8 @@ Tap **Edit Layout** to rearrange the grid:
 
 - **Drag** a feed cell to move it
 - **Resize** a cell by dragging its corner handles
-- **Fill Width**: stretch all cells to use the full grid width
+- **Fill window**: stretch all cells to use the full grid width
+- **Swap**: tap a cell's swap button and pick another monitor, and the two trade places (see below)
 - **Pin**: pin a cell to prevent it from being moved accidentally
 - **Save Layout**: save the current arrangement under a name so you can reload it later
 - **Scroll pad**: buttons on the right edge of the screen that move the grid
@@ -90,6 +125,12 @@ away when you tap **Done**.
 Outside edit mode you can call it up yourself: **Scroll buttons** in the ⋮ menu
 shows and hides it, and that choice is remembered for the server. It is worth
 turning on for a tablet, where a swipe lands on a tile rather than the page.
+
+To swap two cells, tap the swap button next to a cell's pin. It opens a
+list of the other monitors on the grid; pick one and the two cells trade
+places and sizes, so the layout keeps its shape. In All mode each entry also
+names its server, and with servers grouped the list holds only that
+server's monitors. A pinned cell has no swap button and isn't in the list.
 
 Tap **Done** to leave edit mode.
 

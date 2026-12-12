@@ -43,4 +43,13 @@ export default [
     },
     settleMs: 5000,
   },
+  {
+    name: 'layout-menu',
+    open: async (page, go) => {
+      await montage(page, go);
+      await page.getByTestId('montage-layout-trigger').click();
+    },
+    crop: (page) => page.getByRole('dialog'),
+    settleMs: 1000,
+  },
 ];

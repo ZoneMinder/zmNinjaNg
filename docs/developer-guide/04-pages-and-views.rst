@@ -340,7 +340,7 @@ disconnect and rebuild the ``ResizeObserver`` on every render.
 Inside the observer, the first non-zero measurement calls ``onWidthChange``
 immediately so the initial layout can be built. Later changes update
 ``currentWidthRef.current`` right away but debounce the callback by
-``GRID_LAYOUT.resizeDebounceMs`` (500 ms), so heights are recomputed once the
+``GRID_LAYOUT.resizeDebounceMs`` (500 ms), so the layout is re-fitted once the
 user stops dragging the window edge rather than on every intermediate frame.
 
 That callback reads store values and writes back to them, which can loop. To
@@ -371,8 +371,9 @@ writes back to them.
 Aspect-ratio height
 ~~~~~~~~~~~~~~~~~~~
 
-``calculateHeightUnits`` in ``useMontageGrid.ts`` converts a tile's pixel
-width into grid row units, so a 16:9 camera gets a 16:9 tile:
+``calculateHeightUnits`` in ``src/components/montage/hooks/tileHeights.ts``
+converts a tile's pixel width into grid row units, so a 16:9 camera gets a
+16:9 tile:
 
 .. code:: typescript
 
@@ -388,6 +389,24 @@ width into grid row units, so a 16:9 camera gets a 16:9 tile:
 lets the arithmetic land on an exact pixel height instead of quantizing to a
 row and leaving black bars.
 
+The paths that build a layout use this: a column preset
+(``buildDefaultLayout``), a newly added monitor's tile, a tile the user
+resizes (``handleResizeStop``), Fill window, and a stored layout with no
+recorded size. A window resize or a header change (fullscreen hides the
+header bar) does not rebuild heights. ``rescaleLayout`` in the same file
+re-fits the layout from the width and header it was last sized for
+(``lastCalcWidthRef`` and ``tileHeaderPxRef``): a tile whose height is its monitor's height at the old size gets
+its monitor's height at the new one, which keeps the column grid exactly as a
+rebuild would, and any other tile scales by the template row unit (see
+`Templates`_ below). Every tile's ``y`` scales by the same factor, so
+the order compaction works from is kept.
+
+Every layout the hook writes carries ``sizedAt``, the ``{ width, headerPx }``
+its heights were made for. The restore effect and ``handleLoadSavedLayout``
+pass a stored layout through ``fitStoredLayout``, which re-fits it from
+``sizedAt`` with ``rescaleLayout``, or rebuilds it from its monitors when
+``sizedAt`` is missing (layouts stored before it existed) or malformed.
+
 Saved layouts
 ~~~~~~~~~~~~~
 
@@ -398,12 +417,15 @@ active ``groupKey`` and hands back that group's ``bucket``.
 
 - **Save**: ``handleSaveLayout(name)`` in ``Montage.tsx`` appends to
   ``bucket.savedLayouts`` through the settings store action
-  ``updateMontageGroupLayout(profileId, groupKey, patch)``.
+  ``updateMontageGroupLayout(profileId, groupKey, patch)``, with the hook's
+  ``layoutSize()`` as the entry's ``sizedAt``.
 - **Load**: ``handleLoadLayout(saved)`` calls the hook's
-  ``handleLoadSavedLayout(layout, displayCols)``.
+  ``handleLoadSavedLayout(layout, displayCols, sizedAt)``.
 - **Delete**: ``handleDeleteLayout(index)``.
 - **Active name**: ``bucket.activeLayoutName`` tracks the currently loaded
-  saved layout, cleared when the user switches to a preset column count.
+  saved layout or applied template, cleared when the user switches to
+  a preset column count. It holds translated text, so a template's name stays
+  in the language it was applied in.
 
 See :doc:`12-shared-services-and-components` for the group-scoped settings
 shape.
@@ -425,12 +447,56 @@ rebuilds the default layout for the stored ``gridCols`` and persists it,
 replacing the stale coordinates. The column-count setting is kept; a custom
 tile arrangement is rebuilt once.
 
-Toolbar toggle
-~~~~~~~~~~~~~~
+Templates
+~~~~~~~~~
 
-An eye-toggle button shows and hides the toolbar (group filter, grid
-controls, fit selector, refresh, edit, fullscreen). Stored per profile in
-``settings.montageShowToolbar``. i18n key: ``montage.toggle_toolbar``.
+A template (refs #631) is a starting layout for the grid above, not a
+mode. ``TEMPLATES`` in ``src/components/montage/templates.ts`` lists each
+one's ``cols``, ``rows`` and ``cells`` in template units, big cells first,
+and ``TemplateIcon`` draws the same cells as the Layout menu's thumbnails.
+
+Picking one in ``GridLayoutControls`` calls ``applyTemplate(config)`` on
+``useMontageGrid``, through ``handleApplyTemplate`` in ``Montage.tsx``, which
+also sets ``activeLayoutName`` to the template's short name ("T6"). The hook
+gives the grid ``config.cols`` display columns, so a template unit is
+``COL_SUBDIVISION`` grid columns wide. ``templateItems`` places the first
+monitors in the cells, in montage order, with ``y`` and ``h`` in whole row
+units. The row unit comes from ``templateRowUnits`` in ``tileHeights.ts``: the
+height of a one-column tile of the aspect most common among the montage's
+monitors, the first monitor's on a tie. A three-row cell is therefore exactly
+three one-row tiles tall, and a video of another shape letterboxes or crops
+by the Fit setting. Heights are not taken from the monitors, because a big
+cell is a box (6x3 is 2:1) that no single monitor matches, and the column
+beside it would end at a different height.
+
+Monitors past the last cell come from ``buildDefaultLayout``, shifted below
+the template's bottom row. The hook persists ``gridCols`` and
+``workingLayout`` like ``handleApplyGridLayout`` does. From then on the
+layout is like any other; it keeps its shape through a resize because
+``rescaleLayout`` scales a tile that isn't at its monitor's height by the
+ratio of the new row unit to the old one, which keeps every cell a whole
+number of row units. The row unit is taken over all the montage's monitors,
+not only the placed ones, so a resize can work it out again without knowing
+which tiles came from the template.
+
+Edit mode's swap button is ``TileSwapMenu``
+(`src/components/montage/TileSwapMenu.tsx
+<https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/src/components/montage/TileSwapMenu.tsx>`__),
+which ``MontageGridSections`` renders on every unpinned tile outside
+fullscreen. Its menu lists the other unpinned tiles in ``cappedMonitors``,
+with the server name when an aggregate is current. With servers grouped,
+each section is its own grid, so the menu keeps to the tile's own server. A
+pick calls
+``swapTiles(aId, bId)`` on the hook. The button carries ``no-drag``, the grid's ``draggableCancel``
+class, because in edit mode react-grid-layout starts a drag on any other
+press on a tile. The menu renders in a portal, but React bubbles its events
+through the component tree rather than the DOM, so its clicks still reach the
+tile's ``onClick``; the menu content stops them. ``swapTiles`` swaps the
+whole ``x``, ``y``, ``w`` and ``h`` and persists like a drag, so a swap keeps
+any layout's shape. It refuses pinned tiles. Because a press on a tile is a
+drag even when nothing moves, ``handleDragStop`` returns early when the tile
+ends where it started; otherwise every press would write the grid's
+compacted layout over the stored one.
 
 Keeping aggregation affordable
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

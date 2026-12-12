@@ -953,7 +953,7 @@
     "fit_scale_down": "Riduci",
     "edit_layout": "Modifica",
     "done_editing": "Fine",
-    "fill_width": "Riempi larghezza",
+    "fill_width": "Riempi finestra",
     "pin_monitor": "Fissa: blocca posizione",
     "unpin_monitor": "Sblocca: consenti movimento",
     "insomnia_enabled": "Lo schermo resterà attivo",
@@ -975,7 +975,12 @@
     "menu_refresh": "Aggiorna",
     "menu_show_monitors": "Mostra monitor",
     "tile_error": "Riquadro non riuscito",
-    "alarm_status": "Allarme su {{monitor}}"
+    "alarm_status": "Allarme su {{monitor}}",
+    "templates": "Modelli",
+    "columns_section": "Colonne",
+    "template_number": "Modello {{number}}",
+    "template_short": "M{{number}}",
+    "swap_with": "Scambia con…"
   },
   "notification_history": {
     "title": "Notifiche",

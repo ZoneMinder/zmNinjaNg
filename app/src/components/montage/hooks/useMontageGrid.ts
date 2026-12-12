@@ -9,13 +9,14 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { toast } from 'sonner';
 import { useTranslation } from 'react-i18next';
-import { GRID_LAYOUT, MONTAGE_GRID } from '../../../lib/zmninja-ng-constants';
+import { MONTAGE_GRID } from '../../../lib/zmninja-ng-constants';
 import { useSettingsStore, DEFAULT_MONTAGE_GROUP_LAYOUT } from '../../../stores/settings';
-import { getMonitorAspectRatio } from '../../../lib/monitor/monitor-rotation';
 import { monitorCacheKey } from '../../../stores/monitors';
 import type { Layout } from 'react-grid-layout';
 import type { Monitor, MonitorData, ProfileId } from '../../../api/types';
-import type { ProfileSettings } from '../../../stores/settings';
+import type { MontageGroupLayout, MontageLayoutSize, ProfileSettings } from '../../../stores/settings';
+import { templateItems, type TemplateConfig } from '../templates';
+import { calculateHeightUnits, isLayoutSize, rescaleLayout, templateRowUnits } from './tileHeights';
 
 /** A montage tile's monitor data, plus its owning profile in All mode
  *  (undefined in single mode, where the tile id degrades to the bare
@@ -42,46 +43,6 @@ export const COL_SUBDIVISION = MONTAGE_GRID.colSubdivision;
  */
 export const internalColsForCols = (displayCols: number): number =>
   Math.max(1, Math.round(displayCols)) * COL_SUBDIVISION;
-
-const parseAspectRatioValue = (monitor: Monitor): number => {
-  const ratio = getMonitorAspectRatio(monitor.Width, monitor.Height, monitor.Orientation);
-
-  if (!ratio) return 9 / 16;
-
-  const match = ratio.match(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/);
-  if (!match) return 9 / 16;
-
-  const width = Number(match[1]);
-  const height = Number(match[2]);
-
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
-    return 9 / 16;
-  }
-
-  return height / width;
-};
-
-const calculateHeightUnits = (
-  monitorMap: Map<string, Monitor>,
-  monitorId: string,
-  widthUnits: number,
-  gridWidth: number,
-  margin: number,
-  internalCols: number,
-  headerPx: number
-): number => {
-  const monitor = monitorMap.get(monitorId);
-  if (!monitor) return 200;
-
-  const aspectRatio = parseAspectRatioValue(monitor);
-  const columnWidth = (gridWidth - margin * (internalCols - 1)) / internalCols;
-  const itemWidth = columnWidth * widthUnits + margin * (widthUnits - 1);
-  const videoPx = itemWidth * aspectRatio;
-  const heightPx = videoPx + headerPx;
-  const unit = (heightPx + margin) / (GRID_LAYOUT.montageRowHeight + margin);
-
-  return Math.max(2, Math.ceil(unit));
-};
 
 /**
  * Detect layouts saved before the internal grid became proportional to the
@@ -138,7 +99,9 @@ interface UseMontageGridReturn {
   gridCols: number;
   currentWidthRef: React.MutableRefObject<number>;
   handleApplyGridLayout: (cols: number) => void;
-  handleLoadSavedLayout: (savedLayout: Layout[], displayCols: number) => void;
+  handleLoadSavedLayout: (savedLayout: Layout[], displayCols: number, sizedAt?: MontageLayoutSize) => void;
+  layoutSize: () => MontageLayoutSize;
+  applyTemplate: (config: TemplateConfig) => void;
   handleLayoutChange: (nextLayout: Layout[]) => void;
   handleResizeStop: (layout: Layout[], oldItem: Layout, newItem: Layout) => void;
   handleWidthChange: (width: number) => void;
@@ -146,6 +109,7 @@ interface UseMontageGridReturn {
   handleFillWidth: () => void;
   togglePinMonitor: (monitorId: string) => void;
   isMonitorPinned: (monitorId: string) => boolean;
+  swapTiles: (aId: string, bId: string) => void;
 }
 
 export function useMontageGrid({
@@ -157,7 +121,7 @@ export function useMontageGrid({
   tileHeaderPx = MONTAGE_GRID.cardHeaderHeightPx,
 }: UseMontageGridOptions): UseMontageGridReturn {
   const { t } = useTranslation();
-  const updateMontageGroupLayout = useSettingsStore(
+  const updateStoredLayout = useSettingsStore(
     (state) => state.updateMontageGroupLayout
   );
 
@@ -193,6 +157,19 @@ export function useMontageGrid({
   useEffect(() => { groupKeyRef.current = groupKey; }, [groupKey]);
 
   const tileHeaderPxRef = useRef(tileHeaderPx);
+
+  // The size the in-memory layout's heights are for. Every layout write
+  // records it, so a later load can scale the stored layout to the size it
+  // opens at instead of rebuilding its heights (refs #631).
+  const layoutSize = useCallback(
+    (): MontageLayoutSize => ({ width: lastCalcWidthRef.current, headerPx: tileHeaderPxRef.current }),
+    []
+  );
+  const updateMontageGroupLayout = useCallback(
+    (profileId: ProfileId, key: string, patch: Partial<MontageGroupLayout>) =>
+      updateStoredLayout(profileId, key, { ...patch, sizedAt: layoutSize() }),
+    [updateStoredLayout, layoutSize]
+  );
 
   const monitorMap = useMemo(() => {
     return new Map(monitors.map((item) => [tileIdFor(item), item.Monitor]));
@@ -239,15 +216,30 @@ export function useMontageGrid({
     [] // Uses ref, stable identity
   );
 
-  // Recalculate heights when the in-flow header allowance changes (fullscreen
+  // A stored layout sized for a known size scales to the current one; one
+  // stored without a size is rebuilt from its cameras.
+  const fitStoredLayout = useCallback(
+    (stored: Layout[], size: unknown, cols: number): Layout[] =>
+      isLayoutSize(size)
+        ? rescaleLayout(stored, monitorMapRef.current, internalColsForCols(cols), size, layoutSize())
+        : recalcHeights(stored, currentWidthRef.current, cols),
+    [recalcHeights, layoutSize]
+  );
+
+  // Re-fit the layout when the in-flow header allowance changes (fullscreen
   // toggle), same as a width change: the ref updates first so every later
   // recalc path uses the new value.
   useEffect(() => {
-    if (tileHeaderPxRef.current === tileHeaderPx) return;
+    const from = tileHeaderPxRef.current;
+    if (from === tileHeaderPx) return;
     tileHeaderPxRef.current = tileHeaderPx;
-    if (currentWidthRef.current === 0) return;
-    setLayout((prev) => recalcHeights(prev, currentWidthRef.current, displayColsRef.current));
-  }, [tileHeaderPx, recalcHeights]);
+    const width = currentWidthRef.current;
+    if (width === 0) return;
+    setLayout((prev) => rescaleLayout(
+      prev, monitorMapRef.current, internalColsForCols(displayColsRef.current),
+      { width, headerPx: from }, { width, headerPx: tileHeaderPx }
+    ));
+  }, [tileHeaderPx]);
 
   // Update displayCols when profile changes (external change only)
   useEffect(() => {
@@ -267,8 +259,9 @@ export function useMontageGrid({
       return;
     }
 
-    const stored = settingsRef.current.montageByGroup?.[groupKeyRef.current]?.workingLayout;
-    let nextLayout: Layout[];
+    const bucket = settingsRef.current.montageByGroup?.[groupKeyRef.current];
+    const stored = bucket?.workingLayout;
+    let normalized: Layout[];
     // Layouts saved on the old fixed 12-column grid are rebuilt once: their
     // arrangement can encode the wrong column count (issue #220), so the
     // rebuilt layout is persisted to replace the stale coordinates.
@@ -280,12 +273,11 @@ export function useMontageGrid({
       const presentIds = new Set(filtered.map((item) => item.i));
       const missing = monitors.filter((item) => !presentIds.has(tileIdFor(item)));
       const defaults = buildDefaultLayout(missing, displayCols, currentWidthRef.current);
-      nextLayout = [...filtered, ...defaults];
+      normalized = [...fitStoredLayout(filtered, bucket?.sizedAt, displayCols), ...defaults];
     } else {
-      nextLayout = buildDefaultLayout(monitors, displayCols, currentWidthRef.current);
+      normalized = buildDefaultLayout(monitors, displayCols, currentWidthRef.current);
     }
 
-    const normalized = recalcHeights(nextLayout, currentWidthRef.current, displayCols);
     setLayout((prev) => (areLayoutsEqual(prev, normalized) ? prev : normalized));
     if (legacy && profileIdRef.current) {
       updateMontageGroupLayout(profileIdRef.current, groupKeyRef.current, {
@@ -338,12 +330,12 @@ export function useMontageGrid({
   );
 
   const handleLoadSavedLayout = useCallback(
-    (savedLayout: Layout[], cols: number) => {
+    (savedLayout: Layout[], cols: number, sizedAt?: MontageLayoutSize) => {
       const profileId = profileIdRef.current;
       if (!profileId) return;
 
       skipRestoreRef.current = true;
-      const normalized = recalcHeights(savedLayout, currentWidthRef.current, cols);
+      const normalized = fitStoredLayout(savedLayout, sizedAt, cols);
       setDisplayCols(cols);
       setLayout(normalized);
 
@@ -352,7 +344,41 @@ export function useMontageGrid({
         workingLayout: normalized,
       });
     },
-    [updateMontageGroupLayout, recalcHeights]
+    [updateMontageGroupLayout, fitStoredLayout]
+  );
+
+  // A template is only a starting layout (refs #631): monitors take its
+  // cells in montage order, one template column being one display column, and
+  // the result is an ordinary free-form layout from then on. Cells are sized
+  // from the template, not from their cameras, so the shape holds.
+  const applyTemplate = useCallback(
+    (config: TemplateConfig) => {
+      const profileId = profileIdRef.current;
+      if (!profileId) return;
+
+      const width = currentWidthRef.current;
+      const placed = monitors.slice(0, config.cells.length);
+      const rowUnit = templateRowUnits(
+        monitorMapRef.current, width, internalColsForCols(config.cols), tileHeaderPxRef.current
+      );
+      const cells = templateItems(config, placed.map(tileIdFor), COL_SUBDIVISION, rowUnit)
+        .map((item) => ({ ...item, minW: 1, minH: 50 }));
+      const below = config.rows * rowUnit;
+      const extra = buildDefaultLayout(monitors.slice(config.cells.length), config.cols, width)
+        .map((item) => ({ ...item, y: item.y + below }));
+      const nextLayout = [...cells, ...extra];
+
+      // The restore effect runs only when the column count changes.
+      skipRestoreRef.current = config.cols !== displayColsRef.current;
+      setDisplayCols(config.cols);
+      setLayout(nextLayout);
+
+      updateMontageGroupLayout(profileId, groupKeyRef.current, {
+        gridCols: config.cols,
+        workingLayout: nextLayout,
+      });
+    },
+    [monitors, updateMontageGroupLayout, buildDefaultLayout]
   );
 
   const handleWidthChange = useCallback(
@@ -366,14 +392,19 @@ export function useMontageGrid({
         return;
       }
 
-      // Recalculate heights to match new column pixel widths so aspect
-      // ratios stay correct (especially for "Fit"/contain mode).
-      // Jiggle is prevented by handleLayoutChange being a no-op in
+      // Re-fit the layout to the new column pixel widths, scaling from the
+      // width it was last fitted to so repeated resizes don't compound
+      // rounding. Jiggle is prevented by handleLayoutChange being a no-op in
       // non-edit mode: RGL compaction won't trigger re-render loops.
+      const from = lastCalcWidthRef.current;
       lastCalcWidthRef.current = width;
-      setLayout((prev) => recalcHeights(prev, width, displayColsRef.current));
+      const headerPx = tileHeaderPxRef.current;
+      setLayout((prev) => rescaleLayout(
+        prev, monitorMapRef.current, internalColsForCols(displayColsRef.current),
+        { width: from, headerPx }, { width, headerPx }
+      ));
     },
-    [recalcHeights]
+    []
   );
 
   // onLayoutChange fires on EVERY re-render due to RGL compaction.
@@ -383,11 +414,14 @@ export function useMontageGrid({
     []
   );
 
-  // Save layout only when user finishes a drag
+  // Save layout only when user finishes a drag. A click on a tile in edit
+  // mode also starts and stops a drag, with RGL's compacted layout and the
+  // tile where it was; that is no move, so nothing is written.
   const handleDragStop = useCallback(
-    (nextLayout: Layout[]) => {
+    (nextLayout: Layout[], oldItem: Layout, newItem: Layout) => {
       const profileId = profileIdRef.current;
       if (!isEditModeRef.current || !profileId) return;
+      if (oldItem.x === newItem.x && oldItem.y === newItem.y) return;
       setLayout(nextLayout);
       updateMontageGroupLayout(profileId, groupKeyRef.current, {
         workingLayout: nextLayout,
@@ -476,12 +510,35 @@ export function useMontageGrid({
     return pinnedIds.has(monitorId);
   }, [pinnedIds]);
 
+  // The edit-mode swap menu (refs #631): two tiles trade whole rectangles,
+  // so the layout keeps its shape (a template's included), and the
+  // result persists like a drag. A pinned tile stays where it is.
+  const swapTiles = useCallback((aId: string, bId: string) => {
+    const profileId = profileIdRef.current;
+    if (!isEditModeRef.current || !profileId) return;
+    if (pinnedIds.has(aId) || pinnedIds.has(bId)) return;
+    setLayout((prev) => {
+      const a = prev.find((item) => item.i === aId);
+      const b = prev.find((item) => item.i === bId);
+      if (!a || !b || a === b) return prev;
+      const nextLayout = prev.map((item) => {
+        if (item.i === aId) return { ...item, x: b.x, y: b.y, w: b.w, h: b.h };
+        if (item.i === bId) return { ...item, x: a.x, y: a.y, w: a.w, h: a.h };
+        return item;
+      });
+      updateMontageGroupLayout(profileId, groupKeyRef.current, { workingLayout: nextLayout });
+      return nextLayout;
+    });
+  }, [pinnedIds, updateMontageGroupLayout]);
+
   return {
     layout,
     gridCols: displayCols,
     currentWidthRef,
     handleApplyGridLayout,
     handleLoadSavedLayout,
+    layoutSize,
+    applyTemplate,
     handleLayoutChange,
     handleDragStop,
     handleFillWidth,
@@ -489,5 +546,6 @@ export function useMontageGrid({
     handleWidthChange,
     togglePinMonitor,
     isMonitorPinned,
+    swapTiles,
   };
 }

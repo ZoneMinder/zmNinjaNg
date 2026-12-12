@@ -953,7 +953,7 @@
     "fit_scale_down": "کوچک‌کردن",
     "edit_layout": "ویرایش",
     "done_editing": "انجام شد",
-    "fill_width": "پر کردن",
+    "fill_width": "پر کردن پنجره",
     "pin_monitor": "سنجاق — قفل موقعیت",
     "unpin_monitor": "برداشتن سنجاق — اجازه جابه‌جایی",
     "insomnia_enabled": "صفحه بیدار می‌ماند",
@@ -975,7 +975,12 @@
     "menu_refresh": "بروزرسانی",
     "menu_show_monitors": "نمایش مانیتورها",
     "tile_error": "کاشی ناموفق",
-    "alarm_status": "آلارم روی {{monitor}}"
+    "alarm_status": "آلارم روی {{monitor}}",
+    "templates": "قالب‌ها",
+    "columns_section": "ستون‌ها",
+    "template_number": "قالب {{number}}",
+    "template_short": "ق{{number}}",
+    "swap_with": "جابه‌جایی با…"
   },
   "notification_history": {
     "title": "اعلان‌ها",

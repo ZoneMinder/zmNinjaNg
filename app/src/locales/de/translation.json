@@ -952,7 +952,7 @@
     "fit_scale_down": "Verkleinern",
     "edit_layout": "Bearb.",
     "done_editing": "Fertig",
-    "fill_width": "Füllen",
+    "fill_width": "Fenster füllen",
     "pin_monitor": "Anheften — sperren",
     "unpin_monitor": "Lösen — bewegen",
     "insomnia_enabled": "Bildschirm bleibt wach",
@@ -975,7 +975,12 @@
     "menu_refresh": "Aktualisieren",
     "menu_show_monitors": "Monitore",
     "tile_error": "Kachelfehler",
-    "alarm_status": "Alarm bei {{monitor}}"
+    "alarm_status": "Alarm bei {{monitor}}",
+    "templates": "Vorlagen",
+    "columns_section": "Spalten",
+    "template_number": "Vorlage {{number}}",
+    "template_short": "V{{number}}",
+    "swap_with": "Tauschen mit…"
   },
   "notification_history": {
     "title": "Benachrichtigungen",

@@ -11,13 +11,13 @@ import { useScopedMonitors } from '../hooks/useScopedMonitors';
 import { useMonitorNewEvents, useScopedMonitorNewEvents, scopedMonitorEventKey } from '../hooks/useMonitorNewEvents';
 import { useAuthSlice } from '../stores/auth';
 import { useProfileStore } from '../stores/profile';
-import { useSettingsStore } from '../stores/settings';
+import { useSettingsStore, type MontageSavedLayout } from '../stores/settings';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTvKeyHandler } from '../hooks/useTvKeyHandler';
 import { useTvMode } from '../hooks/useTvMode';
 import { Button } from '../components/ui/button';
-import { Video, Maximize, Pencil, ArrowLeftRight, Layers } from 'lucide-react';
+import { Video, Maximize, Pencil, RulerDimensionLine, Layers } from 'lucide-react';
 import { RefreshButton } from '../components/common/RefreshButton';
 import { ErrorBanner } from '../components/ui/query-state';
 import { ZmsProbeBanner } from '../components/monitors/ZmsProbeBanner';
@@ -41,7 +41,7 @@ import { useTranslation } from 'react-i18next';
 import { usePinchZoom } from '../hooks/usePinchZoom';
 import { useInsomnia } from '../hooks/useInsomnia';
 import { NotificationBadge } from '../components/NotificationBadge';
-import type { Layout } from 'react-grid-layout';
+import type { TemplateConfig } from '../components/montage/templates';
 import type { Profile, MonitorData, ProfileId } from '../api/types';
 
 // Extracted hooks and components
@@ -302,6 +302,8 @@ export default function Montage() {
     currentWidthRef,
     handleApplyGridLayout,
     handleLoadSavedLayout,
+    layoutSize,
+    applyTemplate,
     handleLayoutChange,
     handleDragStop,
     handleFillWidth,
@@ -309,6 +311,7 @@ export default function Montage() {
     handleWidthChange,
     togglePinMonitor,
     isMonitorPinned,
+    swapTiles,
   } = useMontageGrid({
     monitors: cappedMonitors,
     profileId: currentProfileId,
@@ -464,6 +467,13 @@ export default function Montage() {
     updateGroupLayout({ activeLayoutName: null });
   };
 
+  // The Layout button reads "T6" (template 6) until another layout replaces it,
+  // stored as translated text like a saved layout's name (refs #631).
+  const handleApplyTemplate = (config: TemplateConfig, name: string) => {
+    applyTemplate(config);
+    updateGroupLayout({ activeLayoutName: name });
+  };
+
   const handleFeedFitChange = (value: string) => {
     if (!currentProfileId) return;
     updateSettings(currentProfileId, {
@@ -473,15 +483,15 @@ export default function Montage() {
 
   // Saved layout handlers
   const handleSaveLayout = (name: string) => {
-    const entry = { name, layout: [...layout], displayCols: gridCols };
+    const entry = { name, layout: [...layout], displayCols: gridCols, sizedAt: layoutSize() };
     updateGroupLayout({
       savedLayouts: [...bucket.savedLayouts, entry],
       activeLayoutName: name,
     });
   };
 
-  const handleLoadLayout = (saved: { name: string; layout: Layout[]; displayCols: number }) => {
-    handleLoadSavedLayout(saved.layout, saved.displayCols);
+  const handleLoadLayout = (saved: MontageSavedLayout) => {
+    handleLoadSavedLayout(saved.layout, saved.displayCols, saved.sizedAt);
     updateGroupLayout({ activeLayoutName: saved.name });
   };
 
@@ -632,6 +642,7 @@ export default function Montage() {
                 onSaveLayout={handleSaveLayout}
                 onLoadLayout={handleLoadLayout}
                 onDeleteLayout={handleDeleteLayout}
+                onApplyTemplate={handleApplyTemplate}
               />
               <Button
                 onClick={handleEditModeToggle}
@@ -653,11 +664,11 @@ export default function Montage() {
                   variant="outline"
                   size="icon"
                   className="h-8 w-8 sm:h-9 sm:w-9"
-                  title={t('montage.fill_width', 'Fill Width')}
-                  aria-label={t('montage.fill_width', 'Fill Width')}
+                  title={t('montage.fill_width', 'Fill window')}
+                  aria-label={t('montage.fill_width', 'Fill window')}
                   data-testid="montage-fill-width"
                 >
-                  <ArrowLeftRight className="h-4 w-4" />
+                  <RulerDimensionLine className="h-4 w-4" />
                 </Button>
               )}
               <Button
@@ -764,6 +775,7 @@ export default function Montage() {
             accessToken={accessToken}
             isMonitorPinned={isMonitorPinned}
             onPinToggle={togglePinMonitor}
+            onSwapTiles={swapTiles}
             resolveOwnerProfile={resolveOwnerProfile}
             resolveNewEventCount={resolveNewEventCount}
             resolveNewestEventAt={resolveNewestEventAt}

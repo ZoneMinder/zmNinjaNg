@@ -5,6 +5,7 @@ import { COL_SUBDIVISION, isLegacyLayout, useMontageGrid } from '../useMontageGr
 import { useSettingsStore } from '../../../../stores/settings';
 import type { MonitorData } from '../../../../api/types';
 import { asProfileId, ALL_PROFILES_ID } from '../../../../api/types';
+import { TEMPLATES } from '../../templates';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -518,5 +519,316 @@ describe('All mode: editing persists into the ALL bucket', () => {
 
     const maxRight = Math.max(...(storedLayout() ?? []).map((i) => i.x + i.w));
     expect(maxRight).toBe(2 * COL_SUBDIVISION);
+  });
+});
+
+// refs #631: a template is a starting layout for the free-form grid.
+// Monitors take its cells in montage order, the big cell first.
+describe('applyTemplate', () => {
+  const profileId = 'template-profile';
+  const t1 = TEMPLATES.t1;
+
+  const renderWith = (count: number) => {
+    useSettingsStore.setState({ profileSettings: {} });
+    useSettingsStore.getState().updateMontageGroupLayout(profileId, 'A', { gridCols: 2, workingLayout: [] });
+    const monitors = Array.from({ length: count }, (_, i) => makeMonitor(`${i + 1}`));
+    type HookProps = Parameters<typeof useMontageGrid>[0];
+    const { result } = renderHook(
+      (props: HookProps) => useMontageGrid(props),
+      {
+        initialProps: {
+          monitors,
+          profileId: asProfileId(profileId),
+          settings: useSettingsStore.getState().getProfileSettings(profileId),
+          isEditMode: false,
+          groupKey: 'A',
+        },
+      }
+    );
+    act(() => { result.current.handleWidthChange(1200); });
+    act(() => { result.current.applyTemplate(t1); });
+    return result;
+  };
+
+  const stored = () => useSettingsStore.getState().getProfileSettings(profileId).montageByGroup.A;
+
+  it('lays eight monitors out in the template cells and persists it', () => {
+    const result = renderWith(8);
+    const items = result.current.layout;
+    const S = COL_SUBDIVISION;
+    const small = items[1].h;
+
+    expect(result.current.gridCols).toBe(t1.cols);
+    expect(items.map(({ i, x, y, w }) => ({ i, x, y, w }))).toEqual(
+      t1.cells.map((cell, index) => ({ i: `${index + 1}`, x: cell.x * S, y: cell.y * small, w: cell.w * S }))
+    );
+    // The big cell is three template rows, so exactly three small tiles tall.
+    expect(items[0].h).toBe(3 * small);
+    expect(stored().gridCols).toBe(t1.cols);
+    expect(stored().workingLayout).toEqual(items);
+  });
+
+  it('puts monitors beyond the template below it, one column each', () => {
+    const items = renderWith(10).current.layout;
+    const bottom = Math.max(...items.slice(0, 8).map((item) => item.y + item.h));
+    const extra = items.slice(8);
+
+    expect(extra.map(({ i, x, w }) => ({ i, x, w }))).toEqual([
+      { i: '9', x: 0, w: COL_SUBDIVISION },
+      { i: '10', x: COL_SUBDIVISION, w: COL_SUBDIVISION },
+    ]);
+    extra.forEach((item) => expect(item.y).toBeGreaterThanOrEqual(bottom));
+  });
+
+  it('fills cells in order when there are fewer monitors than cells', () => {
+    const items = renderWith(3).current.layout;
+    expect(items.map(({ i, x, w }) => ({ i, x, w }))).toEqual([
+      { i: '1', x: 0, w: 3 * COL_SUBDIVISION },
+      { i: '2', x: 3 * COL_SUBDIVISION, w: COL_SUBDIVISION },
+      { i: '3', x: 3 * COL_SUBDIVISION, w: COL_SUBDIVISION },
+    ]);
+  });
+});
+
+// A window resize scales the layout it has rather than rebuilding it; tiles
+// sized from their camera must still come out at their camera's height.
+describe('resizing a column layout', () => {
+  const profileId = 'resize-profile';
+  const S = COL_SUBDIVISION;
+  const stored: Layout[] = [
+    { i: '1', x: 0, y: 0, w: 2 * S, h: 10 },
+    { i: '2', x: 2 * S, y: 0, w: S, h: 10 },
+    { i: '3', x: 0, y: 10, w: S, h: 10 },
+    { i: '4', x: S, y: 10, w: 2 * S, h: 10 },
+  ];
+  const monitors = [makeMonitor('1'), makeMonitor('2', 'ROTATE_90'), makeMonitor('3'), makeMonitor('4', 'ROTATE_270')];
+
+  // A hook that first measures `width` builds every height from the camera.
+  const renderAt = (width: number) => {
+    useSettingsStore.setState({ profileSettings: {} });
+    useSettingsStore.getState().updateMontageGroupLayout(profileId, 'A', { gridCols: 3, workingLayout: stored });
+    type HookProps = Parameters<typeof useMontageGrid>[0];
+    const { result } = renderHook((props: HookProps) => useMontageGrid(props), {
+      initialProps: {
+        monitors,
+        profileId: asProfileId(profileId),
+        settings: useSettingsStore.getState().getProfileSettings(profileId),
+        isEditMode: false,
+        groupKey: 'A',
+      },
+    });
+    act(() => { result.current.handleWidthChange(width); });
+    return result;
+  };
+  const heights = (items: Layout[]) => items.map(({ i, h }) => ({ i, h }));
+
+  it('matches the camera heights at every width, there and back', () => {
+    const result = renderAt(1200);
+    for (const width of [900, 1437, 700, 1919, 1200]) {
+      act(() => { result.current.handleWidthChange(width); });
+      expect(heights(result.current.layout)).toEqual(heights(renderAt(width).current.layout));
+    }
+  });
+});
+
+// refs #631: a template's cells are sized from the template, one row
+// unit per template row, so the cells line up whatever the cameras' aspect.
+describe('template shape', () => {
+  const profileId = 'template-shape-profile';
+  type HookProps = Parameters<typeof useMontageGrid>[0];
+
+  // Every third camera is rotated, so a cell's height cannot come from its camera.
+  const orientations = (count: number) =>
+    Array.from({ length: count }, (_, i) => (i % 3 === 2 ? 'ROTATE_90' : 'ROTATE_0'));
+
+  const renderTemplate = (id: string, count: number | string[], width = 1200) => {
+    useSettingsStore.setState({ profileSettings: {} });
+    useSettingsStore.getState().updateMontageGroupLayout(profileId, 'A', { gridCols: 2, workingLayout: [] });
+    const monitors = (typeof count === 'number' ? orientations(count) : count)
+      .map((orientation, i) => makeMonitor(`${i + 1}`, orientation));
+    const props: HookProps = {
+      monitors,
+      profileId: asProfileId(profileId),
+      settings: useSettingsStore.getState().getProfileSettings(profileId),
+      isEditMode: false,
+      groupKey: 'A',
+    };
+    const hook = renderHook((p: HookProps) => useMontageGrid(p), { initialProps: props });
+    act(() => { hook.result.current.handleWidthChange(width); });
+    act(() => { hook.result.current.applyTemplate(TEMPLATES[id]); });
+    return { ...hook, props };
+  };
+
+  // Each cell's top and height are whole multiples of one row unit: the
+  // height of the template's first 1x1 cell.
+  const expectTemplateShape = (id: string, items: Layout[]) => {
+    const { cells } = TEMPLATES[id];
+    const unit = items[cells.findIndex((cell) => cell.h === 1)].h;
+    expect(items.slice(0, cells.length).map(({ y, h }) => ({ y, h })))
+      .toEqual(cells.map((cell) => ({ y: cell.y * unit, h: cell.h * unit })));
+  };
+
+  it('lines the t6 right column and bottom row up with the big cell', () => {
+    const { result } = renderTemplate('t6', 12);
+    const [big, , , right2, right3, bottom0] = result.current.layout;
+
+    expect(big.y + big.h).toBe(bottom0.y);
+    expect(right2.y + right2.h).toBe(right3.y);
+    expect(right3.y).toBe(bottom0.y);
+    expectTemplateShape('t6', result.current.layout);
+  });
+
+  it('keeps the t6 shape through a narrower window and back, without drift', () => {
+    const { result } = renderTemplate('t6', 12);
+    const applied = result.current.layout;
+
+    for (const width of [800, 1437, 633, 1200]) {
+      act(() => { result.current.handleWidthChange(width); });
+      expectTemplateShape('t6', result.current.layout);
+    }
+    expect(result.current.layout).toEqual(applied);
+  });
+
+  it('keeps the t6 shape when the tile header goes away in fullscreen', () => {
+    const { result, rerender, props } = renderTemplate('t6', 12);
+    rerender({ ...props, tileHeaderPx: 0 });
+    expectTemplateShape('t6', result.current.layout);
+  });
+
+  it('keeps the t6 shape when the page opens again at another width', () => {
+    const { result, props } = renderTemplate('t6', 12);
+    act(() => { result.current.handleWidthChange(900); });
+    const settings = useSettingsStore.getState().getProfileSettings(profileId);
+
+    const reopened = renderHook((p: HookProps) => useMontageGrid(p), { initialProps: { ...props, settings } });
+    act(() => { reopened.result.current.handleWidthChange(900); });
+
+    expectTemplateShape('t6', reopened.result.current.layout);
+    expect(reopened.result.current.layout).toEqual(result.current.layout);
+  });
+
+  it('keeps the t6 shape when a saved copy loads at another width', () => {
+    const { result } = renderTemplate('t6', 12);
+    const saved = { layout: result.current.layout, size: result.current.layoutSize() };
+    act(() => { result.current.handleApplyGridLayout(2); });
+    act(() => { result.current.handleWidthChange(900); });
+
+    act(() => { result.current.handleLoadSavedLayout(saved.layout, TEMPLATES.t6.cols, saved.size); });
+    expectTemplateShape('t6', result.current.layout);
+  });
+
+  it.each(['t1', 't11', 't14'])('sizes every %s cell from the template', (id) => {
+    const { result } = renderTemplate(id, 20);
+    expectTemplateShape(id, result.current.layout);
+  });
+
+  // t1 at 1200px is four 300px columns: a 16:9 one-column tile is
+  // 300 * 9/16 + 32 -> 201 rows, a rotated one 300 * 16/9 + 32 -> 566.
+  it.each([
+    [['ROTATE_0', 'ROTATE_90', 'ROTATE_90'], 566],
+    [['ROTATE_90', 'ROTATE_0'], 566],
+    [['ROTATE_0', 'ROTATE_90'], 201],
+  ])('takes the row unit from the most common aspect, first camera on a tie (%j)', (cameras, unit) => {
+    const { result } = renderTemplate('t1', cameras);
+    expect(result.current.layout[1].h).toBe(unit);
+  });
+});
+
+// refs #631: the edit-mode swap menu trades two tiles' rectangles.
+describe('swapTiles', () => {
+  const profileId = 'swap-profile';
+  // Tile 2 is rotated, so it is taller than tile 1 at the same width.
+  const monitors = [makeMonitor('1'), makeMonitor('2', 'ROTATE_90'), makeMonitor('3')];
+
+  const renderSwap = (isEditMode = true) => {
+    useSettingsStore.setState({ profileSettings: {} });
+    useSettingsStore.getState().updateMontageGroupLayout(profileId, 'A', {
+      gridCols: 3,
+      workingLayout: [
+        { i: '1', x: 0, y: 0, w: 2 * COL_SUBDIVISION, h: 10 },
+        { i: '2', x: 2 * COL_SUBDIVISION, y: 0, w: COL_SUBDIVISION, h: 10 },
+        { i: '3', x: 0, y: 400, w: COL_SUBDIVISION, h: 10 },
+      ],
+    });
+    type HookProps = Parameters<typeof useMontageGrid>[0];
+    const { result } = renderHook(
+      (props: HookProps) => useMontageGrid(props),
+      {
+        initialProps: {
+          monitors,
+          profileId: asProfileId(profileId),
+          settings: useSettingsStore.getState().getProfileSettings(profileId),
+          isEditMode,
+          groupKey: 'A',
+        },
+      }
+    );
+    act(() => { result.current.handleWidthChange(1200); });
+    return result;
+  };
+
+  const storedLayout = () =>
+    useSettingsStore.getState().getProfileSettings(profileId).montageByGroup.A.workingLayout;
+  const rect = (item: Layout) => ({ x: item.x, y: item.y, w: item.w, h: item.h });
+
+  it('trades the two tiles whole rectangles, so the layout keeps its shape, and persists', () => {
+    const result = renderSwap();
+    const [one, two] = result.current.layout;
+
+    act(() => { result.current.swapTiles('1', '2'); });
+    const byId = new Map(result.current.layout.map((item) => [item.i, item]));
+
+    expect(rect(byId.get('1')!)).toEqual(rect(two));
+    expect(rect(byId.get('2')!)).toEqual(rect(one));
+    expect(storedLayout()).toEqual(result.current.layout);
+  });
+
+  it('refuses to move a pinned tile', () => {
+    const result = renderSwap();
+    const before = result.current.layout;
+    act(() => { result.current.togglePinMonitor('2'); });
+    act(() => { result.current.swapTiles('1', '2'); });
+
+    expect(result.current.layout).toEqual(before);
+    expect(storedLayout()[0].h).toBe(10);
+  });
+
+  it('does nothing outside edit mode', () => {
+    const result = renderSwap(false);
+    const before = result.current.layout;
+    act(() => { result.current.swapTiles('1', '3'); });
+    expect(result.current.layout).toEqual(before);
+  });
+});
+
+// A click on a tile in edit mode starts and stops an RGL drag without moving
+// anything; that must not write RGL's compacted layout over the stored one.
+describe('handleDragStop without movement', () => {
+  it('persists nothing when the tile ends where it started', () => {
+    const profileId = 'click-profile';
+    const stored: Layout[] = [
+      { i: '1', x: 0, y: 0, w: COL_SUBDIVISION, h: 10 },
+      { i: '2', x: 0, y: 900, w: COL_SUBDIVISION, h: 10 },
+    ];
+    useSettingsStore.setState({ profileSettings: {} });
+    useSettingsStore.getState().updateMontageGroupLayout(profileId, 'A', { gridCols: 1, workingLayout: stored });
+    type HookProps = Parameters<typeof useMontageGrid>[0];
+    const { result } = renderHook(
+      (props: HookProps) => useMontageGrid(props),
+      {
+        initialProps: {
+          monitors: [makeMonitor('1'), makeMonitor('2')],
+          profileId: asProfileId(profileId),
+          settings: useSettingsStore.getState().getProfileSettings(profileId),
+          isEditMode: true,
+          groupKey: 'A',
+        },
+      }
+    );
+    const compacted = [stored[0], { ...stored[1], y: 10 }];
+
+    act(() => { result.current.handleDragStop(compacted, stored[0], stored[0]); });
+
+    expect(useSettingsStore.getState().getProfileSettings(profileId).montageByGroup.A.workingLayout).toEqual(stored);
   });
 });

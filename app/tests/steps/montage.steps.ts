@@ -382,3 +382,99 @@ Then('the info popover should show a resolution and the capture settings', async
   }
 });
 
+
+// --- Templates (in the Layout menu) ---
+
+When('I pick the montage template {string} from the layout menu', async ({ page }, templateId: string) => {
+  await page.getByTestId('montage-layout-trigger').click();
+  const option = page.getByTestId(`montage-template-option-${templateId}`);
+  await expect(option).toBeVisible({ timeout: testConfig.timeouts.element });
+  await option.click();
+  await expect(option).toBeHidden({ timeout: testConfig.timeouts.element });
+});
+
+// The tiles themselves, not the montage-monitor-media element inside each.
+const montageTiles = (page: Page) => page.locator('[role="button"][data-testid^="montage-monitor-"]');
+
+const tileWidths = (page: Page) =>
+  montageTiles(page).evaluateAll((tiles) =>
+    tiles.map((tile) => tile.getBoundingClientRect().width)
+  );
+
+// Template t1 gives the first monitor three of its four columns.
+Then('the first montage tile should be about {int} times as wide as the second', async ({ page }, ratio: number) => {
+  await expect
+    .poll(async () => {
+      const [first, second] = await tileWidths(page);
+      return Math.round((first / second) * 10) / 10;
+    }, { timeout: testConfig.timeouts.element })
+    .toBeCloseTo(ratio, 0);
+});
+
+// t6: a 6x3 big cell, a right column of four and a bottom row of six. Its
+// tiles come in cell order: big, right-0..3, bottom-0..5. The right column's
+// last tile must sit on the bottom row's line, and the big cell must end
+// there too; ragged heights leave the last tile floating above it.
+Then('the template t6 right column should end level with its bottom row', async ({ page }) => {
+  await expect
+    .poll(async () => {
+      const tops = await montageTiles(page).evaluateAll((tiles) =>
+        tiles.slice(0, 6).map((tile) => {
+          const box = tile.getBoundingClientRect();
+          return { top: box.top, bottom: box.bottom };
+        })
+      );
+      expect(tops.length, 'needs six monitors to fill big, right column and a bottom tile').toBe(6);
+      const [big, , , , right3, bottom0] = tops;
+      return Math.max(Math.abs(right3.top - bottom0.top), Math.abs(big.bottom - bottom0.top));
+    }, { timeout: testConfig.timeouts.element })
+    .toBeLessThanOrEqual(3);
+});
+
+Then('the montage layout button should read {string}', async ({ page }, label: string) => {
+  await expect(page.getByTestId('montage-layout-trigger')).toContainText(label, {
+    timeout: testConfig.timeouts.element,
+  });
+});
+
+Then('the layout menu should offer Save layout', async ({ page }) => {
+  await page.getByTestId('montage-layout-trigger').click();
+  const save = page.getByTestId('montage-save-layout-menu-trigger');
+  await expect(save).toBeVisible({ timeout: testConfig.timeouts.element });
+  await page.keyboard.press('Escape');
+  await expect(save).toBeHidden({ timeout: testConfig.timeouts.element });
+});
+
+// --- Swap menu (edit mode) ---
+
+type TileBox = { id: string; x: number; y: number; width: number };
+let tilesBeforeSwap: TileBox[] = [];
+
+const readTileBoxes = (page: Page): Promise<TileBox[]> =>
+  montageTiles(page).evaluateAll((tiles) =>
+    tiles.map((tile) => {
+      const box = tile.getBoundingClientRect();
+      return { id: tile.getAttribute('data-testid') ?? '', x: box.x, y: box.y, width: box.width };
+    })
+  );
+
+When('I swap the first montage tile with the second from its swap menu', async ({ page }) => {
+  tilesBeforeSwap = await readTileBoxes(page);
+  const [first, second] = tilesBeforeSwap.map((tile) => tile.id.replace('montage-monitor-', ''));
+  await page.getByTestId(`montage-swap-${first}`).click();
+  const option = page.getByTestId(`montage-swap-option-${second}`);
+  await expect(option).toBeVisible({ timeout: testConfig.timeouts.element });
+  await option.click();
+  await expect(option).toBeHidden({ timeout: testConfig.timeouts.element });
+});
+
+Then('the first two montage tiles should have swapped places', async ({ page }) => {
+  const [a, b] = tilesBeforeSwap;
+  await expect
+    .poll(async () => {
+      const [nowA, nowB] = await readTileBoxes(page);
+      return { a: [nowA.x, nowA.width], b: [nowB.x, nowB.width] };
+    }, { timeout: testConfig.timeouts.element })
+    .toEqual({ a: [b.x, b.width], b: [a.x, a.width] });
+});
+

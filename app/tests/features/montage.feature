@@ -122,3 +122,19 @@ Feature: Montage Live Grid
     And a montage tile should show the new-events badge
     When I click the events button on a badged montage tile
     Then the events page should open filtered to that monitor since the watermark
+
+  @web
+  Scenario: A template lays the monitors out in its shape, and edit mode swaps two from the swap menu
+    Then I should see at least 2 monitor in montage grid
+    When I pick the montage template "t1" from the layout menu
+    Then the first montage tile should be about 3 times as wide as the second
+    And the layout menu should offer Save layout
+    When I pick the montage template "t6" from the layout menu
+    Then the template t6 right column should end level with its bottom row
+    And the montage layout button should read "T6"
+    When I enter montage edit mode
+    And I swap the first montage tile with the second from its swap menu
+    Then the first two montage tiles should have swapped places
+    When I leave montage edit mode
+    And I set the montage column count to 2
+    Then the montage grid should render 2 columns

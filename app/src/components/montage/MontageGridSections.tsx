@@ -27,6 +27,7 @@ import { cn } from '../../lib/utils';
 import { GRID_LAYOUT } from '../../lib/zmninja-ng-constants';
 import { MontageMonitor } from '../monitors/MontageMonitor';
 import { MontageTileErrorBoundary } from './MontageTileErrorBoundary';
+import { TileSwapMenu } from './TileSwapMenu';
 import { ProfileSectionList } from '../profiles/ProfileSectionList';
 import { internalColsForCols, tileIdFor, type MontageTileMonitorData } from './hooks/useMontageGrid';
 
@@ -106,6 +107,8 @@ interface MontageGridSectionsProps {
   accessToken: string | null;
   isMonitorPinned: (tileId: string) => boolean;
   onPinToggle: (tileId: string) => void;
+  /** Edit mode's swap menu: the two tiles trade places (refs #631). */
+  onSwapTiles: (aId: string, bId: string) => void;
   /** The tile's owning profile: its own server in All mode (profileId set),
    *  the page's current profile in single mode (profileId undefined). */
   resolveOwnerProfile: (profileId: ProfileId | undefined) => Profile | null;
@@ -155,6 +158,7 @@ export function MontageGridSections({
   accessToken,
   isMonitorPinned,
   onPinToggle,
+  onSwapTiles,
   resolveOwnerProfile,
   resolveNewEventCount,
   resolveNewestEventAt,
@@ -195,6 +199,7 @@ export function MontageGridSections({
     const tileId = tileIdFor(item);
     const idx = globalIndexByTileId.get(tileId) ?? -1;
     const ownerProfile = resolveOwnerProfile(profileId);
+    const showSwap = isEditMode && !isFullscreen && !isMonitorPinned(tileId);
     return (
       <div
         key={tileId}
@@ -249,6 +254,20 @@ export function MontageGridSections({
             />
           </MontageTileErrorBoundary>
         </div>
+        {showSwap && (
+          <TileSwapMenu
+            tileId={tileId}
+            targets={cappedMonitors.flatMap((other) => {
+              const otherId = tileIdFor(other);
+              if (otherId === tileId || isMonitorPinned(otherId)) return [];
+              // Each server section is its own grid: a swap only makes sense
+              // inside one.
+              if (groupedSections && other.profileId !== profileId) return [];
+              return [{ tileId: otherId, name: other.Monitor.Name, profileChip: other.profileChip }];
+            })}
+            onSwap={(otherId) => onSwapTiles(tileId, otherId)}
+          />
+        )}
       </div>
     );
   };
