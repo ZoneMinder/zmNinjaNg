@@ -148,6 +148,21 @@ describe('GridLayoutControls', () => {
     ]);
   });
 
+  // Each preset's icon draws its own column count, so 1, 4 and 5 no longer
+  // share one 2x2 grid icon.
+  it('draws each column preset\'s icon with that many columns', async () => {
+    const user = userEvent.setup();
+    render(<GridLayoutControls {...baseProps} />);
+    await user.click(screen.getByTestId('montage-layout-trigger'));
+    for (const cols of [1, 2, 3, 4, 5]) {
+      const icon = screen.getByTestId(`montage-grid-preset-${cols}`).querySelector('svg');
+      expect(icon?.getAttribute('viewBox')).toBe(`0 0 ${cols} 1`);
+      // Drawn in the text colour, so the icon stays visible on the pressed
+      // (filled) preset button too.
+      expect(icon?.getAttribute('stroke')).toBe('currentColor');
+    }
+  });
+
   it('groups Custom with the column presets in the mobile sheet', async () => {
     const user = userEvent.setup();
     render(<GridLayoutControls {...baseProps} isMobile />);

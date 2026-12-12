@@ -7,7 +7,7 @@
  * CustomColumnsDialog handles custom column entry; validation stays with the caller.
  */
 
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { LucideIcon } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -33,7 +33,8 @@ import { Label } from '../ui/label';
 
 export interface GridPresetItem {
   cols: number;
-  icon: LucideIcon;
+  /** A lucide icon, or any component that takes a className like one. */
+  icon: ComponentType<{ className?: string }>;
   label: string;
   testId?: string;
 }

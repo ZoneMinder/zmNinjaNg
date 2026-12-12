@@ -26,12 +26,26 @@ import {
 } from '../ui/dialog';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
-import { LayoutDashboard, Grid2x2, Grid3x3, GripVertical, LayoutGrid, Save, Trash2, Bookmark } from 'lucide-react';
+import { LayoutDashboard, GripVertical, Save, Trash2, Bookmark } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Layout } from 'react-grid-layout';
 import { GridColumnsMenu, CustomColumnsDialog } from '../common/GridColumnsMenu';
 import { TEMPLATES, type TemplateConfig } from './templates';
 import { TemplateIcon } from './TemplateIcon';
+
+/** A column preset's icon: a one-row template with that many columns, drawn
+ *  like the template thumbnails below it. */
+const columnsIcon = (cols: number) => {
+  const config: TemplateConfig = {
+    cols,
+    rows: 1,
+    cells: Array.from({ length: cols }, (_, x) => ({ i: String(x), x, y: 0, w: 1, h: 1 })),
+  };
+  return function ColumnsIcon({ className }: { className?: string }) {
+    return <TemplateIcon config={config} className={className} />;
+  };
+};
+const COLUMN_ICONS = [1, 2, 3, 4, 5].map(columnsIcon);
 
 /** Template ids (t1, t2, ...) with the number the user sees. */
 const TEMPLATE_ENTRIES = Object.entries(TEMPLATES).map(([id, config]) => ({
@@ -111,11 +125,11 @@ export function GridLayoutControls({
   const templateShortName = (number: string) => t('montage.template_short', { number });
 
   const presets = [
-    { cols: 1, icon: LayoutGrid, label: t('montage.1col'), testId: 'montage-grid-preset-1' },
-    { cols: 2, icon: Grid2x2, label: t('montage.2col'), testId: 'montage-grid-preset-2' },
-    { cols: 3, icon: Grid3x3, label: t('montage.3col'), testId: 'montage-grid-preset-3' },
-    { cols: 4, icon: LayoutGrid, label: t('montage.4col'), testId: 'montage-grid-preset-4' },
-    { cols: 5, icon: LayoutGrid, label: t('montage.5col'), testId: 'montage-grid-preset-5' },
+    { cols: 1, icon: COLUMN_ICONS[0], label: t('montage.1col'), testId: 'montage-grid-preset-1' },
+    { cols: 2, icon: COLUMN_ICONS[1], label: t('montage.2col'), testId: 'montage-grid-preset-2' },
+    { cols: 3, icon: COLUMN_ICONS[2], label: t('montage.3col'), testId: 'montage-grid-preset-3' },
+    { cols: 4, icon: COLUMN_ICONS[3], label: t('montage.4col'), testId: 'montage-grid-preset-4' },
+    { cols: 5, icon: COLUMN_ICONS[4], label: t('montage.5col'), testId: 'montage-grid-preset-5' },
   ];
 
   return (
@@ -200,7 +214,7 @@ export function GridLayoutControls({
                   data-testid={`montage-template-option-${id}`}
                 >
                   <span className="text-[10px] font-mono leading-none">{number}.</span>
-                  <TemplateIcon config={config} className="h-6 w-6" />
+                  <TemplateIcon config={config} className="!size-6" />
                 </Button>
               ))}
             </div>
@@ -260,7 +274,7 @@ export function GridLayoutControls({
                   data-testid={`montage-template-option-${id}`}
                 >
                   <span className="text-[10px] font-mono leading-none">{number}.</span>
-                  <TemplateIcon config={config} className="h-6 w-6" />
+                  <TemplateIcon config={config} className="!size-6" />
                 </DropdownMenuItem>
               ))}
             </div>
