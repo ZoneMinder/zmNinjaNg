@@ -808,6 +808,10 @@ registerSessionsGate({
         return true;
       } catch (e) {
         log.profileService('reLoginFor failed', LogLevel.ERROR, { profileId: id, error: e });
+        // No status means the login never reached the server (network down at
+        // launch). Rethrow so the caller surfaces "cannot reach host" and keeps
+        // retrying; `false` becomes a 401 "Authentication required" instead.
+        if ((e as { status?: number })?.status === undefined) throw e;
         return false;
       }
     };
