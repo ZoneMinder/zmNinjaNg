@@ -148,6 +148,7 @@ Feature: Montage Live Grid
     When I pick the montage template "t3" from the layout menu
     Then the montage template lock icon should be visible
     And the montage should show the noted tiles up to 6
+    And the locked montage template should fill the visible grid height
     When I enter montage edit mode
     Then the first montage tile should have no resize handle
     And the first montage tile's swap menu should list the other noted monitors with thumbnails

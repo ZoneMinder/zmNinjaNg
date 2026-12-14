@@ -107,7 +107,8 @@ compacted layout.
 Asked for on #631 (L1 to L8 in the comment there): a lock that keeps an
 applied template's cells fixed. The bucket stores `templateKey`,
 `templateSlots` (one tile id per cell) and `templateLocked`. Locked, the grid
-shows the template's cells at the current width and nothing moves, a cell
+shows the template's cells filling the window (one grid row per template
+row, the row height set from the visible height) and nothing moves, a cell
 whose monitor is gone shows empty, and monitors past the last cell are
 hidden. Each tile's swap menu, and an empty cell's picker, lists every
 visible monitor with a thumbnail; a pick changes `templateSlots`. Unlock

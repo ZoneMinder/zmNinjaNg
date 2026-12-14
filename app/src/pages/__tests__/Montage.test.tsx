@@ -91,8 +91,8 @@ vi.mock('../../hooks/useMonitorNewEvents', () => ({
 vi.mock('react-grid-layout', () => {
   const ownedRef = () => {};
   return {
-    default: ({ children }: { children?: React.ReactNode }) => (
-      <div>
+    default: ({ children, rowHeight }: { children?: React.ReactNode; rowHeight?: number }) => (
+      <div data-testid="rgl-grid" data-row-height={rowHeight}>
         {Children.map(children, (child) =>
           isValidElement(child) ? cloneElement(child, { ref: ownedRef } as never) : child
         )}
@@ -178,7 +178,7 @@ vi.mock('../../components/montage', async (importOriginal) => {
     ),
     MontageTileErrorBoundary: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
     useMontageGrid: (options: unknown) => useMontageGridMock(options),
-    useContainerResize: () => ({ containerRef: vi.fn() }),
+    useContainerResize: () => ({ containerRef: vi.fn(), height: 600 }),
   };
 });
 
@@ -1881,6 +1881,12 @@ describe('Montage Page', () => {
       expect(screen.getByTestId('grid-lock-stub')).toHaveAttribute('data-lock', 'off');
       fireEvent.click(screen.getByTestId('grid-lock-stub'));
       expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith('profile-1', 'ALL', { templateLocked: true });
+    });
+
+    it('fills the visible height with the locked template rows', () => {
+      renderLocked();
+      // A 600px grid and template 3's rows.
+      expect(screen.getByTestId('rgl-grid')).toHaveAttribute('data-row-height', String(600 / TEMPLATES.t3.rows));
     });
 
     it('shows only the monitors in the cells, an empty cell for the one that is gone, and no fill button', () => {

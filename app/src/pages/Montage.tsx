@@ -348,16 +348,14 @@ export default function Montage() {
     tileHeaderPx,
   });
 
-  // A locked template's layout is derived, never stored: its cells at the
-  // current width, and nothing moves.
-  const lockedGrid = useMemo(
-    () => (locked && gridWidth > 0
-      ? lockedLayout(
-        locked.config, locked.cellIds,
-        new Map(locked.tiles.map((item) => [tileIdFor(item), item.Monitor])), gridWidth, tileHeaderPx
-      )
-      : null),
-    [locked, gridWidth, tileHeaderPx]
+  // A locked template's layout is derived, never stored: its cells fill the
+  // window, and nothing moves.
+  const lockedGrid = useMemo(() => (locked ? lockedLayout(locked.config, locked.cellIds) : null), [locked]);
+  // The layout unlock (or Save layout while locked) leaves: the cells sized by
+  // camera rows, as an unlocked template is.
+  const unlockedGrid = () => locked && unlockedLayout(
+    locked.config, locked.cellIds,
+    new Map(locked.tiles.map((item) => [tileIdFor(item), item.Monitor])), gridWidth, tileHeaderPx
   );
   const layout = lockedGrid ?? freeLayout;
   const gridCols = locked ? locked.config.cols : freeGridCols;
@@ -387,7 +385,7 @@ export default function Montage() {
   );
 
   // Container resize observation
-  const { containerRef } = useContainerResize({
+  const { containerRef, height: gridHeight } = useContainerResize({
     onWidthChange: handleWidthChange,
     currentWidthRef,
   });
@@ -526,8 +524,9 @@ export default function Montage() {
     }
     // The cells become a free layout as they are. The hidden monitors stay
     // hidden: Add monitor or a column layout brings them back.
-    if (lockedGrid) {
-      handleLoadSavedLayout(unlockedLayout(lockedGrid), locked.config.cols, { width: gridWidth, headerPx: tileHeaderPx });
+    const unlocked = unlockedGrid();
+    if (unlocked && gridWidth > 0) {
+      handleLoadSavedLayout(unlocked, locked.config.cols, { width: gridWidth, headerPx: tileHeaderPx });
     }
     updateGroupLayout({ templateLocked: false });
   };
@@ -557,7 +556,7 @@ export default function Montage() {
 
   // Saved layout handlers
   const handleSaveLayout = (name: string) => {
-    const entry = { name, layout: lockedGrid ? unlockedLayout(lockedGrid) : [...layout], displayCols: gridCols, sizedAt: layoutSize() };
+    const entry = { name, layout: unlockedGrid() || [...layout], displayCols: gridCols, sizedAt: layoutSize() };
     updateGroupLayout({
       savedLayouts: [...bucket.savedLayouts, entry],
       activeLayoutName: name,
@@ -868,6 +867,7 @@ export default function Montage() {
               emptyIds: locked.emptyIds,
               candidates: visibleMonitors,
               onPick: handlePickForCell,
+              rowHeight: gridHeight / locked.config.rows,
             }}
             resolveOwnerProfile={resolveOwnerProfile}
             resolveNewEventCount={resolveNewEventCount}

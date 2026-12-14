@@ -116,6 +116,8 @@ interface MontageGridSectionsProps {
     emptyIds: string[];
     candidates: MontageTileItem[];
     onPick: (cellTileId: string, monitorTileId: string) => void;
+    /** Grid row height in pixels: one template row, so the rows fill the window. */
+    rowHeight: number;
   } | null;
   /** The tile's owning profile: its own server in All mode (profileId set),
    *  the page's current profile in single mode (profileId undefined). */
@@ -189,7 +191,7 @@ export function MontageGridSections({
 
   const sharedGridLayoutProps = {
     cols: internalColsForCols(gridCols),
-    rowHeight: GRID_LAYOUT.montageRowHeight,
+    rowHeight: lockedTemplate?.rowHeight ?? GRID_LAYOUT.montageRowHeight,
     margin: [0, 0] as [number, number],
     containerPadding: [0, 0] as [number, number],
     // A locked template's cells are already where they belong.

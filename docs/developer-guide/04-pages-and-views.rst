@@ -519,13 +519,16 @@ hidden one to ``templateExtras``. Locked, ``shown`` is ``locked``, which
 holds the cells' monitors and also the tile id in each cell: ``cellTileIds``
 turns a cell whose monitor is not on screen into ``empty-slot-<n>``. The
 page does not use the hook's layout then. It shows ``lockedLayout``
-instead: the template's cells at the hook's ``gridWidth``, none draggable or
-resizable. Nothing writes ``workingLayout`` while the template is locked, and
+instead: one grid row per template row, none draggable or resizable, and
+``MontageGridSections`` sets the grid's ``rowHeight`` to the scroller's
+height (``useContainerResize`` measures it) divided by the template's rows,
+so the template fills the window like the original CSS grid did. Nothing writes ``workingLayout`` while the template is locked, and
 the fill button is hidden. ``MontageGridSections`` renders an empty cell with
 a picker and gives every swap menu the visible monitors, each with a
 ``MonitorThumbnail`` (one ``mode=single`` image, no connkey) from
 ``thumbnailTargets``. A pick updates ``templateSlots`` through
-``placeInCell``. Unlock passes ``unlockedLayout`` (the monitor cells, no
+``placeInCell``. Unlock passes ``unlockedLayout`` (the monitor cells sized in
+``templateRowUnits`` rows at the hook's ``gridWidth``, as ``applyTemplate`` sizes them, no
 empty ones) to ``handleLoadSavedLayout`` at the template's column count; the
 hidden monitors stay hidden.
 

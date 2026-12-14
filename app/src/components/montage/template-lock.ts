@@ -78,9 +78,17 @@ export function swapInSlots(slots: string[], a: string, b: string): string[] {
   return next;
 }
 
-/** A locked template's grid layout at `width`: its cells in the template's
- *  shape, as `applyTemplate` sizes them, and none can be dragged or resized. */
-export function lockedLayout(
+/** A locked template's grid layout: one grid row per template row (the page
+ *  sets the grid's row height so the rows fill the window), and no cell can
+ *  be dragged or resized. */
+export const lockedLayout = (config: TemplateConfig, cellIds: string[]): Layout[] =>
+  templateItems(config, cellIds, COL_SUBDIVISION, 1).map((item) => ({
+    ...item, isDraggable: false, isResizable: false,
+  }));
+
+/** The free layout an unlock leaves: the monitor cells in place, sized by
+ *  camera rows as `applyTemplate` sizes them, the empty cells gone. */
+export function unlockedLayout(
   config: TemplateConfig,
   cellIds: string[],
   monitorMap: Map<string, Monitor>,
@@ -88,14 +96,7 @@ export function lockedLayout(
   headerPx: number
 ): Layout[] {
   const rowUnit = templateRowUnits(monitorMap, width, internalColsForCols(config.cols), headerPx);
-  return templateItems(config, cellIds, COL_SUBDIVISION, rowUnit).map((item) => ({
-    ...item, minW: 1, minH: 50, isDraggable: false, isResizable: false,
-  }));
-}
-
-/** The free layout an unlock keeps: the monitors' cells where they are, the
- *  empty cells gone. */
-export const unlockedLayout = (layout: Layout[]): Layout[] =>
-  layout
+  return templateItems(config, cellIds, COL_SUBDIVISION, rowUnit)
     .filter((item) => !isEmptySlotId(item.i))
-    .map(({ isDraggable: _d, isResizable: _r, ...item }) => item);
+    .map((item) => ({ ...item, minW: 1, minH: 50 }));
+}

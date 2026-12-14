@@ -91,22 +91,29 @@ describe('locked layout', () => {
   const camera = { Width: '1920', Height: '1080', Orientation: 'ROTATE_0' } as Monitor;
   const monitors = new Map([['1', camera], ['2', camera]]);
 
-  it('puts every cell, empty ones included, in the template shape, and nothing moves', () => {
-    const layout = lockedLayout(t3, cellIds, monitors, 1200, 0);
-    const unit = layout[1].h;
-    expect(unit).toBeGreaterThan(0);
-    expect(layout.map(({ i, x, y, w, h, isDraggable, isResizable }) => ({ i, x, y, w, h, isDraggable, isResizable })))
-      .toEqual(t3.cells.map((cell, n) => ({
-        i: cellIds[n],
-        x: cell.x * COL_SUBDIVISION, y: cell.y * unit, w: cell.w * COL_SUBDIVISION, h: cell.h * unit,
-        isDraggable: false, isResizable: false,
-      })));
+  // One grid row per template row: the page sets the grid's row height so
+  // the rows fill the window.
+  it('puts every cell, empty ones included, one grid row per template row, and nothing moves', () => {
+    expect(lockedLayout(t3, cellIds).map(({ i, x, y, w, h, isDraggable, isResizable }) =>
+      ({ i, x, y, w, h, isDraggable, isResizable }))).toEqual(t3.cells.map((cell, n) => ({
+      i: cellIds[n],
+      x: cell.x * COL_SUBDIVISION, y: cell.y, w: cell.w * COL_SUBDIVISION, h: cell.h,
+      isDraggable: false, isResizable: false,
+    })));
   });
 
-  it('unlocks into the monitor cells where they are, without the empty ones', () => {
-    const layout = lockedLayout(t3, cellIds, monitors, 1200, 0);
-    expect(unlockedLayout(layout)).toEqual(
-      [layout[0], layout[2]].map(({ isDraggable: _d, isResizable: _r, ...item }) => item)
+  it('unlocks into the monitor cells sized by camera rows, as an unlocked template is, without the empty ones', () => {
+    const layout = unlockedLayout(t3, cellIds, monitors, 1200, 0);
+    const unit = layout[1].h / t3.cells[2].h;
+    expect(unit).toBeGreaterThan(1);
+    expect(layout.map(({ i, x, y, w, h, isDraggable }) => ({ i, x, y, w, h, isDraggable }))).toEqual(
+      [0, 2].map((n) => {
+        const cell = t3.cells[n];
+        return {
+          i: cellIds[n], x: cell.x * COL_SUBDIVISION, y: cell.y * unit, w: cell.w * COL_SUBDIVISION,
+          h: cell.h * unit, isDraggable: undefined,
+        };
+      })
     );
   });
 });

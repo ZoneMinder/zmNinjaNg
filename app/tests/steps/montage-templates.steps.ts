@@ -1,0 +1,174 @@
+// Montage templates (refs #631): applying one, the swap menu, and the lock.
+import { createBdd } from 'playwright-bdd';
+import { expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { testConfig } from '../helpers/config';
+
+const { When, Then } = createBdd();
+
+// --- Templates (in the Layout menu) ---
+
+When('I pick the montage template {string} from the layout menu', async ({ page }, templateId: string) => {
+  // A click while the menu from the last step is still closing is dropped.
+  await expect(page.getByRole('menu')).toHaveCount(0, { timeout: testConfig.timeouts.element });
+  await page.getByTestId('montage-layout-trigger').click();
+  const option = page.getByTestId(`montage-template-option-${templateId}`);
+  await expect(option).toBeVisible({ timeout: testConfig.timeouts.element });
+  await option.click();
+  await expect(option).toBeHidden({ timeout: testConfig.timeouts.element });
+});
+
+// The tiles themselves, not the montage-monitor-media element inside each.
+const montageTiles = (page: Page) => page.locator('[role="button"][data-testid^="montage-monitor-"]');
+
+const tileWidths = (page: Page) =>
+  montageTiles(page).evaluateAll((tiles) =>
+    tiles.map((tile) => tile.getBoundingClientRect().width)
+  );
+
+// Template t1 gives the first monitor three of its four columns.
+Then('the first montage tile should be about {int} times as wide as the second', async ({ page }, ratio: number) => {
+  await expect
+    .poll(async () => {
+      const [first, second] = await tileWidths(page);
+      return Math.round((first / second) * 10) / 10;
+    }, { timeout: testConfig.timeouts.element })
+    .toBeCloseTo(ratio, 0);
+});
+
+// t6: a 6x3 big cell, a right column of four and a bottom row of six. Its
+// tiles come in cell order: big, right-0..3, bottom-0..5. The right column's
+// last tile must sit on the bottom row's line, and the big cell must end
+// there too; ragged heights leave the last tile floating above it.
+Then('the template t6 right column should end level with its bottom row', async ({ page }) => {
+  await expect
+    .poll(async () => {
+      const tops = await montageTiles(page).evaluateAll((tiles) =>
+        tiles.slice(0, 6).map((tile) => {
+          const box = tile.getBoundingClientRect();
+          return { top: box.top, bottom: box.bottom };
+        })
+      );
+      expect(tops.length, 'needs six monitors to fill big, right column and a bottom tile').toBe(6);
+      const [big, , , , right3, bottom0] = tops;
+      return Math.max(Math.abs(right3.top - bottom0.top), Math.abs(big.bottom - bottom0.top));
+    }, { timeout: testConfig.timeouts.element })
+    .toBeLessThanOrEqual(3);
+});
+
+Then('the montage layout button should read {string}', async ({ page }, label: string) => {
+  await expect(page.getByTestId('montage-layout-trigger')).toContainText(label, {
+    timeout: testConfig.timeouts.element,
+  });
+});
+
+Then('the layout menu should offer Save layout', async ({ page }) => {
+  await page.getByTestId('montage-layout-trigger').click();
+  const save = page.getByTestId('montage-save-layout-menu-trigger');
+  await expect(save).toBeVisible({ timeout: testConfig.timeouts.element });
+  await page.keyboard.press('Escape');
+  await expect(save).toBeHidden({ timeout: testConfig.timeouts.element });
+});
+
+// --- Swap menu (edit mode) ---
+
+type TileBox = { id: string; x: number; y: number; width: number };
+let tilesBeforeSwap: TileBox[] = [];
+
+const readTileBoxes = (page: Page): Promise<TileBox[]> =>
+  montageTiles(page).evaluateAll((tiles) =>
+    tiles.map((tile) => {
+      const box = tile.getBoundingClientRect();
+      return { id: tile.getAttribute('data-testid') ?? '', x: box.x, y: box.y, width: box.width };
+    })
+  );
+
+When('I swap the first montage tile with the second from its swap menu', async ({ page }) => {
+  tilesBeforeSwap = await readTileBoxes(page);
+  const [first, second] = tilesBeforeSwap.map((tile) => tile.id.replace('montage-monitor-', ''));
+  await page.getByTestId(`montage-swap-${first}`).click();
+  const option = page.getByTestId(`montage-swap-option-${second}`);
+  await expect(option).toBeVisible({ timeout: testConfig.timeouts.element });
+  await option.click();
+  await expect(option).toBeHidden({ timeout: testConfig.timeouts.element });
+});
+
+Then('the first two montage tiles should have swapped places', async ({ page }) => {
+  const [a, b] = tilesBeforeSwap;
+  await expect
+    .poll(async () => {
+      const [nowA, nowB] = await readTileBoxes(page);
+      return { a: [nowA.x, nowA.width], b: [nowB.x, nowB.width] };
+    }, { timeout: testConfig.timeouts.element })
+    .toEqual({ a: [b.x, b.width], b: [a.x, a.width] });
+});
+
+// --- Template lock ---
+
+let notedTileCount = 0;
+
+When('I note how many montage tiles there are', async ({ page }) => {
+  notedTileCount = await montageTiles(page).count();
+});
+
+When('I toggle the montage template lock from the layout menu', async ({ page }) => {
+  await page.getByTestId('montage-layout-trigger').click();
+  const lock = page.getByTestId('montage-template-lock');
+  await expect(lock).toBeVisible({ timeout: testConfig.timeouts.element });
+  const pressed = await lock.getAttribute('aria-pressed');
+  await lock.click();
+  // The menu stays open so a template can be picked next.
+  await expect(lock).not.toHaveAttribute('aria-pressed', pressed ?? '', { timeout: testConfig.timeouts.element });
+  await page.keyboard.press('Escape');
+  await expect(lock).toBeHidden({ timeout: testConfig.timeouts.element });
+});
+
+Then('the montage template lock icon should be visible', async ({ page }) => {
+  await expect(page.getByTestId('montage-template-locked-icon')).toBeVisible({ timeout: testConfig.timeouts.element });
+});
+
+Then('the montage template lock icon should be hidden', async ({ page }) => {
+  await expect(page.getByTestId('montage-template-locked-icon')).toBeHidden({ timeout: testConfig.timeouts.element });
+});
+
+Then('the montage should show the noted tiles up to {int}', async ({ page }, cells: number) => {
+  await expect(montageTiles(page)).toHaveCount(Math.min(notedTileCount, cells), {
+    timeout: testConfig.timeouts.element,
+  });
+});
+
+Then('the montage should show all the noted tiles', async ({ page }) => {
+  await expect(montageTiles(page)).toHaveCount(notedTileCount, { timeout: testConfig.timeouts.element });
+});
+
+Then('the first montage tile should have no resize handle', async ({ page }) => {
+  const first = page.locator('.react-grid-item').first();
+  await expect(first).toBeVisible({ timeout: testConfig.timeouts.element });
+  // react-grid-layout keeps the handles in the DOM and hides them with CSS.
+  await expect(first.locator('.react-resizable-handle').filter({ visible: true })).toHaveCount(0);
+});
+
+// Every other monitor is listed, the hidden ones included, each with a still.
+Then("the first montage tile's swap menu should list the other noted monitors with thumbnails", async ({ page }) => {
+  const firstId = ((await montageTiles(page).first().getAttribute('data-testid')) ?? '').replace('montage-monitor-', '');
+  await page.getByTestId(`montage-swap-${firstId}`).click();
+  const options = page.locator('[data-testid^="montage-swap-option-"]');
+  await expect(options).toHaveCount(notedTileCount - 1, { timeout: testConfig.timeouts.element });
+  await expect(options.locator('[data-testid^="monitor-thumbnail"]')).toHaveCount(notedTileCount - 1);
+  await page.keyboard.press('Escape');
+  await expect(options.first()).toBeHidden({ timeout: testConfig.timeouts.element });
+});
+
+// The grid's scroller is the parent the grid fills; its bottom edge is the
+// window's. The lowest grid item must end there, not above it.
+Then('the locked montage template should fill the visible grid height', async ({ page }) => {
+  await expect
+    .poll(async () => page.locator('.react-grid-layout').first().evaluate((grid) => {
+      let scroller = grid.parentElement;
+      while (scroller && getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement;
+      const bottom = Math.max(...[...grid.querySelectorAll('.react-grid-item')]
+        .map((item) => item.getBoundingClientRect().bottom));
+      return Math.round(Math.abs((scroller?.getBoundingClientRect().bottom ?? 0) - bottom));
+    }), { timeout: testConfig.timeouts.element })
+    .toBeLessThanOrEqual(3);
+});

@@ -105,6 +105,9 @@ closed lock while it is on. A locked template keeps its cells
 where they are, and a lock icon shows next to the **Layout** button. While it
 is locked:
 
+- The template fills the window: its rows share the height of the screen
+  below the toolbar. Each camera keeps its own shape inside its cell, with
+  bars or cropping depending on the feed setting in the ⋮ menu.
 - No tile can be dragged or resized, in Edit Mode too, and Edit Mode has no
   **Fill window** button.
 - Only the cells' cameras show, extra tiles added with **+** are hidden too,
