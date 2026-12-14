@@ -158,6 +158,18 @@ export function GridLayoutControls({
         title={t('montage.layout')}
         triggerIcon={LayoutDashboard}
         triggerLabel={activeLayoutName || `${gridCols} ${t('montage.columns_label')}`}
+        triggerBadge={
+          templateLock === 'on' ? (
+            <Lock
+              className="h-4 w-4 text-muted-foreground shrink-0"
+              role="img"
+              aria-label={t('montage.template_locked')}
+              data-testid="montage-template-locked-icon"
+            >
+              <title>{t('montage.template_locked')}</title>
+            </Lock>
+          ) : undefined
+        }
         triggerTestId="montage-layout-trigger"
         showGridColsAttr
         presets={presets}
@@ -334,16 +346,6 @@ export function GridLayoutControls({
           </>
         )}
       />
-      {templateLock === 'on' && (
-        <Lock
-          className="h-4 w-4 text-muted-foreground shrink-0"
-          role="img"
-          aria-label={t('montage.template_locked')}
-          data-testid="montage-template-locked-icon"
-        >
-          <title>{t('montage.template_locked')}</title>
-        </Lock>
-      )}
       <CustomColumnsDialog
         open={isCustomGridDialogOpen}
         onOpenChange={setIsCustomGridDialogOpen}

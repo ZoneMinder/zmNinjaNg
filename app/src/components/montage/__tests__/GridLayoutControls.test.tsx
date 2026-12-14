@@ -236,10 +236,16 @@ describe('GridLayoutControls', () => {
       expect(lock).toHaveAccessibleName('montage.unlock_template');
     });
 
-    it('shows the lock icon beside the layout button while a template is locked', async () => {
+    it('shows the lock icon inside the layout button, after its icon and before its label, while a template is locked', async () => {
       const user = userEvent.setup();
       render(<GridLayoutControls {...baseProps} templateLock="on" />);
-      expect(screen.getByTestId('montage-template-locked-icon')).toHaveAttribute('aria-label', 'montage.template_locked');
+      const icon = screen.getByTestId('montage-template-locked-icon');
+      expect(icon).toHaveAttribute('aria-label', 'montage.template_locked');
+      const trigger = screen.getByTestId('montage-layout-trigger');
+      const parts = [...trigger.querySelectorAll('svg, span.hidden')];
+      // The grid icon, then the lock, then the label.
+      expect(parts.indexOf(icon)).toBe(1);
+      expect(parts[2]).toHaveTextContent(/\S/);
       await user.click(screen.getByTestId('montage-layout-trigger'));
       await user.click(screen.getByTestId('montage-template-lock'));
       expect(baseProps.onToggleTemplateLock).toHaveBeenCalledTimes(1);
