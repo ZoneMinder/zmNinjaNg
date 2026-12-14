@@ -998,7 +998,11 @@
     "columns_section": "Столбцы",
     "template_number": "Шаблон {{number}}",
     "template_short": "Ш{{number}}",
-    "swap_with": "Поменять с…"
+    "swap_with": "Поменять с…",
+    "lock_template": "Закрепить шаблон",
+    "unlock_template": "Открепить шаблон",
+    "template_locked": "Шаблон закреплён",
+    "pick_monitor": "Выбрать монитор"
   },
   "notification_history": {
     "title": "Уведомления",

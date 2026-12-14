@@ -138,6 +138,12 @@ export interface MontageGroupLayout {
   activeLayoutName: string | null;
   gridCols: number;
   hiddenMonitorIds: string[];
+  /** The template last applied (`t6`), until another layout replaces it. */
+  templateKey?: string;
+  /** Tile id in each template cell, in cell order; '' is an empty cell. */
+  templateSlots?: string[];
+  /** The template's cells are fixed and extra monitors hidden (refs #631). */
+  templateLocked?: boolean;
 }
 
 /** Per-group event montage state. Event montage is a uniform grid, so only the

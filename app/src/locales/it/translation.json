@@ -980,7 +980,11 @@
     "columns_section": "Colonne",
     "template_number": "Modello {{number}}",
     "template_short": "M{{number}}",
-    "swap_with": "Scambia con…"
+    "swap_with": "Scambia con…",
+    "lock_template": "Blocca modello",
+    "unlock_template": "Sblocca modello",
+    "template_locked": "Modello bloccato",
+    "pick_monitor": "Scegli un monitor"
   },
   "notification_history": {
     "title": "Notifiche",

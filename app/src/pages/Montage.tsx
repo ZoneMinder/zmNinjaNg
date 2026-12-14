@@ -62,6 +62,13 @@ import { NinjiiToolbarButton } from '../components/assistant/NinjiiToolbarButton
 import { useScrollPad } from '../hooks/useScrollPad';
 import { useFullscreenMode } from '../hooks/useFullscreenMode';
 import { tileIdFor } from '../components/montage/hooks/useMontageGrid';
+import { useTemplateLock } from '../components/montage/hooks/useTemplateLock';
+import {
+  lockedLayout, placeInCell, slotsFor, swapInSlots, templateKeyOf, unlockedLayout,
+} from '../components/montage/template-lock';
+
+// Clears the applied template when another layout replaces it (refs #631).
+const NO_TEMPLATE = { templateKey: undefined, templateSlots: undefined, templateLocked: false };
 
 export default function Montage() {
   const navigate = useNavigate();
@@ -171,6 +178,10 @@ export default function Montage() {
     [monitors, hiddenSet]
   );
 
+  // A locked template (refs #631) shows only the monitors its cells hold.
+  const templateLock = useTemplateLock(bucket, visibleMonitors);
+  const locked = templateLock.locked;
+
   // Edit mode state lifted to page level. Declared here because paging below
   // turns itself off for it.
   const [isEditMode, setIsEditMode] = useState(false);
@@ -192,8 +203,9 @@ export default function Montage() {
   // Which page resets when the scope or the group filter changes, since page 4
   // of the previous list says nothing about this one.
   const paging = useMonitorPaging({
-    items: visibleMonitors,
-    pageSize: isEditMode ? MONITOR_PAGING.off : settings.monitorsPerPage,
+    // A locked template is one fixed screen, so it never pages either.
+    items: locked ? locked.tiles : visibleMonitors,
+    pageSize: isEditMode || locked ? MONITOR_PAGING.off : settings.monitorsPerPage,
     resetKey: `${currentProfileId ?? ''}:${groupKey}`,
   });
 
@@ -295,10 +307,20 @@ export default function Montage() {
     });
 
 
+  // In fullscreen the tile header is an absolute overlay and takes no flow
+  // space; in normal mode it is in flow at the height the display mode
+  // actually renders (refs #359).
+  const tileHeaderPx = isFullscreen
+    ? 0
+    : settings.displayMode === 'compact'
+      ? MONTAGE_GRID.cardHeaderHeightCompactPx
+      : MONTAGE_GRID.cardHeaderHeightPx;
+
   // Grid layout management
   const {
-    layout,
-    gridCols,
+    layout: freeLayout,
+    gridCols: freeGridCols,
+    gridWidth,
     currentWidthRef,
     handleApplyGridLayout,
     handleLoadSavedLayout,
@@ -318,15 +340,22 @@ export default function Montage() {
     settings,
     isEditMode,
     groupKey,
-    // In fullscreen the tile header is an absolute overlay and takes no flow
-    // space; in normal mode it is in flow at the height the display mode
-    // actually renders (refs #359).
-    tileHeaderPx: isFullscreen
-      ? 0
-      : settings.displayMode === 'compact'
-        ? MONTAGE_GRID.cardHeaderHeightCompactPx
-        : MONTAGE_GRID.cardHeaderHeightPx,
+    tileHeaderPx,
   });
+
+  // A locked template's layout is derived, never stored: its cells at the
+  // current width, and nothing moves.
+  const lockedGrid = useMemo(
+    () => (locked && gridWidth > 0
+      ? lockedLayout(
+        locked.config, locked.cellIds,
+        new Map(locked.tiles.map((item) => [tileIdFor(item), item.Monitor])), gridWidth, tileHeaderPx
+      )
+      : null),
+    [locked, gridWidth, tileHeaderPx]
+  );
+  const layout = lockedGrid ?? freeLayout;
+  const gridCols = locked ? locked.config.cols : freeGridCols;
 
   // Tile render resolvers passed to MontageGridSections: the owning profile
   // and event-badge counts differ by mode (All mode reads its own server /
@@ -464,14 +493,44 @@ export default function Montage() {
 
   const handleApplyGridLayoutWithClear = (cols: number) => {
     handleApplyGridLayout(cols);
-    updateGroupLayout({ activeLayoutName: null });
+    updateGroupLayout({ activeLayoutName: null, ...NO_TEMPLATE });
   };
 
   // The Layout button reads "T6" (template 6) until another layout replaces it,
   // stored as translated text like a saved layout's name (refs #631).
   const handleApplyTemplate = (config: TemplateConfig, name: string) => {
     applyTemplate(config);
-    updateGroupLayout({ activeLayoutName: name });
+    // Which monitor took each cell, for a lock later.
+    updateGroupLayout({
+      activeLayoutName: name,
+      templateKey: templateKeyOf(config) ?? undefined,
+      templateSlots: slotsFor(config, cappedMonitors.map(tileIdFor)),
+      templateLocked: false,
+    });
+  };
+
+  const handleToggleTemplateLock = () => {
+    if (!locked) {
+      updateGroupLayout({ templateLocked: true });
+      return;
+    }
+    // The cells become a free layout as they are; the hidden monitors come
+    // back as new tiles, which the grid adds below.
+    if (lockedGrid) {
+      handleLoadSavedLayout(unlockedLayout(lockedGrid), locked.config.cols, { width: gridWidth, headerPx: tileHeaderPx });
+    }
+    updateGroupLayout({ templateLocked: false });
+  };
+
+  const template = templateLock.template;
+  const handleSwapTiles = (aId: string, bId: string) => {
+    swapTiles(aId, bId);
+    if (template) updateGroupLayout({ templateSlots: swapInSlots(template.slots, aId, bId) });
+  };
+  const handlePickForCell = (cellTileId: string, monitorTileId: string) => {
+    const cell = locked?.cellIds.indexOf(cellTileId) ?? -1;
+    if (!template || cell < 0) return;
+    updateGroupLayout({ templateSlots: placeInCell(template.slots, cell, monitorTileId) });
   };
 
   const handleFeedFitChange = (value: string) => {
@@ -483,7 +542,7 @@ export default function Montage() {
 
   // Saved layout handlers
   const handleSaveLayout = (name: string) => {
-    const entry = { name, layout: [...layout], displayCols: gridCols, sizedAt: layoutSize() };
+    const entry = { name, layout: lockedGrid ? unlockedLayout(lockedGrid) : [...layout], displayCols: gridCols, sizedAt: layoutSize() };
     updateGroupLayout({
       savedLayouts: [...bucket.savedLayouts, entry],
       activeLayoutName: name,
@@ -492,7 +551,7 @@ export default function Montage() {
 
   const handleLoadLayout = (saved: MontageSavedLayout) => {
     handleLoadSavedLayout(saved.layout, saved.displayCols, saved.sizedAt);
-    updateGroupLayout({ activeLayoutName: saved.name });
+    updateGroupLayout({ activeLayoutName: saved.name, ...NO_TEMPLATE });
   };
 
   const handleDeleteLayout = (index: number) => {
@@ -643,6 +702,8 @@ export default function Montage() {
                 onLoadLayout={handleLoadLayout}
                 onDeleteLayout={handleDeleteLayout}
                 onApplyTemplate={handleApplyTemplate}
+                templateLocked={template ? template.locked : null}
+                onToggleTemplateLock={handleToggleTemplateLock}
               />
               <Button
                 onClick={handleEditModeToggle}
@@ -658,7 +719,7 @@ export default function Montage() {
                   {isEditMode ? t('montage.done_editing') : t('montage.edit_layout')}
                 </span>
               </Button>
-              {isEditMode && (
+              {isEditMode && !locked && (
                 <Button
                   onClick={handleFillWidth}
                   variant="outline"
@@ -756,7 +817,7 @@ export default function Montage() {
           )}
           <MontageGridSections
             cappedMonitors={cappedMonitors}
-            groupedSections={groupedSections}
+            groupedSections={locked ? null : groupedSections}
             scopeId={currentProfileId}
             layout={layout}
             gridCols={gridCols}
@@ -775,7 +836,12 @@ export default function Montage() {
             accessToken={accessToken}
             isMonitorPinned={isMonitorPinned}
             onPinToggle={togglePinMonitor}
-            onSwapTiles={swapTiles}
+            onSwapTiles={handleSwapTiles}
+            lockedTemplate={locked && {
+              emptyIds: locked.emptyIds,
+              candidates: visibleMonitors,
+              onPick: handlePickForCell,
+            }}
             resolveOwnerProfile={resolveOwnerProfile}
             resolveNewEventCount={resolveNewEventCount}
             resolveNewestEventAt={resolveNewestEventAt}

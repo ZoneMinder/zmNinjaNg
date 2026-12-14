@@ -26,7 +26,7 @@ import {
 } from '../ui/dialog';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
-import { LayoutDashboard, GripVertical, Save, Trash2, Bookmark } from 'lucide-react';
+import { LayoutDashboard, GripVertical, Save, Trash2, Bookmark, Lock, LockOpen } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Layout } from 'react-grid-layout';
 import { GridColumnsMenu, CustomColumnsDialog } from '../common/GridColumnsMenu';
@@ -78,6 +78,9 @@ interface GridLayoutControlsProps {
   onDeleteLayout: (index: number) => void;
   /** `name` is the template's short translated name, for the Layout button. */
   onApplyTemplate: (config: TemplateConfig, name: string) => void;
+  /** Whether the applied template is locked; null when none is applied. */
+  templateLocked: boolean | null;
+  onToggleTemplateLock: () => void;
 }
 
 export function GridLayoutControls({
@@ -90,6 +93,8 @@ export function GridLayoutControls({
   onLoadLayout,
   onDeleteLayout,
   onApplyTemplate,
+  templateLocked,
+  onToggleTemplateLock,
 }: GridLayoutControlsProps) {
   const { t } = useTranslation();
   const [isCustomGridDialogOpen, setIsCustomGridDialogOpen] = useState(false);
@@ -130,6 +135,9 @@ export function GridLayoutControls({
   const templateName = (number: string) => t('montage.template_number', { number });
   // The Layout button's short name for an applied template, such as T6.
   const templateShortName = (number: string) => t('montage.template_short', { number });
+
+  const lockLabel = t(templateLocked ? 'montage.unlock_template' : 'montage.lock_template');
+  const LockIcon = templateLocked ? Lock : LockOpen;
 
   const presets = [
     { cols: 1, icon: COLUMN_ICONS[0], label: t('montage.1col'), testId: 'montage-grid-preset-1' },
@@ -206,6 +214,18 @@ export function GridLayoutControls({
             <div className="text-xs font-medium text-muted-foreground pt-2 px-1">
               {t('montage.templates')}
             </div>
+            {templateLocked !== null && (
+              <Button
+                variant={templateLocked ? 'default' : 'outline'}
+                aria-pressed={templateLocked}
+                onClick={onToggleTemplateLock}
+                className="justify-start"
+                data-testid="montage-template-lock"
+              >
+                <LockIcon className="h-4 w-4 mr-2" />
+                {lockLabel}
+              </Button>
+            )}
             <div className="grid grid-cols-4 gap-2">
               {TEMPLATE_ENTRIES.map(({ id, config, number }) => (
                 <Button
@@ -270,6 +290,12 @@ export function GridLayoutControls({
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuLabel className="text-xs">{t('montage.templates')}</DropdownMenuLabel>
+            {templateLocked !== null && (
+              <DropdownMenuItem onClick={onToggleTemplateLock} data-testid="montage-template-lock">
+                <LockIcon className="h-4 w-4 mr-2" />
+                {lockLabel}
+              </DropdownMenuItem>
+            )}
             <div role="group" aria-label={t('montage.templates')} className="grid grid-cols-2 gap-1">
               {TEMPLATE_ENTRIES.map(({ id, config, number }) => (
                 <DropdownMenuItem
@@ -288,6 +314,16 @@ export function GridLayoutControls({
           </>
         )}
       />
+      {templateLocked && (
+        <Lock
+          className="h-4 w-4 text-muted-foreground shrink-0"
+          role="img"
+          aria-label={t('montage.template_locked')}
+          data-testid="montage-template-locked-icon"
+        >
+          <title>{t('montage.template_locked')}</title>
+        </Lock>
+      )}
       <CustomColumnsDialog
         open={isCustomGridDialogOpen}
         onOpenChange={setIsCustomGridDialogOpen}

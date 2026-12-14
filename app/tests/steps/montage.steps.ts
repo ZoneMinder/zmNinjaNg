@@ -478,3 +478,54 @@ Then('the first two montage tiles should have swapped places', async ({ page }) 
     .toEqual({ a: [b.x, b.width], b: [a.x, a.width] });
 });
 
+// --- Template lock ---
+
+let notedTileCount = 0;
+
+When('I note how many montage tiles there are', async ({ page }) => {
+  notedTileCount = await montageTiles(page).count();
+});
+
+When('I toggle the montage template lock from the layout menu', async ({ page }) => {
+  await page.getByTestId('montage-layout-trigger').click();
+  const lock = page.getByTestId('montage-template-lock');
+  await expect(lock).toBeVisible({ timeout: testConfig.timeouts.element });
+  await lock.click();
+  await expect(lock).toBeHidden({ timeout: testConfig.timeouts.element });
+});
+
+Then('the montage template lock icon should be visible', async ({ page }) => {
+  await expect(page.getByTestId('montage-template-locked-icon')).toBeVisible({ timeout: testConfig.timeouts.element });
+});
+
+Then('the montage template lock icon should be hidden', async ({ page }) => {
+  await expect(page.getByTestId('montage-template-locked-icon')).toBeHidden({ timeout: testConfig.timeouts.element });
+});
+
+Then('the montage should show the noted tiles up to {int}', async ({ page }, cells: number) => {
+  await expect(montageTiles(page)).toHaveCount(Math.min(notedTileCount, cells), {
+    timeout: testConfig.timeouts.element,
+  });
+});
+
+Then('the montage should show all the noted tiles', async ({ page }) => {
+  await expect(montageTiles(page)).toHaveCount(notedTileCount, { timeout: testConfig.timeouts.element });
+});
+
+Then('the first montage tile should have no resize handle', async ({ page }) => {
+  const first = page.locator('.react-grid-item').first();
+  await expect(first).toBeVisible({ timeout: testConfig.timeouts.element });
+  // react-grid-layout keeps the handles in the DOM and hides them with CSS.
+  await expect(first.locator('.react-resizable-handle').filter({ visible: true })).toHaveCount(0);
+});
+
+// Every other monitor is listed, the hidden ones included, each with a still.
+Then("the first montage tile's swap menu should list the other noted monitors with thumbnails", async ({ page }) => {
+  const firstId = ((await montageTiles(page).first().getAttribute('data-testid')) ?? '').replace('montage-monitor-', '');
+  await page.getByTestId(`montage-swap-${firstId}`).click();
+  const options = page.locator('[data-testid^="montage-swap-option-"]');
+  await expect(options).toHaveCount(notedTileCount - 1, { timeout: testConfig.timeouts.element });
+  await expect(options.locator('[data-testid^="monitor-thumbnail"]')).toHaveCount(notedTileCount - 1);
+  await page.keyboard.press('Escape');
+  await expect(options.first()).toBeHidden({ timeout: testConfig.timeouts.element });
+});

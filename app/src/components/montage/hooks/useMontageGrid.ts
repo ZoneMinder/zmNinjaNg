@@ -95,6 +95,8 @@ interface UseMontageGridOptions {
 }
 
 interface UseMontageGridReturn {
+  /** The grid's measured width in pixels, 0 before the first measure. */
+  gridWidth: number;
   layout: Layout[];
   gridCols: number;
   currentWidthRef: React.MutableRefObject<number>;
@@ -134,6 +136,7 @@ export function useMontageGrid({
   useEffect(() => { displayColsRef.current = displayCols; }, [displayCols]);
   const [layout, setLayout] = useState<Layout[]>([]);
   const [hasWidth, setHasWidth] = useState(false);
+  const [gridWidth, setGridWidth] = useState(0);
   // Track whether initial layout has been built (prevent re-running on monitor refetch)
   const initializedRef = useRef(false);
   // Skip the restore effect when handleApplyGridLayout/handleLoadSavedLayout already set layout
@@ -385,6 +388,7 @@ export function useMontageGrid({
     (width: number) => {
       const isFirstMeasurement = lastCalcWidthRef.current === 0;
       currentWidthRef.current = width;
+      setGridWidth(width);
 
       if (isFirstMeasurement) {
         lastCalcWidthRef.current = width;
@@ -532,6 +536,7 @@ export function useMontageGrid({
   }, [pinnedIds, updateMontageGroupLayout]);
 
   return {
+    gridWidth,
     layout,
     gridCols: displayCols,
     currentWidthRef,

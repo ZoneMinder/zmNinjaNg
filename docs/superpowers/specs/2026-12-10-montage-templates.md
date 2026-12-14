@@ -102,6 +102,17 @@ tiles cannot be swapped. `handleDragStop` returns early when the tile ends
 where it started, so a press that moved nothing does not write the grid's
 compacted layout.
 
+### Template lock
+
+Asked for on #631 (L1 to L8 in the comment there): a lock that keeps an
+applied template's cells fixed. The bucket stores `templateKey`,
+`templateSlots` (one tile id per cell) and `templateLocked`. Locked, the grid
+shows the template's cells at the current width and nothing moves, a cell
+whose monitor is gone shows empty, and monitors past the last cell are
+hidden. Each tile's swap menu, and an empty cell's picker, lists every
+visible monitor with a thumbnail; a pick changes `templateSlots`. Unlock
+writes the cells and the hidden monitors below them as an ordinary layout.
+
 ## Tests
 
 - `useMontageGrid.test.ts`: template layout math (cell positions, big tile
@@ -124,3 +135,12 @@ compacted layout.
   column's last tile and its big cell end level with the bottom row, and the
   Layout button reads "T6"; in edit mode the first tile's swap menu
   swaps it with the second.
+- `template-lock.test.ts`: reading stored slots, empty cells, picks, the
+  locked layout, and the layout unlock keeps.
+- `Montage.test.tsx` (locked template), `GridLayoutControls.test.tsx`
+  (template lock): the slots recorded on apply and followed on a swap,
+  hidden monitors, thumbnails in the swap menu, the empty cell picker, unlock,
+  and the lock toggle and icon.
+- `montage.feature`: lock template 3, only the cells' monitors show, no tile
+  can be resized, the swap menu lists every other monitor with a thumbnail,
+  and unlock brings the hidden monitors back.

@@ -92,6 +92,29 @@ Cameras past the template's last cell go below it, one column each, and so
 do cameras added later. With fewer cameras than cells, the last cells stay
 empty and the tiles below move up into the gap.
 
+### Locking a template
+
+After you pick a template, the **Layout** menu offers **Lock template**. A
+locked template keeps its cells where they are, and a lock icon shows next to
+the **Layout** button. While it is locked:
+
+- No tile can be dragged or resized, in Edit Mode too, and Edit Mode has no
+  **Fill window** button.
+- Cameras past the last cell are hidden, and so are cameras added later. The
+  montage shows no pages, since the template is one screen.
+- If a camera in a cell goes away (deleted, disabled, offline with **Skip
+  offline monitors** on, or out of the group), its cell stays empty until the
+  camera comes back or you pick another one.
+- To change the camera in a cell, turn on Edit Mode and use the swap button
+  on the tile. Its menu lists every camera, the hidden ones too, each with a
+  small picture. A hidden camera you pick takes the cell, and the camera that
+  was there is hidden. An empty cell has the same button outside Edit Mode.
+
+**Unlock template** in the same menu ends the lock. The tiles stay where they
+are, the empty cells go away, and the hidden cameras come back below the
+template. Picking a column count, another template or a saved layout also
+ends the lock.
+
 ## Edit Mode
 
 ```{figure} ../_static/img/screens/montage/edit.jpg

@@ -35,6 +35,8 @@ const baseProps = {
   onLoadLayout: vi.fn(),
   onDeleteLayout: vi.fn(),
   onApplyTemplate: vi.fn(),
+  templateLocked: null,
+  onToggleTemplateLock: vi.fn(),
 };
 
 describe('GridLayoutControls', () => {
@@ -203,6 +205,40 @@ describe('GridLayoutControls', () => {
       await user.click(await screen.findByRole('button', { name: 'montage.template_number 2' }));
       expect(baseProps.onApplyTemplate).toHaveBeenLastCalledWith(TEMPLATES.t2, 'montage.template_short 2');
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  // refs #631: a lock keeps an applied template's cells in place.
+  describe('template lock', () => {
+    it('offers a lock only once a template is applied, and locks it from the menu', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(<GridLayoutControls {...baseProps} />);
+      await user.click(screen.getByTestId('montage-layout-trigger'));
+      expect(screen.queryByRole('menuitem', { name: 'montage.lock_template' })).not.toBeInTheDocument();
+
+      rerender(<GridLayoutControls {...baseProps} templateLocked={false} />);
+      await user.click(screen.getByRole('menuitem', { name: 'montage.lock_template' }));
+      expect(baseProps.onToggleTemplateLock).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('montage-template-locked-icon')).not.toBeInTheDocument();
+    });
+
+    it('shows the lock icon beside the layout button and offers unlock while locked', async () => {
+      const user = userEvent.setup();
+      render(<GridLayoutControls {...baseProps} templateLocked />);
+      expect(screen.getByTestId('montage-template-locked-icon')).toHaveAttribute('aria-label', 'montage.template_locked');
+      await user.click(screen.getByTestId('montage-layout-trigger'));
+      await user.click(screen.getByRole('menuitem', { name: 'montage.unlock_template' }));
+      expect(baseProps.onToggleTemplateLock).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the lock as a pressed button in the mobile sheet', async () => {
+      const user = userEvent.setup();
+      render(<GridLayoutControls {...baseProps} isMobile templateLocked />);
+      await user.click(screen.getByTestId('montage-layout-trigger'));
+      const button = await screen.findByRole('button', { name: 'montage.unlock_template' });
+      expect(button).toHaveAttribute('aria-pressed', 'true');
+      await user.click(button);
+      expect(baseProps.onToggleTemplateLock).toHaveBeenCalledTimes(1);
     });
   });
 });

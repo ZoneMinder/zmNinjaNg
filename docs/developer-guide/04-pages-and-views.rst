@@ -498,6 +498,30 @@ drag even when nothing moves, ``handleDragStop`` returns early when the tile
 ends where it started; otherwise every press would write the grid's
 compacted layout over the stored one.
 
+A template can be locked. ``handleApplyTemplate`` in ``Montage.tsx`` also
+stores ``templateKey``, ``templateSlots`` (the tile id in each cell, ``''``
+for an empty one) and ``templateLocked: false`` in the group's bucket. A
+column preset or a saved layout clears all three, and a swap updates
+``templateSlots`` through ``swapInSlots``. ``readTemplate`` in
+``template-lock.ts`` reads them back and drops malformed values, since they
+are stored settings.
+
+When the template is locked, ``useTemplateLock`` gives the page the tile id
+in each cell, the monitors in the cells, and the hidden rest.
+``cellTileIds`` turns a cell whose monitor is not on screen into
+``empty-slot-<n>``. The page gives ``useMontageGrid`` only the cell monitors,
+with no paging, and does not use the hook's layout. It shows
+``lockedLayout`` instead: the template's cells at the hook's ``gridWidth``,
+none draggable or resizable. Nothing writes ``workingLayout`` while the
+template is locked, and the fill button is hidden. ``MontageGridSections``
+renders an empty cell with a picker and gives every swap menu the visible
+monitors, each with a ``MonitorThumbnail`` (one ``mode=single`` image, no
+connkey). A pick updates ``templateSlots`` through ``placeInCell``. Unlock
+passes ``unlockedLayout`` (the monitor cells, no empty ones) to
+``handleLoadSavedLayout`` at the template's column count. The hidden monitors
+then reach the hook as new monitors, and it adds them below like any monitor
+added later.
+
 Keeping aggregation affordable
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

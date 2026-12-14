@@ -138,3 +138,19 @@ Feature: Montage Live Grid
     When I leave montage edit mode
     And I set the montage column count to 2
     Then the montage grid should render 2 columns
+
+  @web
+  Scenario: A locked template hides the monitors past its cells, keeps its tiles still, and unlock brings them back
+    Then I should see at least 2 monitor in montage grid
+    When I note how many montage tiles there are
+    And I pick the montage template "t3" from the layout menu
+    And I toggle the montage template lock from the layout menu
+    Then the montage template lock icon should be visible
+    And the montage should show the noted tiles up to 6
+    When I enter montage edit mode
+    Then the first montage tile should have no resize handle
+    And the first montage tile's swap menu should list the other noted monitors with thumbnails
+    When I leave montage edit mode
+    And I toggle the montage template lock from the layout menu
+    Then the montage template lock icon should be hidden
+    And the montage should show all the noted tiles
