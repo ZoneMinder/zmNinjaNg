@@ -119,7 +119,7 @@ vi.mock('../../components/montage', async (importOriginal) => {
       onLoadLayout,
       onDeleteLayout,
       onApplyTemplate,
-      templateLocked,
+      templateLock,
       onToggleTemplateLock,
     }: {
       onApplyGridLayout: (cols: number) => void;
@@ -127,7 +127,7 @@ vi.mock('../../components/montage', async (importOriginal) => {
       onLoadLayout: (saved: { name: string; layout: unknown[]; displayCols: number }) => void;
       onDeleteLayout: (index: number) => void;
       onApplyTemplate: (config: { cols: number }, name: string) => void;
-      templateLocked: boolean | null;
+      templateLock: string;
       onToggleTemplateLock: () => void;
     }) => (
       <div data-testid="grid-layout-controls-stub">
@@ -141,7 +141,7 @@ vi.mock('../../components/montage', async (importOriginal) => {
         <button data-testid="grid-template-stub" onClick={() => onApplyTemplate(TEMPLATES.t1, 'Template 4')} />
         <button
           data-testid="grid-lock-stub"
-          data-locked={String(templateLocked)}
+          data-lock={templateLock}
           onClick={onToggleTemplateLock}
         />
       </div>
@@ -1825,9 +1825,34 @@ describe('Montage Page', () => {
       slotsWritten(['2', 'gone', '1', '', '', '']);
     });
 
+    it('arms the lock before any template, and the next template is applied locked', () => {
+      renderWith({});
+      expect(screen.getByTestId('grid-lock-stub')).toHaveAttribute('data-lock', 'off');
+      fireEvent.click(screen.getByTestId('grid-lock-stub'));
+      expect(updateMontageGroupLayoutMock).toHaveBeenLastCalledWith('profile-1', 'ALL', { templateLocked: true });
+    });
+
+    it('shows an armed lock and applies the next template locked, every monitor eligible for a cell', () => {
+      renderWith({ templateLocked: true });
+      expect(screen.getByTestId('grid-lock-stub')).toHaveAttribute('data-lock', 'armed');
+      fireEvent.click(screen.getByTestId('grid-template-stub'));
+      expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith('profile-1', 'ALL', expect.objectContaining({
+        templateKey: 't1',
+        templateSlots: TEMPLATES.t1.cells.map((_, cell) => ['1', '2', '3'][cell] ?? ''),
+        templateLocked: true,
+      }));
+    });
+
+    it('disarms an armed lock', () => {
+      renderWith({ templateLocked: true });
+      fireEvent.click(screen.getByTestId('grid-lock-stub'));
+      expect(updateMontageGroupLayoutMock).toHaveBeenLastCalledWith('profile-1', 'ALL', { templateLocked: false });
+      expect(handleLoadSavedLayoutMock).not.toHaveBeenCalled();
+    });
+
     it('locks an applied template', () => {
       renderLocked(false);
-      expect(screen.getByTestId('grid-lock-stub')).toHaveAttribute('data-locked', 'false');
+      expect(screen.getByTestId('grid-lock-stub')).toHaveAttribute('data-lock', 'off');
       fireEvent.click(screen.getByTestId('grid-lock-stub'));
       expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith('profile-1', 'ALL', { templateLocked: true });
     });
@@ -1865,7 +1890,7 @@ describe('Montage Page', () => {
 
     it('unlocks into a free layout of the monitor cells at the template column count', () => {
       renderLocked();
-      expect(screen.getByTestId('grid-lock-stub')).toHaveAttribute('data-locked', 'true');
+      expect(screen.getByTestId('grid-lock-stub')).toHaveAttribute('data-lock', 'on');
       fireEvent.click(screen.getByTestId('grid-lock-stub'));
       const [layout, cols] = handleLoadSavedLayoutMock.mock.calls[0];
       expect(layout.map((item: { i: string; isResizable?: boolean }) => [item.i, item.isResizable]))

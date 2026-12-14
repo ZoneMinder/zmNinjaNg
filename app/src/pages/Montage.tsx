@@ -498,20 +498,24 @@ export default function Montage() {
 
   // The Layout button reads "T6" (template 6) until another layout replaces it,
   // stored as translated text like a saved layout's name (refs #631).
+  // Pressed with no template applied, the lock is armed and the next
+  // template applies locked.
+  const lockOn = bucket.templateLocked === true;
   const handleApplyTemplate = (config: TemplateConfig, name: string) => {
     applyTemplate(config);
-    // Which monitor took each cell, for a lock later.
+    // Which monitor takes each cell. A lock carries over to the new template,
+    // and then any monitor can take a cell, hidden ones included.
     updateGroupLayout({
       activeLayoutName: name,
       templateKey: templateKeyOf(config) ?? undefined,
-      templateSlots: slotsFor(config, cappedMonitors.map(tileIdFor)),
-      templateLocked: false,
+      templateSlots: slotsFor(config, (lockOn ? visibleMonitors : cappedMonitors).map(tileIdFor)),
+      templateLocked: lockOn,
     });
   };
 
   const handleToggleTemplateLock = () => {
-    if (!locked) {
-      updateGroupLayout({ templateLocked: true });
+    if (!lockOn || !locked) {
+      updateGroupLayout({ templateLocked: !lockOn });
       return;
     }
     // The cells become a free layout as they are; the hidden monitors come
@@ -702,7 +706,7 @@ export default function Montage() {
                 onLoadLayout={handleLoadLayout}
                 onDeleteLayout={handleDeleteLayout}
                 onApplyTemplate={handleApplyTemplate}
-                templateLocked={template ? template.locked : null}
+                templateLock={!lockOn ? 'off' : locked ? 'on' : 'armed'}
                 onToggleTemplateLock={handleToggleTemplateLock}
               />
               <Button

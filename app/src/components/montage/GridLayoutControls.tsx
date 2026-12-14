@@ -3,9 +3,10 @@
  *
  * Montage wrapper around GridColumnsMenu.
  * Adds save/load/delete layout menu sections and dialogs, and the
- * templates (refs #631). A template is a one-shot starting layout, so no
- * template item is ever shown as checked; the page names the Layout button
- * after the last one applied, as it does for a loaded saved layout.
+ * templates (refs #631). No template item is ever shown as checked; the
+ * page names the Layout button after the last one applied, as it does for a
+ * loaded saved layout. The Templates section's lock button keeps a template's
+ * cells fixed; pressed before a pick, it locks the next template applied.
  */
 
 import { useState } from 'react';
@@ -78,8 +79,9 @@ interface GridLayoutControlsProps {
   onDeleteLayout: (index: number) => void;
   /** `name` is the template's short translated name, for the Layout button. */
   onApplyTemplate: (config: TemplateConfig, name: string) => void;
-  /** Whether the applied template is locked; null when none is applied. */
-  templateLocked: boolean | null;
+  /** The template lock: off, armed (on, no template applied yet, so the next
+   *  one applies locked), or on (the applied template is locked). */
+  templateLock: 'off' | 'armed' | 'on';
   onToggleTemplateLock: () => void;
 }
 
@@ -93,7 +95,7 @@ export function GridLayoutControls({
   onLoadLayout,
   onDeleteLayout,
   onApplyTemplate,
-  templateLocked,
+  templateLock,
   onToggleTemplateLock,
 }: GridLayoutControlsProps) {
   const { t } = useTranslation();
@@ -136,8 +138,9 @@ export function GridLayoutControls({
   // The Layout button's short name for an applied template, such as T6.
   const templateShortName = (number: string) => t('montage.template_short', { number });
 
-  const lockLabel = t(templateLocked ? 'montage.unlock_template' : 'montage.lock_template');
-  const LockIcon = templateLocked ? Lock : LockOpen;
+  const lockPressed = templateLock !== 'off';
+  const lockLabel = t(lockPressed ? 'montage.unlock_template' : 'montage.lock_template');
+  const LockIcon = lockPressed ? Lock : LockOpen;
 
   const presets = [
     { cols: 1, icon: COLUMN_ICONS[0], label: t('montage.1col'), testId: 'montage-grid-preset-1' },
@@ -211,21 +214,19 @@ export function GridLayoutControls({
               <Save className="h-4 w-4 mr-2" />
               {t('montage.save_layout')}
             </Button>
-            <div className="text-xs font-medium text-muted-foreground pt-2 px-1">
-              {t('montage.templates')}
-            </div>
-            {templateLocked !== null && (
+            <div className="flex items-center justify-between gap-2 pt-2 px-1">
+              <span className="text-xs font-medium text-muted-foreground">{t('montage.templates')}</span>
               <Button
-                variant={templateLocked ? 'default' : 'outline'}
-                aria-pressed={templateLocked}
+                variant={lockPressed ? 'default' : 'outline'}
+                size="sm"
+                aria-pressed={lockPressed}
                 onClick={onToggleTemplateLock}
-                className="justify-start"
                 data-testid="montage-template-lock"
               >
                 <LockIcon className="h-4 w-4 mr-2" />
                 {lockLabel}
               </Button>
-            )}
+            </div>
             <div className="grid grid-cols-4 gap-2">
               {TEMPLATE_ENTRIES.map(({ id, config, number }) => (
                 <Button
@@ -289,13 +290,29 @@ export function GridLayoutControls({
               {t('montage.save_layout')}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-xs">{t('montage.templates')}</DropdownMenuLabel>
-            {templateLocked !== null && (
-              <DropdownMenuItem onClick={onToggleTemplateLock} data-testid="montage-template-lock">
-                <LockIcon className="h-4 w-4 mr-2" />
-                {lockLabel}
+            <div className="flex items-center justify-between gap-2 pr-1">
+              <DropdownMenuLabel className="text-xs">{t('montage.templates')}</DropdownMenuLabel>
+              {/* A menu item, so the keyboard reaches it; the menu stays open
+                  so the next pick can be a template. */}
+              <DropdownMenuItem
+                asChild
+                onSelect={(e) => {
+                  e.preventDefault();
+                  onToggleTemplateLock();
+                }}
+              >
+                <Button
+                  variant={lockPressed ? 'default' : 'outline'}
+                  size="sm"
+                  aria-pressed={lockPressed}
+                  className="h-7"
+                  data-testid="montage-template-lock"
+                >
+                  <LockIcon className="h-4 w-4 mr-1" />
+                  {lockLabel}
+                </Button>
               </DropdownMenuItem>
-            )}
+            </div>
             <div role="group" aria-label={t('montage.templates')} className="grid grid-cols-2 gap-1">
               {TEMPLATE_ENTRIES.map(({ id, config, number }) => (
                 <DropdownMenuItem
@@ -314,7 +331,7 @@ export function GridLayoutControls({
           </>
         )}
       />
-      {templateLocked && (
+      {templateLock === 'on' && (
         <Lock
           className="h-4 w-4 text-muted-foreground shrink-0"
           role="img"

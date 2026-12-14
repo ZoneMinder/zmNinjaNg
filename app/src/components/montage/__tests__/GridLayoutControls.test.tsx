@@ -35,7 +35,7 @@ const baseProps = {
   onLoadLayout: vi.fn(),
   onDeleteLayout: vi.fn(),
   onApplyTemplate: vi.fn(),
-  templateLocked: null,
+  templateLock: 'off' as const,
   onToggleTemplateLock: vi.fn(),
 };
 
@@ -208,37 +208,59 @@ describe('GridLayoutControls', () => {
     });
   });
 
-  // refs #631: a lock keeps an applied template's cells in place.
+  // refs #631: a lock keeps an applied template's cells in place. It is a
+  // button in the Templates section, there before a template is picked, so a
+  // user can lock first and then pick.
   describe('template lock', () => {
-    it('offers a lock only once a template is applied, and locks it from the menu', async () => {
+    it('shows the lock button in the templates section before any template, and keeps the menu open', async () => {
       const user = userEvent.setup();
-      const { rerender } = render(<GridLayoutControls {...baseProps} />);
+      render(<GridLayoutControls {...baseProps} />);
       await user.click(screen.getByTestId('montage-layout-trigger'));
-      expect(screen.queryByRole('menuitem', { name: 'montage.lock_template' })).not.toBeInTheDocument();
-
-      rerender(<GridLayoutControls {...baseProps} templateLocked={false} />);
-      await user.click(screen.getByRole('menuitem', { name: 'montage.lock_template' }));
+      const lock = screen.getByTestId('montage-template-lock');
+      expect(lock).toHaveAttribute('aria-pressed', 'false');
+      expect(lock).toHaveAccessibleName('montage.lock_template');
+      await user.click(lock);
       expect(baseProps.onToggleTemplateLock).toHaveBeenCalledTimes(1);
+      // Still open, so the next pick is a template.
+      expect(screen.getByTestId('montage-template-option-t1')).toBeVisible();
       expect(screen.queryByTestId('montage-template-locked-icon')).not.toBeInTheDocument();
     });
 
-    it('shows the lock icon beside the layout button and offers unlock while locked', async () => {
+    it('shows an armed lock as pressed, with no locked icon until a template is applied', async () => {
       const user = userEvent.setup();
-      render(<GridLayoutControls {...baseProps} templateLocked />);
+      render(<GridLayoutControls {...baseProps} templateLock="armed" />);
+      expect(screen.queryByTestId('montage-template-locked-icon')).not.toBeInTheDocument();
+      await user.click(screen.getByTestId('montage-layout-trigger'));
+      const lock = screen.getByTestId('montage-template-lock');
+      expect(lock).toHaveAttribute('aria-pressed', 'true');
+      expect(lock).toHaveAccessibleName('montage.unlock_template');
+    });
+
+    it('shows the lock icon beside the layout button while a template is locked', async () => {
+      const user = userEvent.setup();
+      render(<GridLayoutControls {...baseProps} templateLock="on" />);
       expect(screen.getByTestId('montage-template-locked-icon')).toHaveAttribute('aria-label', 'montage.template_locked');
       await user.click(screen.getByTestId('montage-layout-trigger'));
-      await user.click(screen.getByRole('menuitem', { name: 'montage.unlock_template' }));
+      await user.click(screen.getByTestId('montage-template-lock'));
       expect(baseProps.onToggleTemplateLock).toHaveBeenCalledTimes(1);
     });
 
     it('shows the lock as a pressed button in the mobile sheet', async () => {
       const user = userEvent.setup();
-      render(<GridLayoutControls {...baseProps} isMobile templateLocked />);
+      render(<GridLayoutControls {...baseProps} isMobile templateLock="on" />);
       await user.click(screen.getByTestId('montage-layout-trigger'));
       const button = await screen.findByRole('button', { name: 'montage.unlock_template' });
       expect(button).toHaveAttribute('aria-pressed', 'true');
       await user.click(button);
       expect(baseProps.onToggleTemplateLock).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the lock button in the mobile sheet before any template', async () => {
+      const user = userEvent.setup();
+      render(<GridLayoutControls {...baseProps} isMobile />);
+      await user.click(screen.getByTestId('montage-layout-trigger'));
+      const button = await screen.findByRole('button', { name: 'montage.lock_template' });
+      expect(button).toHaveAttribute('aria-pressed', 'false');
     });
   });
 });

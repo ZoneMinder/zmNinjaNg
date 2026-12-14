@@ -490,7 +490,11 @@ When('I toggle the montage template lock from the layout menu', async ({ page })
   await page.getByTestId('montage-layout-trigger').click();
   const lock = page.getByTestId('montage-template-lock');
   await expect(lock).toBeVisible({ timeout: testConfig.timeouts.element });
+  const pressed = await lock.getAttribute('aria-pressed');
   await lock.click();
+  // The menu stays open so a template can be picked next.
+  await expect(lock).not.toHaveAttribute('aria-pressed', pressed ?? '', { timeout: testConfig.timeouts.element });
+  await page.keyboard.press('Escape');
   await expect(lock).toBeHidden({ timeout: testConfig.timeouts.element });
 });
 

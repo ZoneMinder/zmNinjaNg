@@ -63,7 +63,7 @@ servers with a camera on the same ID keep separate cells.
 ```{figure} ../_static/img/screens/montage/layout-menu.jpg
 :align: right
 :width: 240px
-:alt: The Layout menu open on a phone: a Columns section with the column counts and Custom, Save layout, then fourteen numbered template thumbnails
+:alt: The Layout menu open on a phone: a Columns section with the column counts and Custom, Save layout, then a Templates section with a Lock template button and fourteen numbered template thumbnails
 
 The Layout menu
 ```
@@ -94,9 +94,11 @@ empty and the tiles below move up into the gap.
 
 ### Locking a template
 
-After you pick a template, the **Layout** menu offers **Lock template**. A
-locked template keeps its cells where they are, and a lock icon shows next to
-the **Layout** button. While it is locked:
+The **Templates** section of the **Layout** menu has a **Lock template**
+button. Press it after you pick a template, or before: then the next template
+you pick is locked as soon as it is applied. A locked template keeps its cells
+where they are, and a lock icon shows next to the **Layout** button. While it
+is locked:
 
 - No tile can be dragged or resized, in Edit Mode too, and Edit Mode has no
   **Fill window** button.
@@ -110,7 +112,8 @@ the **Layout** button. While it is locked:
   small picture. A hidden camera you pick takes the cell, and the camera that
   was there is hidden. An empty cell has the same button outside Edit Mode.
 
-**Unlock template** in the same menu ends the lock. The tiles stay where they
+**Unlock template**, the same button pressed again, ends the lock. Picking
+another template while one is locked keeps the lock on. The tiles stay where they
 are, the empty cells go away, and the hidden cameras come back below the
 template. Picking a column count, another template or a saved layout also
 ends the lock.

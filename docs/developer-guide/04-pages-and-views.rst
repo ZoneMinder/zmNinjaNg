@@ -500,7 +500,12 @@ compacted layout over the stored one.
 
 A template can be locked. ``handleApplyTemplate`` in ``Montage.tsx`` also
 stores ``templateKey``, ``templateSlots`` (the tile id in each cell, ``''``
-for an empty one) and ``templateLocked: false`` in the group's bucket. A
+for an empty one) and ``templateLocked`` in the group's bucket.
+``templateLocked`` carries over from before the pick: the lock button in
+``GridLayoutControls`` is always there, and pressed with no template applied
+it only sets ``templateLocked``, so the next template applies locked
+(``templateLock`` is ``'armed'``). A locked pick fills the cells from every
+visible monitor, not only the ones on the grid. A
 column preset or a saved layout clears all three, and a swap updates
 ``templateSlots`` through ``swapInSlots``. ``readTemplate`` in
 ``template-lock.ts`` reads them back and drops malformed values, since they
