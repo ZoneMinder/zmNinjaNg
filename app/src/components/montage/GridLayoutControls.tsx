@@ -218,13 +218,15 @@ export function GridLayoutControls({
               <span className="text-xs font-medium text-muted-foreground">{t('montage.templates')}</span>
               <Button
                 variant={lockPressed ? 'default' : 'outline'}
-                size="sm"
+                size="icon"
+                className="h-8 w-8"
                 aria-pressed={lockPressed}
+                aria-label={lockLabel}
+                title={lockLabel}
                 onClick={onToggleTemplateLock}
                 data-testid="montage-template-lock"
               >
-                <LockIcon className="h-4 w-4 mr-2" />
-                {lockLabel}
+                <LockIcon className="h-4 w-4" />
               </Button>
             </div>
             <div className="grid grid-cols-4 gap-2">
@@ -303,13 +305,14 @@ export function GridLayoutControls({
               >
                 <Button
                   variant={lockPressed ? 'default' : 'outline'}
-                  size="sm"
+                  size="icon"
                   aria-pressed={lockPressed}
-                  className="h-7"
+                  aria-label={lockLabel}
+                  title={lockLabel}
+                  className="h-7 w-7"
                   data-testid="montage-template-lock"
                 >
-                  <LockIcon className="h-4 w-4 mr-1" />
-                  {lockLabel}
+                  <LockIcon className="h-4 w-4" />
                 </Button>
               </DropdownMenuItem>
             </div>

@@ -64,6 +64,7 @@ export function TileSwapMenu({ tileId, targets, onSwap, label, className }: Tile
           <DropdownMenuItem
             key={target.tileId}
             onSelect={() => onSwap(target.tileId)}
+            className="gap-3"
             data-testid={`montage-swap-option-${target.tileId}`}
           >
             {target.thumbnail}
