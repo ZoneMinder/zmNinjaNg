@@ -63,6 +63,7 @@ import { useScrollPad } from '../hooks/useScrollPad';
 import { useFullscreenMode } from '../hooks/useFullscreenMode';
 import { tileIdFor } from '../components/montage/hooks/useMontageGrid';
 import { useTemplateLock } from '../components/montage/hooks/useTemplateLock';
+import { useFillHeight } from '../components/montage/hooks/useFillHeight';
 import { TileSwapMenu } from '../components/montage/TileSwapMenu';
 import { thumbnailTargets } from '../components/montage/swap-targets';
 import {
@@ -385,7 +386,7 @@ export default function Montage() {
   );
 
   // Container resize observation
-  const { containerRef, height: gridHeight } = useContainerResize({
+  const { containerRef } = useContainerResize({
     onWidthChange: handleWidthChange,
     currentWidthRef,
   });
@@ -407,6 +408,8 @@ export default function Montage() {
     },
     [containerRef]
   );
+  // A locked template fills the window without scrolling (refs #631).
+  const fillHeight = useFillHeight(locked ? scrollContainer : null);
 
   // Viewport gating (refs #337): All mode only. A tile scrolled out of the
   // container (plus a container's worth of margin) holds no connection at
@@ -867,7 +870,8 @@ export default function Montage() {
               emptyIds: locked.emptyIds,
               candidates: visibleMonitors,
               onPick: handlePickForCell,
-              rowHeight: gridHeight / locked.config.rows,
+              // Whole pixels, so rounding never pushes the last row past the window.
+              rowHeight: Math.floor(fillHeight / locked.config.rows),
             }}
             resolveOwnerProfile={resolveOwnerProfile}
             resolveNewEventCount={resolveNewEventCount}

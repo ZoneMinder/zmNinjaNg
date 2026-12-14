@@ -520,9 +520,13 @@ holds the cells' monitors and also the tile id in each cell: ``cellTileIds``
 turns a cell whose monitor is not on screen into ``empty-slot-<n>``. The
 page does not use the hook's layout then. It shows ``lockedLayout``
 instead: one grid row per template row, none draggable or resizable, and
-``MontageGridSections`` sets the grid's ``rowHeight`` to the scroller's
-height (``useContainerResize`` measures it) divided by the template's rows,
-so the template fills the window like the original CSS grid did. Nothing writes ``workingLayout`` while the template is locked, and
+``MontageGridSections`` sets the grid's ``rowHeight`` to ``useFillHeight``
+divided by the template's rows, in whole pixels, so the template fills the
+window with no scrolling, like the original CSS grid did. ``useFillHeight``
+measures from the scroller's content top to its bottom or the window's,
+whichever is higher on screen. The window caps it because the scroller can
+grow with its content, and a height taken from the scroller alone fed back:
+taller rows made a taller scroller. Nothing writes ``workingLayout`` while the template is locked, and
 the fill button is hidden. ``MontageGridSections`` renders an empty cell with
 a picker and gives every swap menu the visible monitors, each with a
 ``MonitorThumbnail`` (one ``mode=single`` image, no connkey) from

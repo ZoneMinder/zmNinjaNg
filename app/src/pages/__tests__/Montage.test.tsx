@@ -178,7 +178,7 @@ vi.mock('../../components/montage', async (importOriginal) => {
     ),
     MontageTileErrorBoundary: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
     useMontageGrid: (options: unknown) => useMontageGridMock(options),
-    useContainerResize: () => ({ containerRef: vi.fn(), height: 600 }),
+    useContainerResize: () => ({ containerRef: vi.fn() }),
   };
 });
 
@@ -187,6 +187,9 @@ vi.mock('../../components/montage', async (importOriginal) => {
 // question about the renders in between: a tile that mounts unpaused has
 // already minted a connkey by the time a later render pauses it.
 const pausedRenders: boolean[] = [];
+
+// jsdom has no layout; the hook's own test covers the measuring.
+vi.mock('../../components/montage/hooks/useFillHeight', () => ({ useFillHeight: () => 600 }));
 
 // One request per thumbnail is its own concern; here it only marks which
 // monitor a swap menu entry shows.
@@ -1885,8 +1888,8 @@ describe('Montage Page', () => {
 
     it('fills the visible height with the locked template rows', () => {
       renderLocked();
-      // A 600px grid and template 3's rows.
-      expect(screen.getByTestId('rgl-grid')).toHaveAttribute('data-row-height', String(600 / TEMPLATES.t3.rows));
+      // 600px to fill, split over template 3's rows in whole pixels.
+      expect(screen.getByTestId('rgl-grid')).toHaveAttribute('data-row-height', String(Math.floor(600 / TEMPLATES.t3.rows)));
     });
 
     it('shows only the monitors in the cells, an empty cell for the one that is gone, and no fill button', () => {
