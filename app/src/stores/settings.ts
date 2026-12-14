@@ -142,7 +142,10 @@ export interface MontageGroupLayout {
   templateKey?: string;
   /** Tile id in each template cell, in cell order; '' is an empty cell. */
   templateSlots?: string[];
-  /** The template's cells are fixed and extra monitors hidden (refs #631). */
+  /** Monitors added to an unlocked template as extra tiles (refs #631). */
+  templateExtras?: string[];
+  /** The template's cells are fixed (refs #631). Kept when a column layout
+   *  replaces the template, so the next template applies locked. */
   templateLocked?: boolean;
 }
 

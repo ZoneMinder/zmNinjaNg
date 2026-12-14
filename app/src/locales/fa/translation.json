@@ -984,7 +984,8 @@
     "lock_template": "قفل کردن قالب",
     "unlock_template": "باز کردن قفل قالب",
     "template_locked": "قالب قفل است",
-    "pick_monitor": "انتخاب دوربین"
+    "pick_monitor": "انتخاب دوربین",
+    "add_monitor": "افزودن دوربین"
   },
   "notification_history": {
     "title": "اعلان‌ها",

@@ -27,8 +27,8 @@ import { cn } from '../../lib/utils';
 import { GRID_LAYOUT } from '../../lib/zmninja-ng-constants';
 import { MontageMonitor } from '../monitors/MontageMonitor';
 import { MontageTileErrorBoundary } from './MontageTileErrorBoundary';
-import { TileSwapMenu, type SwapTarget } from './TileSwapMenu';
-import { MonitorThumbnail } from '../monitors/MonitorThumbnail';
+import { TileSwapMenu } from './TileSwapMenu';
+import { thumbnailTargets } from './swap-targets';
 import { ProfileSectionList } from '../profiles/ProfileSectionList';
 import { internalColsForCols, tileIdFor, type MontageTileMonitorData } from './hooks/useMontageGrid';
 
@@ -206,20 +206,8 @@ export function MontageGridSections({
 
   // What a locked cell can show: every candidate but its own monitor, each
   // with a thumbnail.
-  const lockedTargets = (cellTileId: string): SwapTarget[] =>
-    (lockedTemplate?.candidates ?? []).flatMap((other) => {
-      const otherId = tileIdFor(other);
-      if (otherId === cellTileId) return [];
-      const owner = resolveOwnerProfile(other.profileId);
-      return [{
-        tileId: otherId,
-        name: other.Monitor.Name,
-        profileChip: other.profileChip,
-        thumbnail: owner && (
-          <MonitorThumbnail monitorId={other.Monitor.Id} profileId={owner.id} className="h-9 w-16 shrink-0 rounded" />
-        ),
-      }];
-    });
+  const lockedTargets = (cellTileId: string) =>
+    thumbnailTargets(lockedTemplate?.candidates ?? [], resolveOwnerProfile, cellTileId);
 
   const renderEmptyCell = (cellTileId: string): ReactNode => (
     <div

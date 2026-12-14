@@ -984,7 +984,8 @@
     "lock_template": "锁定模板",
     "unlock_template": "解锁模板",
     "template_locked": "模板已锁定",
-    "pick_monitor": "选择监视器"
+    "pick_monitor": "选择监视器",
+    "add_monitor": "添加监视器"
   },
   "notification_history": {
     "title": "通知",

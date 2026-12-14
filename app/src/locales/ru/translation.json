@@ -1002,7 +1002,8 @@
     "lock_template": "Закрепить шаблон",
     "unlock_template": "Открепить шаблон",
     "template_locked": "Шаблон закреплён",
-    "pick_monitor": "Выбрать монитор"
+    "pick_monitor": "Выбрать монитор",
+    "add_monitor": "Добавить монитор"
   },
   "notification_history": {
     "title": "Уведомления",

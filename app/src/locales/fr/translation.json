@@ -984,7 +984,8 @@
     "lock_template": "Verrouiller le modèle",
     "unlock_template": "Déverrouiller le modèle",
     "template_locked": "Modèle verrouillé",
-    "pick_monitor": "Choisir un moniteur"
+    "pick_monitor": "Choisir un moniteur",
+    "add_monitor": "Ajouter un moniteur"
   },
   "notification_history": {
     "title": "Notifications",

@@ -111,7 +111,10 @@ shows the template's cells at the current width and nothing moves, a cell
 whose monitor is gone shows empty, and monitors past the last cell are
 hidden. Each tile's swap menu, and an empty cell's picker, lists every
 visible monitor with a thumbnail; a pick changes `templateSlots`. Unlock
-writes the cells and the hidden monitors below them as an ordinary layout.
+writes the cells as an ordinary layout and the hidden monitors stay hidden.
+Any applied template shows only its cells' monitors plus `templateExtras`,
+which edit mode's Add monitor menu adds to while unlocked. The lock survives
+a column layout, so the next template applies locked.
 
 ## Tests
 
@@ -143,4 +146,5 @@ writes the cells and the hidden monitors below them as an ordinary layout.
   and the lock toggle and icon.
 - `montage.feature`: lock template 3, only the cells' monitors show, no tile
   can be resized, the swap menu lists every other monitor with a thumbnail,
-  and unlock brings the hidden monitors back.
+  unlock keeps the same monitors, a column layout shows them all, and the
+  lock is still on for the next template.

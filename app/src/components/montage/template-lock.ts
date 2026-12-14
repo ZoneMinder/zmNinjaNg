@@ -23,10 +23,12 @@ export interface AppliedTemplate {
   config: TemplateConfig;
   /** One tile id per cell, '' for an empty cell. */
   slots: string[];
+  /** Monitors added as extra tiles while unlocked. */
+  extras: string[];
   locked: boolean;
 }
 
-type TemplateFields = Pick<MontageGroupLayout, 'templateKey' | 'templateSlots' | 'templateLocked'>;
+type TemplateFields = Pick<MontageGroupLayout, 'templateKey' | 'templateSlots' | 'templateExtras' | 'templateLocked'>;
 
 export const templateKeyOf = (config: TemplateConfig): string | null =>
   Object.keys(TEMPLATES).find((key) => TEMPLATES[key] === config) ?? null;
@@ -44,7 +46,10 @@ export function readTemplate(bucket: Partial<TemplateFields> | undefined): Appli
     const id = stored[index];
     return typeof id === 'string' ? id : '';
   });
-  return { key, config, slots, locked: bucket?.templateLocked === true };
+  const extras = Array.isArray(bucket?.templateExtras)
+    ? [...new Set((bucket.templateExtras as unknown[]).filter((id): id is string => typeof id === 'string' && id !== ''))]
+    : [];
+  return { key, config, slots, extras, locked: bucket?.templateLocked === true };
 }
 
 /** The tile id each cell renders: its monitor, or an empty cell's id. */

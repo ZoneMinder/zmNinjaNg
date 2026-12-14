@@ -21,8 +21,15 @@ describe('readTemplate', () => {
       key: 't2',
       config: TEMPLATES.t2,
       slots,
+      extras: [],
       locked: true,
     });
+  });
+
+  it('reads the extra tiles added to an unlocked template, dropping malformed and duplicate ids', () => {
+    expect(readTemplate({ templateKey: 't3', templateExtras: ['7', 3, '7', '', '8'] as unknown as string[] })?.extras)
+      .toEqual(['7', '8']);
+    expect(readTemplate({ templateKey: 't3', templateExtras: 'x' as unknown as string[] })?.extras).toEqual([]);
   });
 
   it('pads short slot lists and trims long ones to the template cells', () => {

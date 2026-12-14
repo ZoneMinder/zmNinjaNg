@@ -984,7 +984,8 @@
     "lock_template": "Bloquear plantilla",
     "unlock_template": "Desbloquear plantilla",
     "template_locked": "Plantilla bloqueada",
-    "pick_monitor": "Elegir un monitor"
+    "pick_monitor": "Elegir un monitor",
+    "add_monitor": "Añadir monitor"
   },
   "notification_history": {
     "title": "Notificaciones",

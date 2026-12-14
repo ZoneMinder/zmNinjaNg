@@ -984,7 +984,8 @@
     "lock_template": "Vorlage sperren",
     "unlock_template": "Vorlage entsperren",
     "template_locked": "Vorlage gesperrt",
-    "pick_monitor": "Monitor wählen"
+    "pick_monitor": "Monitor wählen",
+    "add_monitor": "Monitor hinzufügen"
   },
   "notification_history": {
     "title": "Benachrichtigungen",

@@ -88,9 +88,13 @@ cropped inside its cell, depending on the feed setting in the ⋮ menu.
 After you pick a template, the **Layout** button shows its number, such as
 **T6** for template 6, until you pick a column count or load a saved layout.
 
-Cameras past the template's last cell go below it, one column each, and so
-do cameras added later. With fewer cameras than cells, the last cells stay
-empty and the tiles below move up into the gap.
+A template shows only the cameras in its cells. Cameras past the last cell
+are hidden, and so are cameras added later. To show a hidden camera as an
+extra tile, turn on Edit Mode and press the **+** button (Add monitor) next
+to **Edit**; it lists the hidden cameras, each with a small picture. With
+fewer cameras than cells, the last cells stay empty and the tiles below move
+up into the gap. Picking a column count or a saved layout shows every camera
+again.
 
 ### Locking a template
 
@@ -103,8 +107,9 @@ is locked:
 
 - No tile can be dragged or resized, in Edit Mode too, and Edit Mode has no
   **Fill window** button.
-- Cameras past the last cell are hidden, and so are cameras added later. The
-  montage shows no pages, since the template is one screen.
+- Only the cells' cameras show, extra tiles added with **+** are hidden too,
+  and Edit Mode has no **+** button. The montage shows no pages, since the
+  template is one screen.
 - If a camera in a cell goes away (deleted, disabled, offline with **Skip
   offline monitors** on, or out of the group), its cell stays empty until the
   camera comes back or you pick another one.
@@ -113,11 +118,10 @@ is locked:
   small picture. A hidden camera you pick takes the cell, and the camera that
   was there is hidden. An empty cell has the same button outside Edit Mode.
 
-Pressing the lock button again ends the lock. Picking
-another template while one is locked keeps the lock on. The tiles stay where they
-are, the empty cells go away, and the hidden cameras come back below the
-template. Picking a column count, another template or a saved layout also
-ends the lock.
+Pressing the lock button again ends the lock. The tiles stay where they are
+and the empty cells go away, but the hidden cameras stay hidden. The lock
+stays on when you pick another template, a column count or a saved layout,
+so the next template you pick is locked too.
 
 ## Edit Mode
 

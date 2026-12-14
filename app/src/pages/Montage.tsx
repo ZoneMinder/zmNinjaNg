@@ -17,7 +17,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTvKeyHandler } from '../hooks/useTvKeyHandler';
 import { useTvMode } from '../hooks/useTvMode';
 import { Button } from '../components/ui/button';
-import { Video, Maximize, Pencil, RulerDimensionLine, Layers } from 'lucide-react';
+import { Video, Maximize, Pencil, RulerDimensionLine, Layers, Plus } from 'lucide-react';
 import { RefreshButton } from '../components/common/RefreshButton';
 import { ErrorBanner } from '../components/ui/query-state';
 import { ZmsProbeBanner } from '../components/monitors/ZmsProbeBanner';
@@ -63,12 +63,15 @@ import { useScrollPad } from '../hooks/useScrollPad';
 import { useFullscreenMode } from '../hooks/useFullscreenMode';
 import { tileIdFor } from '../components/montage/hooks/useMontageGrid';
 import { useTemplateLock } from '../components/montage/hooks/useTemplateLock';
+import { TileSwapMenu } from '../components/montage/TileSwapMenu';
+import { thumbnailTargets } from '../components/montage/swap-targets';
 import {
   lockedLayout, placeInCell, slotsFor, swapInSlots, templateKeyOf, unlockedLayout,
 } from '../components/montage/template-lock';
 
 // Clears the applied template when another layout replaces it (refs #631).
-const NO_TEMPLATE = { templateKey: undefined, templateSlots: undefined, templateLocked: false };
+// The lock stays, so the next template applies locked.
+const NO_TEMPLATE = { templateKey: undefined, templateSlots: undefined, templateExtras: undefined };
 
 export default function Montage() {
   const navigate = useNavigate();
@@ -181,6 +184,8 @@ export default function Montage() {
   // A locked template (refs #631) shows only the monitors its cells hold.
   const templateLock = useTemplateLock(bucket, visibleMonitors);
   const locked = templateLock.locked;
+  // A template shows only its own monitors, so it never pages either.
+  const shown = templateLock.shown;
 
   // Edit mode state lifted to page level. Declared here because paging below
   // turns itself off for it.
@@ -204,8 +209,8 @@ export default function Montage() {
   // of the previous list says nothing about this one.
   const paging = useMonitorPaging({
     // A locked template is one fixed screen, so it never pages either.
-    items: locked ? locked.tiles : visibleMonitors,
-    pageSize: isEditMode || locked ? MONITOR_PAGING.off : settings.monitorsPerPage,
+    items: shown ? shown.tiles : visibleMonitors,
+    pageSize: isEditMode || shown ? MONITOR_PAGING.off : settings.monitorsPerPage,
     resetKey: `${currentProfileId ?? ''}:${groupKey}`,
   });
 
@@ -509,6 +514,7 @@ export default function Montage() {
       activeLayoutName: name,
       templateKey: templateKeyOf(config) ?? undefined,
       templateSlots: slotsFor(config, (lockOn ? visibleMonitors : cappedMonitors).map(tileIdFor)),
+      templateExtras: [],
       templateLocked: lockOn,
     });
   };
@@ -518,8 +524,8 @@ export default function Montage() {
       updateGroupLayout({ templateLocked: !lockOn });
       return;
     }
-    // The cells become a free layout as they are; the hidden monitors come
-    // back as new tiles, which the grid adds below.
+    // The cells become a free layout as they are. The hidden monitors stay
+    // hidden: Add monitor or a column layout brings them back.
     if (lockedGrid) {
       handleLoadSavedLayout(unlockedLayout(lockedGrid), locked.config.cols, { width: gridWidth, headerPx: tileHeaderPx });
     }
@@ -529,7 +535,12 @@ export default function Montage() {
   const template = templateLock.template;
   const handleSwapTiles = (aId: string, bId: string) => {
     swapTiles(aId, bId);
-    if (template) updateGroupLayout({ templateSlots: swapInSlots(template.slots, aId, bId) });
+    if (template) {
+      updateGroupLayout({
+        templateSlots: swapInSlots(template.slots, aId, bId),
+        templateExtras: swapInSlots(template.extras, aId, bId),
+      });
+    }
   };
   const handlePickForCell = (cellTileId: string, monitorTileId: string) => {
     const cell = locked?.cellIds.indexOf(cellTileId) ?? -1;
@@ -735,6 +746,18 @@ export default function Montage() {
                 >
                   <RulerDimensionLine className="h-4 w-4" />
                 </Button>
+              )}
+              {isEditMode && template && !locked && shown && (
+                // An unlocked template shows only its own monitors; this
+                // brings a hidden one in as an extra tile.
+                <TileSwapMenu
+                  tileId="montage-add-monitor"
+                  targets={thumbnailTargets(shown.hidden, resolveOwnerProfile)}
+                  onSwap={(tileId) => updateGroupLayout({ templateExtras: [...template.extras, tileId] })}
+                  label={t('montage.add_monitor')}
+                  icon={<Plus className="h-4 w-4" />}
+                  className="static h-8 w-8 sm:h-9 sm:w-9 flex items-center justify-center rounded-md border border-input bg-background p-0 text-foreground hover:bg-accent hover:text-accent-foreground"
+                />
               )}
               <Button
                 onClick={() => handleToggleFullscreen(true)}

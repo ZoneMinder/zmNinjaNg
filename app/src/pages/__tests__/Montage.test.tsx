@@ -643,7 +643,7 @@ describe('Montage Page', () => {
         activeLayoutName: null,
         templateKey: undefined,
         templateSlots: undefined,
-        templateLocked: false,
+        templateExtras: undefined,
       });
     });
 
@@ -678,7 +678,7 @@ describe('Montage Page', () => {
         activeLayoutName: 'Wall',
         templateKey: undefined,
         templateSlots: undefined,
-        templateLocked: false,
+        templateExtras: undefined,
       });
     });
 
@@ -1812,17 +1812,42 @@ describe('Montage Page', () => {
         activeLayoutName: 'Template 4',
         templateKey: 't1',
         templateSlots: TEMPLATES.t1.cells.map((_, cell) => ['1', '2', '3'][cell] ?? ''),
+        templateExtras: [],
         templateLocked: false,
       });
     });
 
-    it('follows an unlocked swap in the template cells', () => {
-      renderLocked(false);
+    it('follows an unlocked swap in the template cells and the added tiles', () => {
+      renderWith({ templateKey: 't3', templateSlots: ['1', 'gone', '2', '', '', ''], templateExtras: ['3'] });
       fireEvent.click(screen.getByTestId('montage-edit-toggle'));
       openMenu(screen.getByTestId('montage-swap-1'));
-      fireEvent.click(screen.getByTestId('montage-swap-option-2'));
-      expect(swapTilesMock).toHaveBeenCalledWith('1', '2');
-      slotsWritten(['2', 'gone', '1', '', '', '']);
+      fireEvent.click(screen.getByTestId('montage-swap-option-3'));
+      expect(swapTilesMock).toHaveBeenCalledWith('1', '3');
+      expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith('profile-1', 'ALL', {
+        templateSlots: ['3', 'gone', '2', '', '', ''],
+        templateExtras: ['1'],
+      });
+    });
+
+    it('shows only the cell monitors and added tiles of an unlocked template, and adds a hidden one', () => {
+      renderWith({ templateKey: 't3', templateSlots: ['1', '', '', '', '', ''], templateExtras: [] });
+      expect(lastGridMonitorIds()).toEqual(['1']);
+      fireEvent.click(screen.getByTestId('montage-edit-toggle'));
+      openMenu(screen.getByTestId('montage-swap-montage-add-monitor'));
+      expect(menuItems()).toEqual(['Garage', 'Yard']);
+      expect(screen.getAllByTestId(/^swap-thumbnail-/).map((el) => el.dataset.testid))
+        .toEqual(['swap-thumbnail-2', 'swap-thumbnail-3']);
+      fireEvent.click(screen.getByTestId('montage-swap-option-3'));
+      expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith('profile-1', 'ALL', { templateExtras: ['3'] });
+    });
+
+    it('keeps the lock on through a column layout, so the next template applies locked', () => {
+      renderLocked();
+      fireEvent.click(screen.getByTestId('grid-apply-stub'));
+      const write = updateMontageGroupLayoutMock.mock.calls.at(-1)![2];
+      expect(write).toEqual({
+        activeLayoutName: null, templateKey: undefined, templateSlots: undefined, templateExtras: undefined,
+      });
     });
 
     it('arms the lock before any template, and the next template is applied locked', () => {
@@ -1839,6 +1864,7 @@ describe('Montage Page', () => {
       expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith('profile-1', 'ALL', expect.objectContaining({
         templateKey: 't1',
         templateSlots: TEMPLATES.t1.cells.map((_, cell) => ['1', '2', '3'][cell] ?? ''),
+        templateExtras: [],
         templateLocked: true,
       }));
     });

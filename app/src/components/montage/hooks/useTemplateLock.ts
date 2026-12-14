@@ -1,7 +1,9 @@
 /**
- * The page's view of a locked template (refs #631): which tile each cell
- * shows, which monitors are hidden because no cell holds them, and the
- * empty cells. Null `locked` when no template is applied or it is unlocked.
+ * The page's view of an applied template (refs #631). Only the monitors in
+ * its cells, plus any added as extra tiles while unlocked, are shown; the
+ * rest are hidden. `locked` adds which tile each cell shows and the empty
+ * cells; null when no template is applied or it is unlocked. `shown` is null
+ * when no template is applied.
  */
 
 import { useMemo } from 'react';
@@ -11,11 +13,20 @@ import { cellTileIds, isEmptySlotId, readTemplate } from '../template-lock';
 import { tileIdFor } from './useMontageGrid';
 
 export function useTemplateLock(bucket: MontageGroupLayout, monitors: MontageTileItem[]) {
-  const { templateKey, templateSlots, templateLocked } = bucket;
+  const { templateKey, templateSlots, templateExtras, templateLocked } = bucket;
   const template = useMemo(
-    () => readTemplate({ templateKey, templateSlots, templateLocked }),
-    [templateKey, templateSlots, templateLocked]
+    () => readTemplate({ templateKey, templateSlots, templateExtras, templateLocked }),
+    [templateKey, templateSlots, templateExtras, templateLocked]
   );
+
+  const shown = useMemo(() => {
+    if (!template || template.locked) return null;
+    const ids = new Set([...template.slots, ...template.extras]);
+    return {
+      tiles: monitors.filter((item) => ids.has(tileIdFor(item))),
+      hidden: monitors.filter((item) => !ids.has(tileIdFor(item))),
+    };
+  }, [template, monitors]);
 
   const locked = useMemo(() => {
     if (!template?.locked) return null;
@@ -32,5 +43,5 @@ export function useTemplateLock(bucket: MontageGroupLayout, monitors: MontageTil
     };
   }, [template, monitors]);
 
-  return { template, locked };
+  return { template, locked, shown: locked ?? shown };
 }

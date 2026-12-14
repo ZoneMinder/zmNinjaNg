@@ -984,7 +984,8 @@
     "lock_template": "Lock template",
     "unlock_template": "Unlock template",
     "template_locked": "Template locked",
-    "pick_monitor": "Pick a monitor"
+    "pick_monitor": "Pick a monitor",
+    "add_monitor": "Add monitor"
   },
   "notification_history": {
     "title": "Notifications",

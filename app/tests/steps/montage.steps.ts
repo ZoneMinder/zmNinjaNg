@@ -386,6 +386,8 @@ Then('the info popover should show a resolution and the capture settings', async
 // --- Templates (in the Layout menu) ---
 
 When('I pick the montage template {string} from the layout menu', async ({ page }, templateId: string) => {
+  // A click while the menu from the last step is still closing is dropped.
+  await expect(page.getByRole('menu')).toHaveCount(0, { timeout: testConfig.timeouts.element });
   await page.getByTestId('montage-layout-trigger').click();
   const option = page.getByTestId(`montage-template-option-${templateId}`);
   await expect(option).toBeVisible({ timeout: testConfig.timeouts.element });

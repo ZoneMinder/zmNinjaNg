@@ -31,10 +31,12 @@ interface TileSwapMenuProps {
   onSwap: (otherTileId: string) => void;
   /** The button's name; the swap wording by default. */
   label?: string;
+  /** The button's icon; the swap icon by default. */
+  icon?: ReactNode;
   className?: string;
 }
 
-export function TileSwapMenu({ tileId, targets, onSwap, label, className }: TileSwapMenuProps) {
+export function TileSwapMenu({ tileId, targets, onSwap, label, icon, className }: TileSwapMenuProps) {
   const { t } = useTranslation();
   if (targets.length === 0) return null;
   const name = label ?? t('montage.swap_with');
@@ -54,7 +56,7 @@ export function TileSwapMenu({ tileId, targets, onSwap, label, className }: Tile
           aria-label={name}
           data-testid={`montage-swap-${tileId}`}
         >
-          <Replace className="h-4 w-4" />
+          {icon ?? <Replace className="h-4 w-4" />}
         </button>
       </DropdownMenuTrigger>
       {/* The menu renders in a portal, but React still bubbles its clicks to
