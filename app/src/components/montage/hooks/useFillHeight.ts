@@ -1,27 +1,32 @@
 /**
  * The height a locked montage template fills (refs #631): from the top of
- * the scroller's content box down to the scroller's bottom or the window's,
- * whichever comes first. The window caps it because the scroller can grow
- * with its content; measured from the scroller alone, taller rows would make
- * a taller scroller and the rows would keep growing.
+ * the scroller's content box down to the window's bottom, less the app
+ * main's bottom padding (the safe area). The scroller's own bottom is never
+ * read: outside fullscreen the scroller is only as tall as its content, so
+ * an empty grid (as after a reload) would measure 0 and stay there, and a
+ * full one would make taller rows make a taller scroller.
  */
 
 import { useEffect, useState } from 'react';
+
+const px = (value: string) => parseFloat(value) || 0;
 
 export function useFillHeight(scroller: HTMLElement | null): number {
   const [height, setHeight] = useState(0);
 
   useEffect(() => {
     if (!scroller) return;
+    const main = scroller.closest('main');
     const measure = () => {
-      const rect = scroller.getBoundingClientRect();
-      const style = getComputedStyle(scroller);
-      const top = rect.top + (parseFloat(style.paddingTop) || 0);
-      const bottom = Math.min(rect.bottom - (parseFloat(style.paddingBottom) || 0), window.innerHeight);
+      const top = scroller.getBoundingClientRect().top + px(getComputedStyle(scroller).paddingTop);
+      const bottom = window.innerHeight
+        - px(getComputedStyle(scroller).paddingBottom)
+        - (main ? px(getComputedStyle(main).paddingBottom) : 0);
       setHeight(Math.max(0, Math.floor(bottom - top)));
     };
     measure();
     window.addEventListener('resize', measure);
+    // The toolbar above the grid can change height and move the top.
     const observer = new ResizeObserver(measure);
     observer.observe(scroller);
     return () => {

@@ -2,32 +2,43 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useFillHeight } from '../useFillHeight';
 
-// A scroller at `top` whose box ends at `bottom`. When it grows with its
-// content, `bottom` is past the window.
-const scroller = (top: number, bottom: number) => {
+// A scroller at `top` whose box ends at `bottom`. Outside fullscreen it is
+// only as tall as its content, so `bottom` says nothing about the space.
+const scroller = (top: number, bottom: number, parent?: HTMLElement) => {
   const el = document.createElement('div');
   el.getBoundingClientRect = () => ({ top, bottom }) as DOMRect;
+  (parent ?? document.body).appendChild(el);
   return el;
 };
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  document.body.innerHTML = '';
+});
 
 describe('useFillHeight (refs #631)', () => {
-  it('measures from the scroller top to its bottom when the scroller ends inside the window', () => {
+  it('measures to the window bottom when the scroller is empty, as after a reload', () => {
     vi.stubGlobal('innerHeight', 900);
-    const { result } = renderHook(() => useFillHeight(scroller(100, 800)));
-    expect(result.current).toBe(700);
+    const { result } = renderHook(() => useFillHeight(scroller(100, 100)));
+    expect(result.current).toBe(800);
   });
 
-  it('stops at the window bottom when the scroller grows with its content, so rows cannot feed back', () => {
+  it('keeps the height when taller content makes the scroller taller', () => {
     vi.stubGlobal('innerHeight', 900);
     const el = scroller(100, 2400);
     const { result } = renderHook(() => useFillHeight(el));
-    expect(result.current).toBe(800);
-    // Taller content makes the scroller taller still; the height holds.
     el.getBoundingClientRect = () => ({ top: 100, bottom: 5000 }) as DOMRect;
     act(() => { window.dispatchEvent(new Event('resize')); });
     expect(result.current).toBe(800);
+  });
+
+  it("leaves out the app main's bottom padding (the safe area)", () => {
+    vi.stubGlobal('innerHeight', 900);
+    const main = document.createElement('main');
+    main.style.paddingBottom = '34px';
+    document.body.appendChild(main);
+    const { result } = renderHook(() => useFillHeight(scroller(100, 100, main)));
+    expect(result.current).toBe(766);
   });
 
   it('follows a window resize', () => {

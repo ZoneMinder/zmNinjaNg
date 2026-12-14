@@ -523,10 +523,11 @@ instead: one grid row per template row, none draggable or resizable, and
 ``MontageGridSections`` sets the grid's ``rowHeight`` to ``useFillHeight``
 divided by the template's rows, in whole pixels, so the template fills the
 window with no scrolling, like the original CSS grid did. ``useFillHeight``
-measures from the scroller's content top to its bottom or the window's,
-whichever is higher on screen. The window caps it because the scroller can
-grow with its content, and a height taken from the scroller alone fed back:
-taller rows made a taller scroller. Nothing writes ``workingLayout`` while the template is locked, and
+measures from the scroller's content top to the window's bottom, less the
+bottom padding of the app's ``<main>`` (the safe area). It never reads the
+scroller's own bottom: outside fullscreen the scroller is only as tall as its
+content, so an empty grid after a reload measured 0, and a full one fed back
+(taller rows made a taller scroller). Nothing writes ``workingLayout`` while the template is locked, and
 the fill button is hidden. ``MontageGridSections`` renders an empty cell with
 a picker and gives every swap menu the visible monitors, each with a
 ``MonitorThumbnail`` (one ``mode=single`` image, no connkey) from

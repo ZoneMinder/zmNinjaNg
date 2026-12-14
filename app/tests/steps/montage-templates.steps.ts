@@ -159,26 +159,24 @@ Then("the first montage tile's swap menu should list the other noted monitors wi
   await expect(options.first()).toBeHidden({ timeout: testConfig.timeouts.element });
 });
 
-// The template must fit the window with no scrolling, end at the bottom of
-// the visible area (the scroller's or the window's, whichever is higher),
-// and keep that size: a measure that fed back into itself grew every frame.
+// The template must end at the window bottom (less the app main's safe-area
+// padding) with nothing scrolling, and keep that size: an earlier measure fed
+// back into itself and grew, and another measured 0 after a reload.
 Then('the locked montage template should fill the visible grid height', async ({ page }) => {
   const measure = () => page.locator('.react-grid-layout').first().evaluate((grid) => {
-    let scroller = grid.parentElement;
-    while (scroller && getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement;
-    if (!scroller) return null;
+    const main = grid.closest('main');
     const bottom = Math.max(...[...grid.querySelectorAll('.react-grid-item')]
       .map((item) => item.getBoundingClientRect().bottom));
-    const visibleBottom = Math.min(scroller.getBoundingClientRect().bottom, window.innerHeight);
+    const windowBottom = window.innerHeight - (main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 0);
     return {
-      gap: Math.round(visibleBottom - bottom),
-      scrolls: scroller.scrollHeight > scroller.clientHeight + 1,
+      gap: Math.round(windowBottom - bottom),
+      scrolls: main ? main.scrollHeight > main.clientHeight + 1 : false,
       height: Math.round(grid.getBoundingClientRect().height),
     };
   });
   await expect.poll(async () => {
     const now = await measure();
-    return now !== null && !now.scrolls && now.gap >= 0 && now.gap <= 8;
+    return !now.scrolls && now.gap >= 0 && now.gap <= 8;
   }, { timeout: testConfig.timeouts.element }).toBe(true);
   const settled = await measure();
   // Thirty frames: a size that feeds back grows on each one.
@@ -187,7 +185,7 @@ Then('the locked montage template should fill the visible grid height', async ({
     const tick = () => (--frames ? requestAnimationFrame(tick) : resolve());
     requestAnimationFrame(tick);
   }));
-  expect((await measure())?.height, 'the template kept growing').toBe(settled?.height);
+  expect((await measure()).height, 'the template kept growing').toBe(settled.height);
 });
 
 // A short window makes the menu of every monitor taller than the screen.
