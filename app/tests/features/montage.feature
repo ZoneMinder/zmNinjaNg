@@ -152,6 +152,7 @@ Feature: Montage Live Grid
     When I enter montage edit mode
     Then the first montage tile should have no resize handle
     And the first montage tile's swap menu should list the other noted monitors with thumbnails
+    And the first montage tile's swap menu should fit a short window and scroll to its last monitor
     When I leave montage edit mode
     And I toggle the montage template lock from the layout menu
     Then the montage template lock icon should be hidden

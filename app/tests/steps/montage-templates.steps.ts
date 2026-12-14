@@ -189,3 +189,24 @@ Then('the locked montage template should fill the visible grid height', async ({
   }));
   expect((await measure())?.height, 'the template kept growing').toBe(settled?.height);
 });
+
+// A short window makes the menu of every monitor taller than the screen.
+Then("the first montage tile's swap menu should fit a short window and scroll to its last monitor", async ({ page }) => {
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: size?.width ?? 1280, height: 220 });
+  try {
+    const firstId = ((await montageTiles(page).first().getAttribute('data-testid')) ?? '').replace('montage-monitor-', '');
+    await page.getByTestId(`montage-swap-${firstId}`).click();
+    const menu = page.getByRole('menu');
+    await expect(menu).toBeVisible({ timeout: testConfig.timeouts.element });
+    const box = await menu.boundingBox();
+    expect(box && box.y >= 0 && box.y + box.height <= 220, 'menu inside the window').toBe(true);
+    const last = page.locator('[data-testid^="montage-swap-option-"]').last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden({ timeout: testConfig.timeouts.element });
+  } finally {
+    if (size) await page.setViewportSize(size);
+  }
+});

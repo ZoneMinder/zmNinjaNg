@@ -61,7 +61,13 @@ export function TileSwapMenu({ tileId, targets, onSwap, label, icon, className }
       </DropdownMenuTrigger>
       {/* The menu renders in a portal, but React still bubbles its clicks to
           the tile, so they stop here. */}
-      <DropdownMenuContent align="start" onClick={(e) => e.stopPropagation()}>
+      {/* A long list of monitors scrolls inside the space the screen has. */}
+      <DropdownMenuContent
+        align="start"
+        collisionPadding={8}
+        className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
         {targets.map((target) => (
           <DropdownMenuItem
             key={target.tileId}
