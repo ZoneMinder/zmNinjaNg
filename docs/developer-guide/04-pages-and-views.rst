@@ -569,7 +569,10 @@ server sorts first and leave later servers with nothing on screen. The slots
 are dealt round-robin in profile order instead, and a server with fewer monitors
 than its even share drops out of later passes so its unused slots go to
 servers that can fill them. The total is unchanged, which is why the overflow
-count above the grid still describes exactly the tiles that were dropped.
+count above the grid still describes exactly the tiles that were dropped. A
+locked template skips the budget: its cells are monitors the user picked, the
+largest template has 25, and a dropped cell would render as a blank square
+with no picker.
 
 **Reduced stream tuning.** ``settings.allModeStreamTuning`` set to
 ``'reduced'`` runs each tile's stream options through ``tunedStreamOptions``

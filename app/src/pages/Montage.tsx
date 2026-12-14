@@ -229,8 +229,11 @@ export default function Montage() {
   // allocateStreamBudget shares those slots across the servers in scope
   // instead of handing the first N to whichever server sorts first; the total
   // is the same, so the overflow count still describes the dropped tiles.
+  //
+  // A locked template is exempt: the user picked each monitor in its cells,
+  // and a capped cell would sit blank with no picker (refs #631).
   const maxStreams = settings.allModeMaxStreams;
-  const overflowCount = isAllMode && paging.items.length > maxStreams
+  const overflowCount = isAllMode && !locked && paging.items.length > maxStreams
     ? paging.items.length - maxStreams
     : 0;
   // Memoized so the query-input memos below keep their identity across a

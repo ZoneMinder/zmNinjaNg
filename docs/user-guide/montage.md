@@ -102,8 +102,8 @@ The **Templates** section of the **Layout** menu has a lock button beside its
 heading. Press it after you pick a template, or before: then the next
 template you pick is locked as soon as it is applied. The button shows a
 closed lock while it is on. A locked template keeps its cells
-where they are, and a lock icon shows next to the **Layout** button. While it
-is locked:
+where they are, and a lock icon shows inside the **Layout** button, between
+its icon and the layout's name. While it is locked:
 
 - The template fills the window: its rows share the height of the screen
   below the toolbar. Each camera keeps its own shape inside its cell, with
@@ -113,6 +113,8 @@ is locked:
 - Only the cells' cameras show, extra tiles added with **+** are hidden too,
   and Edit Mode has no **+** button. The montage shows no pages, since the
   template is one screen.
+- In a server group, every camera in a cell streams, even past the group's
+  **Maximum live streams** setting. The largest template has 25 cells.
 - If a camera in a cell goes away (deleted, disabled, offline with **Skip
   offline monitors** on, or out of the group), its cell stays empty until the
   camera comes back or you pick another one.

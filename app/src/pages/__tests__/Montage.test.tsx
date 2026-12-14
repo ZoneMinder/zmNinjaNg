@@ -1808,6 +1808,30 @@ describe('Montage Page', () => {
     const slotsWritten = (slots: string[]) =>
       expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith('profile-1', 'ALL', { templateSlots: slots });
 
+    it("streams every monitor in a locked template's cells past the server-group stream limit", () => {
+      templateFields = {
+        templateKey: 't3',
+        templateSlots: ['profile-1:h0', 'profile-1:h1', 'profile-1:h2', 'profile-1:h3', '', ''],
+        templateLocked: true,
+      };
+      allMode([{ id: 'profile-1', name: 'Home' }], { allModeMaxStreams: 2 });
+      useScopedMonitorsMock.mockReturnValue({
+        monitors: Array.from({ length: 6 }, (_, i) => ({
+          profileId: 'profile-1',
+          profileName: 'Home',
+          item: monitor(`h${i}`, `Home ${i}`),
+        })),
+        errors: [],
+        isLoading: false,
+        refetchProfile: vi.fn(),
+      });
+      const { container } = render(<Montage />);
+      const ids = [...container.querySelectorAll('[data-testid^="montage-monitor-"]')].map(
+        (tile) => tile.getAttribute('data-testid')
+      );
+      expect(ids).toEqual(['h0', 'h1', 'h2', 'h3'].map((id) => `montage-monitor-profile-1:${id}`));
+    });
+
     it('records which monitor took each template cell', () => {
       renderWith({});
       fireEvent.click(screen.getByTestId('grid-template-stub'));
