@@ -528,7 +528,9 @@ measures from the scroller's content top to the window's bottom, less the
 bottom padding of the app's ``<main>`` (the safe area). It never reads the
 scroller's own bottom: outside fullscreen the scroller is only as tall as its
 content, so an empty grid after a reload measured 0, and a full one fed back
-(taller rows made a taller scroller). Nothing writes ``workingLayout`` while the template is locked, and
+(taller rows made a taller scroller). It also watches the scroller's parent,
+since a banner shown above the scroller (a stream error) moves the scroller
+down without resizing it. Nothing writes ``workingLayout`` while the template is locked, and
 the fill button is hidden. ``MontageGridSections`` renders an empty cell with
 a picker and gives every swap menu the visible monitors, each with a
 ``MonitorThumbnail`` (one ``mode=single`` image, no connkey) from

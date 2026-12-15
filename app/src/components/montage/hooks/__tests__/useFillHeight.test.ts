@@ -49,6 +49,25 @@ describe('useFillHeight (refs #631)', () => {
     expect(result.current).toBe(500);
   });
 
+  it('follows a banner that appears above the scroller and moves it down', () => {
+    vi.stubGlobal('innerHeight', 900);
+    const observed: Array<{ target: Element; callback: () => void }> = [];
+    vi.stubGlobal('ResizeObserver', class {
+      callback: () => void;
+      constructor(callback: () => void) { this.callback = callback; }
+      observe(target: Element) { observed.push({ target, callback: this.callback }); }
+      disconnect() {}
+    });
+    const page = document.createElement('div');
+    document.body.appendChild(page);
+    const el = scroller(100, 100, page);
+    const { result } = renderHook(() => useFillHeight(el));
+    // The banner grows the page, not the scroller.
+    el.getBoundingClientRect = () => ({ top: 160, bottom: 160 }) as DOMRect;
+    act(() => { observed.filter((o) => o.target === page).forEach((o) => o.callback()); });
+    expect(result.current).toBe(740);
+  });
+
   it('is 0 with no scroller', () => {
     const { result } = renderHook(() => useFillHeight(null));
     expect(result.current).toBe(0);

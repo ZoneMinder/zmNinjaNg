@@ -29,6 +29,9 @@ export function useFillHeight(scroller: HTMLElement | null): number {
     // The toolbar above the grid can change height and move the top.
     const observer = new ResizeObserver(measure);
     observer.observe(scroller);
+    // A banner shown above the scroller (a stream error) moves it down without
+    // resizing it, but it does grow the page around it.
+    if (scroller.parentElement) observer.observe(scroller.parentElement);
     return () => {
       window.removeEventListener('resize', measure);
       observer.disconnect();
