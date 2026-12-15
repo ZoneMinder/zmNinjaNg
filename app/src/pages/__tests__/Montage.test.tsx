@@ -1832,6 +1832,15 @@ describe('Montage Page', () => {
       expect(ids).toEqual(['h0', 'h1', 'h2', 'h3'].map((id) => `montage-monitor-profile-1:${id}`));
     });
 
+    it('fills a newly picked template from every monitor, not only those the current template shows', () => {
+      renderWith({ templateKey: 't3', templateSlots: ['1', '', '', '', '', ''] });
+      fireEvent.click(screen.getByTestId('grid-template-stub'));
+      const call = updateMontageGroupLayoutMock.mock.calls.find(
+        ([, , fields]) => (fields as { templateKey?: string }).templateKey === 't1'
+      );
+      expect((call?.[2] as { templateSlots: string[] }).templateSlots.slice(0, 3)).toEqual(['1', '2', '3']);
+    });
+
     it('records which monitor took each template cell', () => {
       renderWith({});
       fireEvent.click(screen.getByTestId('grid-template-stub'));

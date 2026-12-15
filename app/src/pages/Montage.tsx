@@ -512,12 +512,13 @@ export default function Montage() {
   const lockOn = bucket.templateLocked === true;
   const handleApplyTemplate = (config: TemplateConfig, name: string) => {
     applyTemplate(config);
-    // Which monitor takes each cell. A lock carries over to the new template,
-    // and then any monitor can take a cell, hidden ones included.
+    // Which monitor takes each cell: every visible monitor in order, never the
+    // on-screen list, which a current template, a page or the stream limit
+    // has already cut down. A lock carries over to the new template.
     updateGroupLayout({
       activeLayoutName: name,
       templateKey: templateKeyOf(config) ?? undefined,
-      templateSlots: slotsFor(config, (lockOn ? visibleMonitors : cappedMonitors).map(tileIdFor)),
+      templateSlots: slotsFor(config, visibleMonitors.map(tileIdFor)),
       templateExtras: [],
       templateLocked: lockOn,
     });

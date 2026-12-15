@@ -505,8 +505,9 @@ group's bucket. ``templateLocked`` carries over from before the pick, and a
 column preset or a saved layout clears the other three but leaves it: the
 lock button in ``GridLayoutControls`` is always there, and pressed with no
 template applied it only sets ``templateLocked``, so the next template
-applies locked (``templateLock`` is ``'armed'``). A locked pick fills the
-cells from every visible monitor, not only the ones on the grid. A swap
+applies locked (``templateLock`` is ``'armed'``). Every pick fills the
+cells from ``visibleMonitors`` in order, not from the grid, which the current
+template, a page or the stream limit has already cut down. A swap
 updates ``templateSlots`` and ``templateExtras`` through ``swapInSlots``.
 ``readTemplate`` in ``template-lock.ts`` reads them back and drops malformed
 values, since they are stored settings.
