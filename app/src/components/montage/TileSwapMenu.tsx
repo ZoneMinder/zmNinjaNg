@@ -33,10 +33,12 @@ interface TileSwapMenuProps {
   label?: string;
   /** The button's icon; the swap icon by default. */
   icon?: ReactNode;
+  /** Stay open after a pick, so several can be picked in a row. */
+  keepOpen?: boolean;
   className?: string;
 }
 
-export function TileSwapMenu({ tileId, targets, onSwap, label, icon, className }: TileSwapMenuProps) {
+export function TileSwapMenu({ tileId, targets, onSwap, label, icon, keepOpen, className }: TileSwapMenuProps) {
   const { t } = useTranslation();
   if (targets.length === 0) return null;
   const name = label ?? t('montage.swap_with');
@@ -71,7 +73,10 @@ export function TileSwapMenu({ tileId, targets, onSwap, label, icon, className }
         {targets.map((target) => (
           <DropdownMenuItem
             key={target.tileId}
-            onSelect={() => onSwap(target.tileId)}
+            onSelect={(e) => {
+              if (keepOpen) e.preventDefault();
+              onSwap(target.tileId);
+            }}
             className="gap-3"
             data-testid={`montage-swap-option-${target.tileId}`}
           >

@@ -91,7 +91,8 @@ After you pick a template, the **Layout** button shows its number, such as
 A template shows only the cameras in its cells. Cameras past the last cell
 are hidden, and so are cameras added later. To show a hidden camera as an
 extra tile, turn on Edit Mode and press the **+** button (Add monitor) next
-to **Edit**; it lists the hidden cameras, each with a small picture. With
+to **Edit**; it lists the hidden cameras, each with a small picture. The
+menu stays open after you pick one, so you can add several in a row. With
 fewer cameras than cells, the last cells stay empty and the tiles below move
 up into the gap. Picking a column count or a saved layout shows every camera
 again.

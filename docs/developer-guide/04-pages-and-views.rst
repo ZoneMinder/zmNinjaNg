@@ -516,7 +516,8 @@ While a template is applied, ``useTemplateLock`` gives the page ``shown``:
 the monitors the template shows and the hidden rest. Unlocked, those are the
 monitors in ``templateSlots`` and ``templateExtras``; the page pages over
 them only, and in edit mode a ``TileSwapMenu`` with a plus icon adds a
-hidden one to ``templateExtras``. Locked, ``shown`` is ``locked``, which
+hidden one to ``templateExtras``. Its ``keepOpen`` prop stops a pick from
+closing the menu, so several can be added in a row. Locked, ``shown`` is ``locked``, which
 holds the cells' monitors and also the tile id in each cell: ``cellTileIds``
 turns a cell whose monitor is not on screen into ``empty-slot-<n>``. The
 page does not use the hook's layout then. It shows ``lockedLayout``

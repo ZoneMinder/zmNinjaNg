@@ -755,12 +755,14 @@ export default function Montage() {
               )}
               {isEditMode && template && !locked && shown && (
                 // An unlocked template shows only its own monitors; this
-                // brings a hidden one in as an extra tile.
+                // brings hidden ones in as extra tiles, one per pick, and
+                // stays open for the next.
                 <TileSwapMenu
                   tileId="montage-add-monitor"
                   targets={thumbnailTargets(shown.hidden, resolveOwnerProfile)}
                   onSwap={(tileId) => updateGroupLayout({ templateExtras: [...template.extras, tileId] })}
                   label={t('montage.add_monitor')}
+                  keepOpen
                   icon={<Plus className="h-4 w-4" />}
                   className="static h-8 w-8 sm:h-9 sm:w-9 flex items-center justify-center rounded-md border border-input bg-background p-0 text-foreground hover:bg-accent hover:text-accent-foreground"
                 />

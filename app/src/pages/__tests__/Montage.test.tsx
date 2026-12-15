@@ -1877,6 +1877,14 @@ describe('Montage Page', () => {
       expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith('profile-1', 'ALL', { templateExtras: ['3'] });
     });
 
+    it('keeps the add monitor menu open after a pick, so several hidden monitors can be added', () => {
+      renderWith({ templateKey: 't3', templateSlots: ['1', '', '', '', '', ''], templateExtras: [] });
+      fireEvent.click(screen.getByTestId('montage-edit-toggle'));
+      openMenu(screen.getByTestId('montage-swap-montage-add-monitor'));
+      fireEvent.click(screen.getByTestId('montage-swap-option-3'));
+      expect(menuItems()).toEqual(['Garage', 'Yard']);
+    });
+
     it('keeps the lock on through a column layout, so the next template applies locked', () => {
       renderLocked();
       fireEvent.click(screen.getByTestId('grid-apply-stub'));
