@@ -512,15 +512,10 @@ updates ``templateSlots`` and ``templateExtras`` through ``swapInSlots``.
 ``readTemplate`` in ``template-lock.ts`` reads them back and drops malformed
 values, since they are stored settings.
 
-A template's cells span every server in a group, so one server's share of an
-unlocked template has holes where the other servers' tiles sit.
-``MontageGridSections`` closes them per section with ``packSection`` from
-``template-lock.ts`` when ``packSections`` is set. This happens at render
-only, so the stored layout keeps the template's shape until a tile is
-dragged inside a section. A drag inside a section reports only that section's
-tiles, and ``handleDragStop`` merges them into the stored layout by tile id.
-While the template is locked, ``Montage.tsx`` passes no ``groupedSections``
-and hides the grouping button. ``monitorsGroupByServer`` keeps its value,
+A template's cells span every server in a group. Cut into server sections,
+each server's tiles would keep their columns and leave holes, so
+``Montage.tsx`` passes no ``groupedSections`` and hides the grouping button
+while a template is applied. ``monitorsGroupByServer`` keeps its value,
 because Monitors and Live Activity read it too.
 
 While a template is applied, ``useTemplateLock`` gives the page ``shown``:

@@ -1808,11 +1808,11 @@ describe('Montage Page', () => {
     const slotsWritten = (slots: string[]) =>
       expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith('profile-1', 'ALL', { templateSlots: slots });
 
-    // A locked template is one fixed screen across every server, so it has no
-    // sections. The setting stays on for Monitors and Live Activity.
+    // A template is one shape across every server, so sections would cut holes
+    // in it. The setting stays on for Monitors and Live Activity.
     it.each([
       ['a locked template', { templateKey: 't3', templateLocked: true }, 0],
-      ['an unlocked template', { templateKey: 't3', templateLocked: false }, 1],
+      ['an unlocked template', { templateKey: 't3', templateLocked: false }, 0],
       ['an armed lock and no template', { templateLocked: true }, 1],
     ])('server sections and their toggle with %s', (_name, fields, shown) => {
       localStorage.clear(); // an earlier test leaves this server's section folded

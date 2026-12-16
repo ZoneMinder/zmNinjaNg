@@ -137,19 +137,16 @@ Feature: Aggregating across servers with a virtual profile group
     And the montage tile count should be double the recorded single-profile count
 
   @web
-  Scenario: a template keeps its server sections without gaps, and the lock hides them
+  Scenario: a montage template replaces the server sections until a column layout brings them back
     When I navigate to the "Profiles" page
     And I switch to a group holding every profile
     When I navigate to the "Montage" page
     Then I should see at least 1 monitor in montage grid
     When I group the montage by server
     Then the montage should have a section for each of 2 servers
-    When I pick the montage template "t5" from the layout menu
-    Then the montage should have a section for each of 2 servers
-    And no server section should start with a gap between its tiles
-    When I toggle the montage template lock from the layout menu
+    When I pick the montage template "t3" from the layout menu
     Then the montage should show no server sections or grouping button
-    When I toggle the montage template lock from the layout menu
+    When I set the montage column count to 2
     Then the montage should have a section for each of 2 servers
 
   @web

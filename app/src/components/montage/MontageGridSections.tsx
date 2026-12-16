@@ -28,7 +28,6 @@ import { GRID_LAYOUT } from '../../lib/zmninja-ng-constants';
 import { MontageMonitor } from '../monitors/MontageMonitor';
 import { MontageTileErrorBoundary } from './MontageTileErrorBoundary';
 import { TileSwapMenu } from './TileSwapMenu';
-import { packSection } from './template-lock';
 import { thumbnailTargets } from './swap-targets';
 import { ProfileSectionList } from '../profiles/ProfileSectionList';
 import { internalColsForCols, tileIdFor, type MontageTileMonitorData } from './hooks/useMontageGrid';
@@ -88,8 +87,6 @@ export function MontageErrorStrips({ errors, onRetry }: MontageErrorStripsProps)
 interface MontageGridSectionsProps {
   cappedMonitors: MontageTileItem[];
   groupedSections: MontageGroupedSections | null;
-  /** Closes the holes each section has when one template spans every server. */
-  packSections?: boolean;
   /** The aggregate the sections belong to; scopes their collapse state. Null
    *  only before a profile is current, when there are no sections either. */
   scopeId: ProfileId | null;
@@ -153,7 +150,6 @@ interface MontageGridSectionsProps {
 export function MontageGridSections({
   cappedMonitors,
   groupedSections,
-  packSections = false,
   scopeId,
   layout,
   gridCols,
@@ -331,10 +327,7 @@ export function MontageGridSections({
                 .map((item) => layoutByTileId.get(tileIdFor(item)))
                 .filter((item): item is Layout => !!item);
               return (
-                <WrappedGridLayout
-                  layout={packSections ? packSection(sectionLayout, sharedGridLayoutProps.cols) : sectionLayout}
-                  {...sharedGridLayoutProps}
-                >
+                <WrappedGridLayout layout={sectionLayout} {...sharedGridLayoutProps}>
                   {items.map(renderTile)}
                 </WrappedGridLayout>
               );

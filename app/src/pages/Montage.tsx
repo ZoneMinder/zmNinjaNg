@@ -670,10 +670,11 @@ export default function Montage() {
   // actual grid/tile rendering lives in MontageGridSections (extracted,
   // refs #337 Phase 4 Task 1 fix round 1); this stays here since it depends
   // on isAllMode/settings the same way visibleErrors above does.
-  // A locked template is one fixed screen, so it has no sections and no
-  // toggle. The setting itself stays, since Monitors and Live Activity read
-  // it too (refs #631).
-  const groupedSections: MontageGroupedSections | null = isAllMode && settings.monitorsGroupByServer && !locked
+  // A template is one shape across every server: cut into sections, each
+  // server's tiles keep their columns and leave holes. So no sections and no
+  // toggle while one is applied. The setting itself stays, since Monitors and
+  // Live Activity read it too (refs #631).
+  const groupedSections: MontageGroupedSections | null = isAllMode && settings.monitorsGroupByServer && !template
     ? groupByOwningProfile(cappedMonitors)
     : null;
 
@@ -691,7 +692,7 @@ export default function Montage() {
           {/* Toolbar row - toggleable via eye button in app header */}
           {showToolbar && (
             <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap p-2 sm:p-3 border-b bg-card/50 backdrop-blur-sm shrink-0 z-10">
-              {isAllMode ? !locked && (
+              {isAllMode ? !template && (
                 <Button
                   variant={settings.monitorsGroupByServer ? 'default' : 'outline'}
                   size="icon"
@@ -856,7 +857,6 @@ export default function Montage() {
           <MontageGridSections
             cappedMonitors={cappedMonitors}
             groupedSections={groupedSections}
-            packSections={!!template}
             scopeId={currentProfileId}
             layout={layout}
             gridCols={gridCols}
