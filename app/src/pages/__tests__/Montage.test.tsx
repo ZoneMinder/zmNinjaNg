@@ -1808,6 +1808,29 @@ describe('Montage Page', () => {
     const slotsWritten = (slots: string[]) =>
       expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith('profile-1', 'ALL', { templateSlots: slots });
 
+    // A template is one shape across every server, so sections would cut holes
+    // in it. The setting stays on for Monitors and Live Activity.
+    it.each([
+      ['a locked template', { templateKey: 't3', templateLocked: true }, 0],
+      ['an unlocked template', { templateKey: 't3', templateLocked: false }, 0],
+      ['an armed lock and no template', { templateLocked: true }, 1],
+    ])('server sections and their toggle with %s', (_name, fields, shown) => {
+      localStorage.clear(); // an earlier test leaves this server's section folded
+      templateFields = { templateSlots: ['profile-1:1', '', '', '', '', ''], ...fields };
+      allMode([{ id: 'profile-1', name: 'Home' }], { monitorsGroupByServer: true });
+      useScopedMonitorsMock.mockReturnValue({
+        monitors: [{ profileId: 'profile-1', profileName: 'Home', item: monitor('1', 'Front Door') }],
+        errors: [],
+        isLoading: false,
+        refetchProfile: vi.fn(),
+      });
+      render(<Montage />);
+
+      expect(screen.getByTestId('montage-monitor-profile-1:1')).toHaveTextContent('Front Door');
+      expect(screen.queryAllByTestId('montage-group-by-server')).toHaveLength(shown);
+      expect(screen.queryAllByTestId('montage-group-toggle-profile-1')).toHaveLength(shown);
+    });
+
     it("streams every monitor in a locked template's cells past the server-group stream limit", () => {
       templateFields = {
         templateKey: 't3',

@@ -512,6 +512,12 @@ updates ``templateSlots`` and ``templateExtras`` through ``swapInSlots``.
 ``readTemplate`` in ``template-lock.ts`` reads them back and drops malformed
 values, since they are stored settings.
 
+A template's cells span every server in a group. Cut into server sections,
+each server's tiles would keep their columns and leave holes, so
+``Montage.tsx`` passes no ``groupedSections`` and hides the grouping button
+while a template is applied. ``monitorsGroupByServer`` keeps its value,
+because Monitors and Live Activity read it too.
+
 While a template is applied, ``useTemplateLock`` gives the page ``shown``:
 the monitors the template shows and the hidden rest. Unlocked, those are the
 monitors in ``templateSlots`` and ``templateExtras``; the page pages over
