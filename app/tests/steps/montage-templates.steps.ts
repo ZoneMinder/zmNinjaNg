@@ -171,21 +171,22 @@ Then('the locked montage template should fill the visible grid height', async ({
     return {
       gap: Math.round(windowBottom - bottom),
       scrolls: main ? main.scrollHeight > main.clientHeight + 1 : false,
-      height: Math.round(grid.getBoundingClientRect().height),
     };
   });
-  await expect.poll(async () => {
+  const fits = async () => {
     const now = await measure();
     return !now.scrolls && now.gap >= 0 && now.gap <= 8;
-  }, { timeout: testConfig.timeouts.element }).toBe(true);
-  const settled = await measure();
-  // Thirty frames: a size that feeds back grows on each one.
+  };
+  await expect.poll(fits, { timeout: testConfig.timeouts.element }).toBe(true);
+  // Thirty frames: a size that feeds back grows on each one and runs past the
+  // window. A stream error banner may appear meanwhile, and then the template
+  // shrinks once to make room, so this checks the fit and not the exact height.
   await page.evaluate(() => new Promise<void>((resolve) => {
     let frames = 30;
     const tick = () => (--frames ? requestAnimationFrame(tick) : resolve());
     requestAnimationFrame(tick);
   }));
-  expect((await measure()).height, 'the template kept growing').toBe(settled.height);
+  await expect.poll(fits, { message: 'the template kept growing', timeout: testConfig.timeouts.element }).toBe(true);
 });
 
 // A short window makes the menu of every monitor taller than the screen.
