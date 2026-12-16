@@ -88,10 +88,10 @@ cropped inside its cell, depending on the feed setting in the ⋮ menu.
 After you pick a template, the **Layout** button shows its number, such as
 **T6** for template 6, until you pick a column count or load a saved layout.
 
-In a server group, a template is one shape across all the servers. While one
-is applied, the Montage has no server sections, and the button that groups
-the cameras by server (the layers icon) is hidden. If grouping was on, it
-comes back when you pick a column count or load a saved layout.
+In a server group, the cells are shared by all the servers. If you group the
+cameras by server (the layers icon), each server's section keeps the cell
+sizes and moves its cameras together to close the gaps. A camera you drag
+inside a section also moves over to close any gap beside it.
 
 A template shows only the cameras in its cells. Cameras past the last cell
 are hidden, and so are cameras added later. To show a hidden camera as an
@@ -119,6 +119,9 @@ While it is locked:
 - Only the cells' cameras show, extra tiles added with **+** are hidden too,
   and Edit Mode has no **+** button. The montage shows no pages, since the
   template is one screen.
+- In a server group, the button that groups the cameras by server is hidden,
+  and so are the server sections. If grouping was on, it comes back when you
+  unlock the template.
 - In a server group, every camera in a cell streams, even past the group's
   **Maximum live streams** setting. The largest template has 25 cells.
 - If a camera in a cell goes away (deleted, disabled, offline with **Skip

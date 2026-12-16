@@ -6,6 +6,7 @@ import {
   cellTileIds,
   isEmptySlotId,
   lockedLayout,
+  packSection,
   placeInCell,
   readTemplate,
   slotsFor,
@@ -115,5 +116,26 @@ describe('locked layout', () => {
         };
       })
     );
+  });
+});
+
+describe('packSection', () => {
+  const at = (i: string, x: number, y: number, w = 1, h = 1) => ({ i, x, y, w, h });
+  const rects = (items: ReturnType<typeof at>[]) => items.map(({ i, x, y, w, h }) => [i, x, y, w, h]);
+
+  it("closes the holes left by the other servers' cells", () => {
+    // Cells 7 to 10 of template 5, the second server's share in a group.
+    expect(rects(packSection([at('a', 5, 1), at('b', 3, 2), at('c', 4, 2), at('d', 5, 2)], 6)))
+      .toEqual([['a', 0, 0, 1, 1], ['b', 1, 0, 1, 1], ['c', 2, 0, 1, 1], ['d', 3, 0, 1, 1]]);
+  });
+
+  it('keeps the first server on the template, big cell included', () => {
+    const items = [at('big', 0, 0, 3, 3), at('a', 3, 0), at('b', 4, 0), at('c', 5, 0), at('d', 3, 1), at('e', 4, 1)];
+    expect(packSection(items, 6)).toEqual(items);
+  });
+
+  it('keeps the order of the tiles it was given and their sizes, wrapping at the last column', () => {
+    expect(rects(packSection([at('low', 0, 5, 2, 2), at('top', 4, 1, 5, 1)], 6)))
+      .toEqual([['low', 0, 1, 2, 2], ['top', 0, 0, 5, 1]]);
   });
 });

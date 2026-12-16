@@ -100,3 +100,23 @@ export function unlockedLayout(
     .filter((item) => !isEmptySlotId(item.i))
     .map((item) => ({ ...item, minW: 1, minH: 50 }));
 }
+
+/** One server's tiles of an unlocked template, closed up for a section of
+ *  their own. The template's cells span every server, so a server's share has
+ *  holes where the others sit. Each tile, in reading order, takes the highest
+ *  then leftmost free spot it fits; sizes and array order stay. */
+export function packSection(items: Layout[], cols: number): Layout[] {
+  const placed: Layout[] = [];
+  const isFree = (x: number, y: number, w: number, h: number) =>
+    !placed.some((p) => x < p.x + p.w && p.x < x + w && y < p.y + p.h && p.y < y + h);
+  for (const item of [...items].sort((a, b) => a.y - b.y || a.x - b.x)) {
+    // A free spot always starts at an edge of the section or of a placed tile.
+    const xs = [0, ...placed.map((p) => p.x + p.w)].filter((x) => x + item.w <= cols).sort((a, b) => a - b);
+    const ys = [0, ...placed.map((p) => p.y + p.h)].sort((a, b) => a - b);
+    const y = ys.find((top) => xs.some((x) => isFree(x, top, item.w, item.h))) ?? 0;
+    const x = xs.find((left) => isFree(left, y, item.w, item.h)) ?? 0;
+    placed.push({ ...item, x, y });
+  }
+  const byId = new Map(placed.map((item) => [item.i, item]));
+  return items.map((item) => byId.get(item.i) ?? item);
+}

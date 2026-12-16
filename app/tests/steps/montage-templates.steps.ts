@@ -220,6 +220,25 @@ Then('the montage should have a section for each of {int} servers', async ({ pag
   await expect(page.locator('[data-testid^="montage-group-section-"]')).toHaveCount(servers);
 });
 
+// A section's first row has to run from the left edge with no hole in it.
+Then('no server section should start with a gap between its tiles', async ({ page }) => {
+  await expect.poll(() => page.evaluate(() =>
+    [...document.querySelectorAll('[data-testid^="montage-group-section-"] .react-grid-layout')].map((grid) => {
+      const origin = grid.getBoundingClientRect();
+      const row = [...grid.querySelectorAll('.react-grid-item')]
+        .map((tile) => tile.getBoundingClientRect())
+        .filter((tile) => Math.abs(tile.top - origin.top) < 2)
+        .sort((a, b) => a.left - b.left);
+      let edge = origin.left;
+      for (const tile of row) {
+        if (Math.abs(tile.left - edge) > 3) return 'gap';
+        edge = tile.right;
+      }
+      return row.length > 0 ? 'packed' : 'empty';
+    })
+  ), { timeout: testConfig.timeouts.transition }).toEqual(['packed', 'packed']);
+});
+
 Then('the montage should show no server sections or grouping button', async ({ page }) => {
   await expect(page.locator('[data-testid^="montage-monitor-"]').first()).toBeVisible();
   await expect(page.locator('[data-testid^="montage-group-section-"]')).toHaveCount(0);

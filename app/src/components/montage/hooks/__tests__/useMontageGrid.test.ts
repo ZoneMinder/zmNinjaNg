@@ -468,6 +468,19 @@ describe('All mode: editing persists into the ALL bucket', () => {
     expect(storedLayout()).toEqual(moved);
   });
 
+  // Grouped by server, each section is its own grid, so a drag reports only
+  // that server's tiles.
+  it("keeps the other server's tiles when a drag reports one server section", () => {
+    const result = renderAllMode();
+    const before = result.current.layout;
+    const moved = { ...before[0], x: before[0].x + 1 };
+
+    act(() => { result.current.handleDragStop([moved], before[0], moved); });
+
+    expect(storedLayout()).toEqual([moved, before[1]]);
+    expect(result.current.layout).toEqual([moved, before[1]]);
+  });
+
   it('applies and persists a resize into the ALL bucket', () => {
     const result = renderAllMode();
     const before = result.current.layout;
