@@ -103,8 +103,8 @@ The **Templates** section of the **Layout** menu has a lock button beside its
 heading. Press it after you pick a template, or before: then the next
 template you pick is locked as soon as it is applied. The button shows a
 closed lock while it is on. A locked template keeps its cells
-where they are, and a lock icon shows inside the **Layout** button, between
-its icon and the layout's name. While it is locked:
+where they are, and a small lock shows over the **Layout** button's icon.
+While it is locked:
 
 - The template fills the window: its rows share the height of the screen
   below the toolbar. Each camera keeps its own shape inside its cell, with

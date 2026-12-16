@@ -161,7 +161,9 @@ export function GridLayoutControls({
         triggerBadge={
           templateLock === 'on' ? (
             <Lock
-              className="h-4 w-4 text-muted-foreground shrink-0"
+              // The button sizes every svg to 16px; this one sits inside another.
+              className="!size-2.5"
+              strokeWidth={3}
               role="img"
               aria-label={t('montage.template_locked')}
               data-testid="montage-template-locked-icon"

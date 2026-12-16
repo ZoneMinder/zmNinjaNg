@@ -47,7 +47,7 @@ export interface GridColumnsMenuProps {
   triggerIcon: LucideIcon;
   /** Text beside the icon from `sm` up; omit for an icon-only trigger. */
   triggerLabel?: string;
-  /** Shown between the trigger icon and its label (e.g. a state icon). */
+  /** Laid over the center of the trigger icon (e.g. a state icon). */
   triggerBadge?: ReactNode;
   triggerTestId?: string;
   /** Render data-grid-cols on the trigger (used by e2e tests). */
@@ -89,8 +89,14 @@ export function GridColumnsMenu({
   const custom = CustomIcon && customLabel && onCustomSelect ? { Icon: CustomIcon, label: customLabel, onSelect: onCustomSelect } : null;
   const triggerContent = triggerLabel ? (
     <>
-      <TriggerIcon className="h-4 w-4 sm:mr-2" />
-      {triggerBadge && <span className="ml-1 sm:ml-0 sm:mr-2 inline-flex">{triggerBadge}</span>}
+      <span className="relative inline-flex sm:mr-2">
+        <TriggerIcon className="h-4 w-4" />
+        {triggerBadge && (
+          <span className="absolute inset-0 flex items-center justify-center">
+            <span className="inline-flex rounded-full bg-background p-px">{triggerBadge}</span>
+          </span>
+        )}
+      </span>
       <span className="hidden sm:inline">{triggerLabel}</span>
     </>
   ) : (
