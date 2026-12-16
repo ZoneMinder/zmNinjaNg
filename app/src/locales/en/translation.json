@@ -953,7 +953,7 @@
     "fit_scale_down": "Scale down",
     "edit_layout": "Edit",
     "done_editing": "Done",
-    "fill_width": "Fill",
+    "fill_width": "Fill window",
     "pin_monitor": "Pin — lock position",
     "unpin_monitor": "Unpin — allow movement",
     "insomnia_enabled": "Screen will stay awake",
@@ -975,7 +975,17 @@
     "menu_refresh": "Refresh",
     "menu_show_monitors": "Show monitors",
     "tile_error": "Tile failed",
-    "alarm_status": "Alarm on {{monitor}}"
+    "alarm_status": "Alarm on {{monitor}}",
+    "templates": "Templates",
+    "columns_section": "Columns",
+    "template_number": "Template {{number}}",
+    "template_short": "T{{number}}",
+    "swap_with": "Swap with…",
+    "lock_template": "Lock template",
+    "unlock_template": "Unlock template",
+    "template_locked": "Template locked",
+    "pick_monitor": "Pick a monitor",
+    "add_monitor": "Add monitor"
   },
   "notification_history": {
     "title": "Notifications",

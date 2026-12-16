@@ -2,7 +2,11 @@
  * Grid Layout Controls
  *
  * Montage wrapper around GridColumnsMenu.
- * Adds save/load/delete layout menu sections and dialogs.
+ * Adds save/load/delete layout menu sections and dialogs, and the
+ * templates (refs #631). No template item is ever shown as checked; the
+ * page names the Layout button after the last one applied, as it does for a
+ * loaded saved layout. The Templates section's lock button keeps a template's
+ * cells fixed; pressed before a pick, it locks the next template applied.
  */
 
 import { useState } from 'react';
@@ -23,10 +27,40 @@ import {
 } from '../ui/dialog';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
-import { LayoutDashboard, Grid2x2, Grid3x3, GripVertical, LayoutGrid, Save, Trash2, Bookmark } from 'lucide-react';
+import { LayoutDashboard, GripVertical, Save, Trash2, Bookmark, Lock, LockOpen } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Layout } from 'react-grid-layout';
 import { GridColumnsMenu, CustomColumnsDialog } from '../common/GridColumnsMenu';
+import { TEMPLATES, type TemplateConfig } from './templates';
+import { TemplateIcon } from './TemplateIcon';
+
+/** A column preset's icon: a two-row template with that many columns, drawn
+ *  like the template thumbnails below it. Two rows make it read as a grid of
+ *  tiles rather than stripes. */
+const columnsIcon = (cols: number) => {
+  const config: TemplateConfig = {
+    cols,
+    rows: 2,
+    cells: Array.from({ length: cols * 2 }, (_, n) => ({
+      i: String(n),
+      x: n % cols,
+      y: Math.floor(n / cols),
+      w: 1,
+      h: 1,
+    })),
+  };
+  return function ColumnsIcon({ className }: { className?: string }) {
+    return <TemplateIcon config={config} className={className} />;
+  };
+};
+const COLUMN_ICONS = [1, 2, 3, 4, 5].map(columnsIcon);
+
+/** Template ids (t1, t2, ...) with the number the user sees. */
+const TEMPLATE_ENTRIES = Object.entries(TEMPLATES).map(([id, config]) => ({
+  id,
+  config,
+  number: id.replace('t', ''),
+}));
 
 interface SavedLayout {
   name: string;
@@ -43,6 +77,12 @@ interface GridLayoutControlsProps {
   onSaveLayout: (name: string) => void;
   onLoadLayout: (saved: SavedLayout) => void;
   onDeleteLayout: (index: number) => void;
+  /** `name` is the template's short translated name, for the Layout button. */
+  onApplyTemplate: (config: TemplateConfig, name: string) => void;
+  /** The template lock: off, armed (on, no template applied yet, so the next
+   *  one applies locked), or on (the applied template is locked). */
+  templateLock: 'off' | 'armed' | 'on';
+  onToggleTemplateLock: () => void;
 }
 
 export function GridLayoutControls({
@@ -54,6 +94,9 @@ export function GridLayoutControls({
   onSaveLayout,
   onLoadLayout,
   onDeleteLayout,
+  onApplyTemplate,
+  templateLock,
+  onToggleTemplateLock,
 }: GridLayoutControlsProps) {
   const { t } = useTranslation();
   const [isCustomGridDialogOpen, setIsCustomGridDialogOpen] = useState(false);
@@ -91,12 +134,20 @@ export function GridLayoutControls({
     toast.success(t('montage.layout_deleted', { name }));
   };
 
+  const templateName = (number: string) => t('montage.template_number', { number });
+  // The Layout button's short name for an applied template, such as T6.
+  const templateShortName = (number: string) => t('montage.template_short', { number });
+
+  const lockPressed = templateLock !== 'off';
+  const lockLabel = t(lockPressed ? 'montage.unlock_template' : 'montage.lock_template');
+  const LockIcon = lockPressed ? Lock : LockOpen;
+
   const presets = [
-    { cols: 1, icon: LayoutGrid, label: t('montage.1col'), testId: 'montage-grid-preset-1' },
-    { cols: 2, icon: Grid2x2, label: t('montage.2col'), testId: 'montage-grid-preset-2' },
-    { cols: 3, icon: Grid3x3, label: t('montage.3col'), testId: 'montage-grid-preset-3' },
-    { cols: 4, icon: LayoutGrid, label: t('montage.4col'), testId: 'montage-grid-preset-4' },
-    { cols: 5, icon: LayoutGrid, label: t('montage.5col'), testId: 'montage-grid-preset-5' },
+    { cols: 1, icon: COLUMN_ICONS[0], label: t('montage.1col'), testId: 'montage-grid-preset-1' },
+    { cols: 2, icon: COLUMN_ICONS[1], label: t('montage.2col'), testId: 'montage-grid-preset-2' },
+    { cols: 3, icon: COLUMN_ICONS[2], label: t('montage.3col'), testId: 'montage-grid-preset-3' },
+    { cols: 4, icon: COLUMN_ICONS[3], label: t('montage.4col'), testId: 'montage-grid-preset-4' },
+    { cols: 5, icon: COLUMN_ICONS[4], label: t('montage.5col'), testId: 'montage-grid-preset-5' },
   ];
 
   return (
@@ -107,9 +158,24 @@ export function GridLayoutControls({
         title={t('montage.layout')}
         triggerIcon={LayoutDashboard}
         triggerLabel={activeLayoutName || `${gridCols} ${t('montage.columns_label')}`}
+        triggerBadge={
+          templateLock === 'on' ? (
+            <Lock
+              // The button sizes every svg to 16px; this one sits inside another.
+              className="!size-2.5"
+              strokeWidth={3}
+              role="img"
+              aria-label={t('montage.template_locked')}
+              data-testid="montage-template-locked-icon"
+            >
+              <title>{t('montage.template_locked')}</title>
+            </Lock>
+          ) : undefined
+        }
         triggerTestId="montage-layout-trigger"
         showGridColsAttr
         presets={presets}
+        presetsLabel={t('montage.columns_section')}
         customIcon={GripVertical}
         customLabel={t('montage.custom')}
         onApplyGridLayout={onApplyGridLayout}
@@ -162,6 +228,40 @@ export function GridLayoutControls({
               <Save className="h-4 w-4 mr-2" />
               {t('montage.save_layout')}
             </Button>
+            <div className="flex items-center justify-between gap-2 pt-2 px-1">
+              <span className="text-xs font-medium text-muted-foreground">{t('montage.templates')}</span>
+              <Button
+                variant={lockPressed ? 'default' : 'outline'}
+                size="icon"
+                className="h-8 w-8"
+                aria-pressed={lockPressed}
+                aria-label={lockLabel}
+                title={lockLabel}
+                onClick={onToggleTemplateLock}
+                data-testid="montage-template-lock"
+              >
+                <LockIcon className="h-4 w-4" />
+              </Button>
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {TEMPLATE_ENTRIES.map(({ id, config, number }) => (
+                <Button
+                  key={id}
+                  variant="outline"
+                  aria-label={templateName(number)}
+                  title={templateName(number)}
+                  onClick={() => {
+                    onApplyTemplate(config, templateShortName(number));
+                    closeSheet();
+                  }}
+                  className="gap-1 px-2"
+                  data-testid={`montage-template-option-${id}`}
+                >
+                  <span className="text-[10px] font-mono leading-none">{number}.</span>
+                  <TemplateIcon config={config} className="!size-6" />
+                </Button>
+              ))}
+            </div>
           </>
         )}
         renderMenuExtras={() => (
@@ -205,6 +305,46 @@ export function GridLayoutControls({
               <Save className="h-4 w-4 mr-2" />
               {t('montage.save_layout')}
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <div className="flex items-center justify-between gap-2 pr-1">
+              <DropdownMenuLabel className="text-xs">{t('montage.templates')}</DropdownMenuLabel>
+              {/* A menu item, so the keyboard reaches it; the menu stays open
+                  so the next pick can be a template. */}
+              <DropdownMenuItem
+                asChild
+                onSelect={(e) => {
+                  e.preventDefault();
+                  onToggleTemplateLock();
+                }}
+              >
+                <Button
+                  variant={lockPressed ? 'default' : 'outline'}
+                  size="icon"
+                  aria-pressed={lockPressed}
+                  aria-label={lockLabel}
+                  title={lockLabel}
+                  className="h-7 w-7"
+                  data-testid="montage-template-lock"
+                >
+                  <LockIcon className="h-4 w-4" />
+                </Button>
+              </DropdownMenuItem>
+            </div>
+            <div role="group" aria-label={t('montage.templates')} className="grid grid-cols-2 gap-1">
+              {TEMPLATE_ENTRIES.map(({ id, config, number }) => (
+                <DropdownMenuItem
+                  key={id}
+                  onClick={() => onApplyTemplate(config, templateShortName(number))}
+                  className="gap-2"
+                  aria-label={templateName(number)}
+                  title={templateName(number)}
+                  data-testid={`montage-template-option-${id}`}
+                >
+                  <span className="text-[10px] font-mono leading-none">{number}.</span>
+                  <TemplateIcon config={config} className="!size-6" />
+                </DropdownMenuItem>
+              ))}
+            </div>
           </>
         )}
       />

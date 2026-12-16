@@ -115,19 +115,38 @@ export const DEFAULT_THUMBNAIL_FALLBACK_CHAIN: ThumbnailFallbackEntry[] = [
 /** Sentinel group key for the "no group / All monitors" montage bucket. */
 export const ALL_GROUPS_KEY = '__all__';
 
+/** Grid width and in-flow tile header height, in px, a montage layout's
+ *  row heights were calculated for. Layouts stored before this was recorded
+ *  have none and are re-sized from their cameras. */
+export interface MontageLayoutSize {
+  width: number;
+  headerPx: number;
+}
+
 export interface MontageSavedLayout {
   name: string;
   layout: Layout[];
   displayCols: number;
+  sizedAt?: MontageLayoutSize;
 }
 
 /** Per-group live montage state. Keyed by group ID or ALL_GROUPS_KEY. */
 export interface MontageGroupLayout {
   workingLayout: Layout[];
+  sizedAt?: MontageLayoutSize;
   savedLayouts: MontageSavedLayout[];
   activeLayoutName: string | null;
   gridCols: number;
   hiddenMonitorIds: string[];
+  /** The template last applied (`t6`), until another layout replaces it. */
+  templateKey?: string;
+  /** Tile id in each template cell, in cell order; '' is an empty cell. */
+  templateSlots?: string[];
+  /** Monitors added to an unlocked template as extra tiles (refs #631). */
+  templateExtras?: string[];
+  /** The template's cells are fixed (refs #631). Kept when a column layout
+   *  replaces the template, so the next template applies locked. */
+  templateLocked?: boolean;
 }
 
 /** Per-group event montage state. Event montage is a uniform grid, so only the

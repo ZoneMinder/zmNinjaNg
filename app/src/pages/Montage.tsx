@@ -11,13 +11,13 @@ import { useScopedMonitors } from '../hooks/useScopedMonitors';
 import { useMonitorNewEvents, useScopedMonitorNewEvents, scopedMonitorEventKey } from '../hooks/useMonitorNewEvents';
 import { useAuthSlice } from '../stores/auth';
 import { useProfileStore } from '../stores/profile';
-import { useSettingsStore } from '../stores/settings';
+import { useSettingsStore, type MontageSavedLayout } from '../stores/settings';
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTvKeyHandler } from '../hooks/useTvKeyHandler';
 import { useTvMode } from '../hooks/useTvMode';
 import { Button } from '../components/ui/button';
-import { Video, Maximize, Pencil, ArrowLeftRight, Layers } from 'lucide-react';
+import { Video, Maximize, Pencil, RulerDimensionLine, Layers, Plus } from 'lucide-react';
 import { RefreshButton } from '../components/common/RefreshButton';
 import { ErrorBanner } from '../components/ui/query-state';
 import { ZmsProbeBanner } from '../components/monitors/ZmsProbeBanner';
@@ -41,7 +41,7 @@ import { useTranslation } from 'react-i18next';
 import { usePinchZoom } from '../hooks/usePinchZoom';
 import { useInsomnia } from '../hooks/useInsomnia';
 import { NotificationBadge } from '../components/NotificationBadge';
-import type { Layout } from 'react-grid-layout';
+import type { TemplateConfig } from '../components/montage/templates';
 import type { Profile, MonitorData, ProfileId } from '../api/types';
 
 // Extracted hooks and components
@@ -62,6 +62,17 @@ import { NinjiiToolbarButton } from '../components/assistant/NinjiiToolbarButton
 import { useScrollPad } from '../hooks/useScrollPad';
 import { useFullscreenMode } from '../hooks/useFullscreenMode';
 import { tileIdFor } from '../components/montage/hooks/useMontageGrid';
+import { useTemplateLock } from '../components/montage/hooks/useTemplateLock';
+import { useFillHeight } from '../components/montage/hooks/useFillHeight';
+import { TileSwapMenu } from '../components/montage/TileSwapMenu';
+import { thumbnailTargets } from '../components/montage/swap-targets';
+import {
+  lockedLayout, placeInCell, slotsFor, swapInSlots, templateKeyOf, unlockedLayout,
+} from '../components/montage/template-lock';
+
+// Clears the applied template when another layout replaces it (refs #631).
+// The lock stays, so the next template applies locked.
+const NO_TEMPLATE = { templateKey: undefined, templateSlots: undefined, templateExtras: undefined };
 
 export default function Montage() {
   const navigate = useNavigate();
@@ -171,6 +182,12 @@ export default function Montage() {
     [monitors, hiddenSet]
   );
 
+  // A locked template (refs #631) shows only the monitors its cells hold.
+  const templateLock = useTemplateLock(bucket, visibleMonitors);
+  const locked = templateLock.locked;
+  // A template shows only its own monitors, so it never pages either.
+  const shown = templateLock.shown;
+
   // Edit mode state lifted to page level. Declared here because paging below
   // turns itself off for it.
   const [isEditMode, setIsEditMode] = useState(false);
@@ -192,8 +209,9 @@ export default function Montage() {
   // Which page resets when the scope or the group filter changes, since page 4
   // of the previous list says nothing about this one.
   const paging = useMonitorPaging({
-    items: visibleMonitors,
-    pageSize: isEditMode ? MONITOR_PAGING.off : settings.monitorsPerPage,
+    // A locked template is one fixed screen, so it never pages either.
+    items: shown ? shown.tiles : visibleMonitors,
+    pageSize: isEditMode || shown ? MONITOR_PAGING.off : settings.monitorsPerPage,
     resetKey: `${currentProfileId ?? ''}:${groupKey}`,
   });
 
@@ -211,8 +229,11 @@ export default function Montage() {
   // allocateStreamBudget shares those slots across the servers in scope
   // instead of handing the first N to whichever server sorts first; the total
   // is the same, so the overflow count still describes the dropped tiles.
+  //
+  // A locked template is exempt: the user picked each monitor in its cells,
+  // and a capped cell would sit blank with no picker (refs #631).
   const maxStreams = settings.allModeMaxStreams;
-  const overflowCount = isAllMode && paging.items.length > maxStreams
+  const overflowCount = isAllMode && !locked && paging.items.length > maxStreams
     ? paging.items.length - maxStreams
     : 0;
   // Memoized so the query-input memos below keep their identity across a
@@ -295,13 +316,25 @@ export default function Montage() {
     });
 
 
+  // In fullscreen the tile header is an absolute overlay and takes no flow
+  // space; in normal mode it is in flow at the height the display mode
+  // actually renders (refs #359).
+  const tileHeaderPx = isFullscreen
+    ? 0
+    : settings.displayMode === 'compact'
+      ? MONTAGE_GRID.cardHeaderHeightCompactPx
+      : MONTAGE_GRID.cardHeaderHeightPx;
+
   // Grid layout management
   const {
-    layout,
-    gridCols,
+    layout: freeLayout,
+    gridCols: freeGridCols,
+    gridWidth,
     currentWidthRef,
     handleApplyGridLayout,
     handleLoadSavedLayout,
+    layoutSize,
+    applyTemplate,
     handleLayoutChange,
     handleDragStop,
     handleFillWidth,
@@ -309,21 +342,27 @@ export default function Montage() {
     handleWidthChange,
     togglePinMonitor,
     isMonitorPinned,
+    swapTiles,
   } = useMontageGrid({
     monitors: cappedMonitors,
     profileId: currentProfileId,
     settings,
     isEditMode,
     groupKey,
-    // In fullscreen the tile header is an absolute overlay and takes no flow
-    // space; in normal mode it is in flow at the height the display mode
-    // actually renders (refs #359).
-    tileHeaderPx: isFullscreen
-      ? 0
-      : settings.displayMode === 'compact'
-        ? MONTAGE_GRID.cardHeaderHeightCompactPx
-        : MONTAGE_GRID.cardHeaderHeightPx,
+    tileHeaderPx,
   });
+
+  // A locked template's layout is derived, never stored: its cells fill the
+  // window, and nothing moves.
+  const lockedGrid = useMemo(() => (locked ? lockedLayout(locked.config, locked.cellIds) : null), [locked]);
+  // The layout unlock (or Save layout while locked) leaves: the cells sized by
+  // camera rows, as an unlocked template is.
+  const unlockedGrid = () => locked && unlockedLayout(
+    locked.config, locked.cellIds,
+    new Map(locked.tiles.map((item) => [tileIdFor(item), item.Monitor])), gridWidth, tileHeaderPx
+  );
+  const layout = lockedGrid ?? freeLayout;
+  const gridCols = locked ? locked.config.cols : freeGridCols;
 
   // Tile render resolvers passed to MontageGridSections: the owning profile
   // and event-badge counts differ by mode (All mode reads its own server /
@@ -372,6 +411,8 @@ export default function Montage() {
     },
     [containerRef]
   );
+  // A locked template fills the window without scrolling (refs #631).
+  const fillHeight = useFillHeight(locked ? scrollContainer : null);
 
   // Viewport gating (refs #337): All mode only. A tile scrolled out of the
   // container (plus a container's worth of margin) holds no connection at
@@ -461,7 +502,56 @@ export default function Montage() {
 
   const handleApplyGridLayoutWithClear = (cols: number) => {
     handleApplyGridLayout(cols);
-    updateGroupLayout({ activeLayoutName: null });
+    updateGroupLayout({ activeLayoutName: null, ...NO_TEMPLATE });
+  };
+
+  // The Layout button reads "T6" (template 6) until another layout replaces it,
+  // stored as translated text like a saved layout's name (refs #631).
+  // Pressed with no template applied, the lock is armed and the next
+  // template applies locked.
+  const lockOn = bucket.templateLocked === true;
+  const handleApplyTemplate = (config: TemplateConfig, name: string) => {
+    applyTemplate(config);
+    // Which monitor takes each cell: every visible monitor in order, never the
+    // on-screen list, which a current template, a page or the stream limit
+    // has already cut down. A lock carries over to the new template.
+    updateGroupLayout({
+      activeLayoutName: name,
+      templateKey: templateKeyOf(config) ?? undefined,
+      templateSlots: slotsFor(config, visibleMonitors.map(tileIdFor)),
+      templateExtras: [],
+      templateLocked: lockOn,
+    });
+  };
+
+  const handleToggleTemplateLock = () => {
+    if (!lockOn || !locked) {
+      updateGroupLayout({ templateLocked: !lockOn });
+      return;
+    }
+    // The cells become a free layout as they are. The hidden monitors stay
+    // hidden: Add monitor or a column layout brings them back.
+    const unlocked = unlockedGrid();
+    if (unlocked && gridWidth > 0) {
+      handleLoadSavedLayout(unlocked, locked.config.cols, { width: gridWidth, headerPx: tileHeaderPx });
+    }
+    updateGroupLayout({ templateLocked: false });
+  };
+
+  const template = templateLock.template;
+  const handleSwapTiles = (aId: string, bId: string) => {
+    swapTiles(aId, bId);
+    if (template) {
+      updateGroupLayout({
+        templateSlots: swapInSlots(template.slots, aId, bId),
+        templateExtras: swapInSlots(template.extras, aId, bId),
+      });
+    }
+  };
+  const handlePickForCell = (cellTileId: string, monitorTileId: string) => {
+    const cell = locked?.cellIds.indexOf(cellTileId) ?? -1;
+    if (!template || cell < 0) return;
+    updateGroupLayout({ templateSlots: placeInCell(template.slots, cell, monitorTileId) });
   };
 
   const handleFeedFitChange = (value: string) => {
@@ -473,16 +563,16 @@ export default function Montage() {
 
   // Saved layout handlers
   const handleSaveLayout = (name: string) => {
-    const entry = { name, layout: [...layout], displayCols: gridCols };
+    const entry = { name, layout: unlockedGrid() || [...layout], displayCols: gridCols, sizedAt: layoutSize() };
     updateGroupLayout({
       savedLayouts: [...bucket.savedLayouts, entry],
       activeLayoutName: name,
     });
   };
 
-  const handleLoadLayout = (saved: { name: string; layout: Layout[]; displayCols: number }) => {
-    handleLoadSavedLayout(saved.layout, saved.displayCols);
-    updateGroupLayout({ activeLayoutName: saved.name });
+  const handleLoadLayout = (saved: MontageSavedLayout) => {
+    handleLoadSavedLayout(saved.layout, saved.displayCols, saved.sizedAt);
+    updateGroupLayout({ activeLayoutName: saved.name, ...NO_TEMPLATE });
   };
 
   const handleDeleteLayout = (index: number) => {
@@ -632,6 +722,9 @@ export default function Montage() {
                 onSaveLayout={handleSaveLayout}
                 onLoadLayout={handleLoadLayout}
                 onDeleteLayout={handleDeleteLayout}
+                onApplyTemplate={handleApplyTemplate}
+                templateLock={!lockOn ? 'off' : locked ? 'on' : 'armed'}
+                onToggleTemplateLock={handleToggleTemplateLock}
               />
               <Button
                 onClick={handleEditModeToggle}
@@ -647,18 +740,32 @@ export default function Montage() {
                   {isEditMode ? t('montage.done_editing') : t('montage.edit_layout')}
                 </span>
               </Button>
-              {isEditMode && (
+              {isEditMode && !locked && (
                 <Button
                   onClick={handleFillWidth}
                   variant="outline"
                   size="icon"
                   className="h-8 w-8 sm:h-9 sm:w-9"
-                  title={t('montage.fill_width', 'Fill Width')}
-                  aria-label={t('montage.fill_width', 'Fill Width')}
+                  title={t('montage.fill_width', 'Fill window')}
+                  aria-label={t('montage.fill_width', 'Fill window')}
                   data-testid="montage-fill-width"
                 >
-                  <ArrowLeftRight className="h-4 w-4" />
+                  <RulerDimensionLine className="h-4 w-4" />
                 </Button>
+              )}
+              {isEditMode && template && !locked && shown && (
+                // An unlocked template shows only its own monitors; this
+                // brings hidden ones in as extra tiles, one per pick, and
+                // stays open for the next.
+                <TileSwapMenu
+                  tileId="montage-add-monitor"
+                  targets={thumbnailTargets(shown.hidden, resolveOwnerProfile)}
+                  onSwap={(tileId) => updateGroupLayout({ templateExtras: [...template.extras, tileId] })}
+                  label={t('montage.add_monitor')}
+                  keepOpen
+                  icon={<Plus className="h-4 w-4" />}
+                  className="static h-8 w-8 sm:h-9 sm:w-9 flex items-center justify-center rounded-md border border-input bg-background p-0 text-foreground hover:bg-accent hover:text-accent-foreground"
+                />
               )}
               <Button
                 onClick={() => handleToggleFullscreen(true)}
@@ -745,7 +852,7 @@ export default function Montage() {
           )}
           <MontageGridSections
             cappedMonitors={cappedMonitors}
-            groupedSections={groupedSections}
+            groupedSections={locked ? null : groupedSections}
             scopeId={currentProfileId}
             layout={layout}
             gridCols={gridCols}
@@ -764,6 +871,14 @@ export default function Montage() {
             accessToken={accessToken}
             isMonitorPinned={isMonitorPinned}
             onPinToggle={togglePinMonitor}
+            onSwapTiles={handleSwapTiles}
+            lockedTemplate={locked && {
+              emptyIds: locked.emptyIds,
+              candidates: visibleMonitors,
+              onPick: handlePickForCell,
+              // Whole pixels, so rounding never pushes the last row past the window.
+              rowHeight: Math.floor(fillHeight / locked.config.rows),
+            }}
             resolveOwnerProfile={resolveOwnerProfile}
             resolveNewEventCount={resolveNewEventCount}
             resolveNewestEventAt={resolveNewestEventAt}

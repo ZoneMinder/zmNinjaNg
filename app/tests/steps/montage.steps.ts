@@ -381,4 +381,3 @@ Then('the info popover should show a resolution and the capture settings', async
     expect(value.length, `${key} value`).toBeGreaterThan(0);
   }
 });
-

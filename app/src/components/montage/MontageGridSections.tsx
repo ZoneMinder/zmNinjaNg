@@ -27,6 +27,8 @@ import { cn } from '../../lib/utils';
 import { GRID_LAYOUT } from '../../lib/zmninja-ng-constants';
 import { MontageMonitor } from '../monitors/MontageMonitor';
 import { MontageTileErrorBoundary } from './MontageTileErrorBoundary';
+import { TileSwapMenu } from './TileSwapMenu';
+import { thumbnailTargets } from './swap-targets';
 import { ProfileSectionList } from '../profiles/ProfileSectionList';
 import { internalColsForCols, tileIdFor, type MontageTileMonitorData } from './hooks/useMontageGrid';
 
@@ -106,6 +108,17 @@ interface MontageGridSectionsProps {
   accessToken: string | null;
   isMonitorPinned: (tileId: string) => boolean;
   onPinToggle: (tileId: string) => void;
+  /** Edit mode's swap menu: the two tiles trade places (refs #631). */
+  onSwapTiles: (aId: string, bId: string) => void;
+  /** A locked template (refs #631): its empty cells, the monitors a cell can
+   *  show (hidden ones included), and what picking one for a cell does. */
+  lockedTemplate?: {
+    emptyIds: string[];
+    candidates: MontageTileItem[];
+    onPick: (cellTileId: string, monitorTileId: string) => void;
+    /** Grid row height in pixels: one template row, so the rows fill the window. */
+    rowHeight: number;
+  } | null;
   /** The tile's owning profile: its own server in All mode (profileId set),
    *  the page's current profile in single mode (profileId undefined). */
   resolveOwnerProfile: (profileId: ProfileId | undefined) => Profile | null;
@@ -155,6 +168,8 @@ export function MontageGridSections({
   accessToken,
   isMonitorPinned,
   onPinToggle,
+  onSwapTiles,
+  lockedTemplate = null,
   resolveOwnerProfile,
   resolveNewEventCount,
   resolveNewestEventAt,
@@ -176,13 +191,14 @@ export function MontageGridSections({
 
   const sharedGridLayoutProps = {
     cols: internalColsForCols(gridCols),
-    rowHeight: GRID_LAYOUT.montageRowHeight,
+    rowHeight: lockedTemplate?.rowHeight ?? GRID_LAYOUT.montageRowHeight,
     margin: [0, 0] as [number, number],
     containerPadding: [0, 0] as [number, number],
-    compactType: 'vertical' as const,
+    // A locked template's cells are already where they belong.
+    compactType: lockedTemplate ? null : ('vertical' as const),
     preventCollision: false,
-    isResizable: isEditMode,
-    isDraggable: isEditMode,
+    isResizable: isEditMode && !lockedTemplate,
+    isDraggable: isEditMode && !lockedTemplate,
     resizeHandles: ['se', 'sw', 'ne', 'nw'] as Array<'s' | 'w' | 'e' | 'n' | 'sw' | 'nw' | 'se' | 'ne'>,
     draggableCancel: '.pin-locked,.no-drag',
     onLayoutChange,
@@ -190,11 +206,33 @@ export function MontageGridSections({
     onResizeStop,
   };
 
+  // What a locked cell can show: every candidate but its own monitor, each
+  // with a thumbnail.
+  const lockedTargets = (cellTileId: string) =>
+    thumbnailTargets(lockedTemplate?.candidates ?? [], resolveOwnerProfile, cellTileId);
+
+  const renderEmptyCell = (cellTileId: string): ReactNode => (
+    <div
+      key={cellTileId}
+      className="relative flex items-center justify-center rounded border border-dashed border-muted-foreground/40 bg-muted/20"
+      data-testid={`montage-empty-cell-${cellTileId}`}
+    >
+      <TileSwapMenu
+        tileId={cellTileId}
+        targets={lockedTargets(cellTileId)}
+        onSwap={(otherId) => lockedTemplate?.onPick(cellTileId, otherId)}
+        label={t('montage.pick_monitor')}
+        className="static"
+      />
+    </div>
+  );
+
   const renderTile = (item: MontageTileItem): ReactNode => {
     const { Monitor, Monitor_Status, profileId, profileChip } = item;
     const tileId = tileIdFor(item);
     const idx = globalIndexByTileId.get(tileId) ?? -1;
     const ownerProfile = resolveOwnerProfile(profileId);
+    const showSwap = isEditMode && !isFullscreen && (!!lockedTemplate || !isMonitorPinned(tileId));
     return (
       <div
         key={tileId}
@@ -249,6 +287,20 @@ export function MontageGridSections({
             />
           </MontageTileErrorBoundary>
         </div>
+        {showSwap && (
+          <TileSwapMenu
+            tileId={tileId}
+            targets={lockedTemplate ? lockedTargets(tileId) : cappedMonitors.flatMap((other) => {
+              const otherId = tileIdFor(other);
+              if (otherId === tileId || isMonitorPinned(otherId)) return [];
+              // Each server section is its own grid: a swap only makes sense
+              // inside one.
+              if (groupedSections && other.profileId !== profileId) return [];
+              return [{ tileId: otherId, name: other.Monitor.Name, profileChip: other.profileChip }];
+            })}
+            onSwap={(otherId) => (lockedTemplate ? lockedTemplate.onPick(tileId, otherId) : onSwapTiles(tileId, otherId))}
+          />
+        )}
       </div>
     );
   };
@@ -284,6 +336,7 @@ export function MontageGridSections({
         ) : (
           <WrappedGridLayout layout={layout} {...sharedGridLayoutProps}>
             {cappedMonitors.map(renderTile)}
+            {lockedTemplate?.emptyIds.map(renderEmptyCell)}
           </WrappedGridLayout>
         )}
       </div>

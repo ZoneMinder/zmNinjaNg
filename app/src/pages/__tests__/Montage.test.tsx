@@ -11,6 +11,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { Children, cloneElement, isValidElement } from 'react';
 import { render, screen, fireEvent, within, act } from '@testing-library/react';
 import Montage from '../Montage';
+import { TEMPLATES } from '../../components/montage/templates';
 import { ALL_PROFILES_ID } from '../../api/types';
 import { DEFAULT_SETTINGS, useSettingsStore, mergeProfileSettings } from '../../stores/settings';
 import { MONTAGE_GRID } from '../../lib/zmninja-ng-constants';
@@ -28,6 +29,9 @@ vi.mock('../../lib/security/secureStorage', () => import('../../tests/fake-secur
 
 const useScopedMonitorsMock = vi.fn();
 const useMontageGridMock = vi.fn();
+const applyTemplateMock = vi.fn();
+const handleLoadSavedLayoutMock = vi.fn();
+const swapTilesMock = vi.fn();
 const useGroupFilterMock = vi.fn();
 
 vi.mock('../../hooks/useScopedMonitors', () => ({
@@ -41,6 +45,8 @@ vi.mock('../../hooks/useGroupFilter', () => ({
 // Mutable so a test can seed a stored hidden list and assert what the page
 // then renders; reset in beforeEach.
 let hiddenMonitorIds: string[] = [];
+// The applied template's fields (refs #631), seeded by the lock tests.
+let templateFields: Record<string, unknown> = {};
 
 // update() forwards to the settings-store mock exactly as the real hook does
 // (against currentProfileId, which is the ALL sentinel in All mode), so page
@@ -55,6 +61,7 @@ vi.mock('../../hooks/useMontageGroupState', () => ({
       activeLayoutName: null,
       gridCols: 2,
       hiddenMonitorIds,
+      ...templateFields,
     },
     update: (patch: unknown) => updateMontageGroupLayoutMock(currentProfileId, 'ALL', patch),
   }),
@@ -84,8 +91,8 @@ vi.mock('../../hooks/useMonitorNewEvents', () => ({
 vi.mock('react-grid-layout', () => {
   const ownedRef = () => {};
   return {
-    default: ({ children }: { children?: React.ReactNode }) => (
-      <div>
+    default: ({ children, rowHeight }: { children?: React.ReactNode; rowHeight?: number }) => (
+      <div data-testid="rgl-grid" data-row-height={rowHeight}>
         {Children.map(children, (child) =>
           isValidElement(child) ? cloneElement(child, { ref: ownedRef } as never) : child
         )}
@@ -111,11 +118,17 @@ vi.mock('../../components/montage', async (importOriginal) => {
       onSaveLayout,
       onLoadLayout,
       onDeleteLayout,
+      onApplyTemplate,
+      templateLock,
+      onToggleTemplateLock,
     }: {
       onApplyGridLayout: (cols: number) => void;
       onSaveLayout: (name: string) => void;
       onLoadLayout: (saved: { name: string; layout: unknown[]; displayCols: number }) => void;
       onDeleteLayout: (index: number) => void;
+      onApplyTemplate: (config: { cols: number }, name: string) => void;
+      templateLock: string;
+      onToggleTemplateLock: () => void;
     }) => (
       <div data-testid="grid-layout-controls-stub">
         <button data-testid="grid-apply-stub" onClick={() => onApplyGridLayout(3)} />
@@ -125,6 +138,12 @@ vi.mock('../../components/montage', async (importOriginal) => {
           onClick={() => onLoadLayout({ name: 'Wall', layout: [], displayCols: 3 })}
         />
         <button data-testid="grid-delete-stub" onClick={() => onDeleteLayout(0)} />
+        <button data-testid="grid-template-stub" onClick={() => onApplyTemplate(TEMPLATES.t1, 'Template 4')} />
+        <button
+          data-testid="grid-lock-stub"
+          data-lock={templateLock}
+          onClick={onToggleTemplateLock}
+        />
       </div>
     ),
     FullscreenControls: () => <div data-testid="fullscreen-controls-stub" />,
@@ -168,6 +187,17 @@ vi.mock('../../components/montage', async (importOriginal) => {
 // question about the renders in between: a tile that mounts unpaused has
 // already minted a connkey by the time a later render pauses it.
 const pausedRenders: boolean[] = [];
+
+// jsdom has no layout; the hook's own test covers the measuring.
+vi.mock('../../components/montage/hooks/useFillHeight', () => ({ useFillHeight: () => 600 }));
+
+// One request per thumbnail is its own concern; here it only marks which
+// monitor a swap menu entry shows.
+vi.mock('../../components/monitors/MonitorThumbnail', () => ({
+  MonitorThumbnail: ({ monitorId }: { monitorId: string }) => (
+    <span data-testid={`swap-thumbnail-${monitorId}`} />
+  ),
+}));
 
 vi.mock('../../components/monitors/MontageMonitor', () => ({
   MontageMonitor: ({
@@ -251,8 +281,9 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
+const navigateMock = vi.fn();
 vi.mock('react-router-dom', () => ({
-  useNavigate: () => vi.fn(),
+  useNavigate: () => navigateMock,
 }));
 
 // Spread over the real defaults rather than hand-listed: the page reads
@@ -301,10 +332,15 @@ const monitor = (id: string, name: string, sequence?: string) => ({
 describe('Montage Page', () => {
   beforeEach(() => {
     hiddenMonitorIds = [];
+    templateFields = {};
     pausedRenders.length = 0;
     updateMontageGroupLayoutMock.mockClear();
     useScopedMonitorsMock.mockReset();
     useMontageGridMock.mockReset();
+    applyTemplateMock.mockReset();
+    handleLoadSavedLayoutMock.mockReset();
+    swapTilesMock.mockReset();
+    navigateMock.mockReset();
     useGroupFilterMock.mockReset();
     useGroupFilterMock.mockReturnValue({ isFilterActive: false, filteredMonitorIds: [], isFilterReady: true });
     useMontageGridMock.mockReturnValue({
@@ -312,7 +348,9 @@ describe('Montage Page', () => {
       gridCols: 2,
       currentWidthRef: { current: 800 },
       handleApplyGridLayout: vi.fn(),
-      handleLoadSavedLayout: vi.fn(),
+      handleLoadSavedLayout: handleLoadSavedLayoutMock,
+      layoutSize: () => ({ width: 800, headerPx: 32 }),
+      applyTemplate: applyTemplateMock,
       handleLayoutChange: vi.fn(),
       handleDragStop: vi.fn(),
       handleFillWidth: vi.fn(),
@@ -320,6 +358,8 @@ describe('Montage Page', () => {
       handleWidthChange: vi.fn(),
       togglePinMonitor: vi.fn(),
       isMonitorPinned: () => false,
+      swapTiles: swapTilesMock,
+      gridWidth: 1200,
     });
   });
 
@@ -428,6 +468,101 @@ describe('Montage Page', () => {
     expect(screen.getByTestId('montage-tile-tuning')).toHaveAttribute('data-hover-preview', 'false');
   });
 
+  // refs #631: in edit mode each tile has a swap button whose menu lists the
+  // other tiles; the hook's own test covers what a swap writes.
+  describe('swap menu in edit mode', () => {
+    const tiles = [monitor('1', 'Front Door'), monitor('2', 'Garage'), monitor('3', 'Yard')];
+    const renderEditing = (pinned: string[] = []) => {
+      singleProfile();
+      const gridDefaults = useMontageGridMock.getMockImplementation()?.();
+      useMontageGridMock.mockReturnValue({
+        ...gridDefaults,
+        isMonitorPinned: (tileId: string) => pinned.includes(tileId),
+      });
+      useScopedMonitorsMock.mockReturnValue({
+        monitors: tiles.map((item) => ({ profileId: 'profile-1', profileName: 'Home', item })),
+        errors: [],
+        isLoading: false,
+        refetchProfile: vi.fn(),
+      });
+      render(<Montage />);
+      fireEvent.click(screen.getByTestId('montage-edit-toggle'));
+    };
+    const menuLabels = () =>
+      screen.getAllByRole('menuitem').map((item) => item.textContent);
+    // Opened from the keyboard: a pointer press would also reach the page's
+    // pinch-zoom handler, which needs setPointerCapture that jsdom lacks.
+    const openSwapMenu = (button: HTMLElement) => fireEvent.keyDown(button, { key: 'Enter' });
+
+    it('swaps a tile with the monitor picked from its menu', () => {
+      renderEditing();
+      openSwapMenu(screen.getByTestId('montage-swap-1'));
+      expect(menuLabels()).toEqual(['Garage', 'Yard']);
+      fireEvent.click(screen.getByTestId('montage-swap-option-3'));
+      expect(swapTilesMock).toHaveBeenCalledWith('1', '3');
+      expect(navigateMock).not.toHaveBeenCalled();
+    });
+
+    it('leaves pinned tiles out of the menu and gives them no button', () => {
+      renderEditing(['2']);
+      expect(screen.queryByTestId('montage-swap-2')).not.toBeInTheDocument();
+      openSwapMenu(screen.getByTestId('montage-swap-1'));
+      expect(menuLabels()).toEqual(['Yard']);
+    });
+
+    it('names each server in All mode so two monitors of one name differ', () => {
+      allMode([{ id: 'profile-1', name: 'Home' }, { id: 'profile-2', name: 'Office' }]);
+      useScopedMonitorsMock.mockReturnValue({
+        monitors: [
+          { profileId: 'profile-1', profileName: 'Home', item: monitor('1', 'Front Door') },
+          { profileId: 'profile-2', profileName: 'Office', item: monitor('1', 'Front Door') },
+        ],
+        errors: [],
+        isLoading: false,
+        refetchProfile: vi.fn(),
+      });
+      render(<Montage />);
+      fireEvent.click(screen.getByTestId('montage-edit-toggle'));
+      const [firstButton] = screen.getAllByTestId(/^montage-swap-[^o]/);
+      openSwapMenu(firstButton);
+      expect(menuLabels()).toEqual(['Front DoorOffice']);
+    });
+
+    // Each server section is its own grid, so a swap across sections would
+    // only trade sizes, never places.
+    it('lists only the same server\'s monitors when grouped by server', () => {
+      allMode([{ id: 'profile-1', name: 'Home' }, { id: 'profile-2', name: 'Office' }], {
+        monitorsGroupByServer: true,
+      });
+      useScopedMonitorsMock.mockReturnValue({
+        monitors: [
+          { profileId: 'profile-1', profileName: 'Home', item: monitor('1', 'Front Door') },
+          { profileId: 'profile-1', profileName: 'Home', item: monitor('2', 'Garage') },
+          { profileId: 'profile-2', profileName: 'Office', item: monitor('3', 'Lobby Cam') },
+        ],
+        errors: [],
+        isLoading: false,
+        refetchProfile: vi.fn(),
+      });
+      render(<Montage />);
+      fireEvent.click(screen.getByTestId('montage-edit-toggle'));
+      openSwapMenu(screen.getByTestId('montage-swap-profile-1:1'));
+      expect(menuLabels()).toEqual(['GarageHome']);
+    });
+
+    it('shows no swap button outside edit mode', () => {
+      singleProfile();
+      useScopedMonitorsMock.mockReturnValue({
+        monitors: tiles.map((item) => ({ profileId: 'profile-1', profileName: 'Home', item })),
+        errors: [],
+        isLoading: false,
+        refetchProfile: vi.fn(),
+      });
+      render(<Montage />);
+      expect(screen.queryByTestId('montage-swap-1')).not.toBeInTheDocument();
+    });
+  });
+
   // Layout is a view preference, so All mode edits it against the ALL bucket
   // like every other view-level control - the toggle is live, not disabled
   // with an explanatory tooltip (refs #337).
@@ -509,7 +644,20 @@ describe('Montage Page', () => {
       fireEvent.click(screen.getByTestId('grid-apply-stub'));
       expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith(ALL_PROFILES_ID, 'ALL', {
         activeLayoutName: null,
+        templateKey: undefined,
+        templateSlots: undefined,
+        templateExtras: undefined,
       });
+    });
+
+    // refs #631: the Layout button is named after the template, the way it is
+    // named after a loaded saved layout.
+    it('applies a template and names the layout after it', () => {
+      renderAllMode();
+      fireEvent.click(screen.getByTestId('grid-template-stub'));
+      expect(applyTemplateMock).toHaveBeenCalledWith(TEMPLATES.t1);
+      expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith(ALL_PROFILES_ID, 'ALL',
+        expect.objectContaining({ activeLayoutName: 'Template 4', templateKey: 't1' }));
     });
 
     it('persists a saved layout', () => {
@@ -518,7 +666,11 @@ describe('Montage Page', () => {
       expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith(
         ALL_PROFILES_ID,
         'ALL',
-        expect.objectContaining({ activeLayoutName: 'Wall' })
+        expect.objectContaining({
+          activeLayoutName: 'Wall',
+          // The size its heights were made for, so it loads at any width.
+          savedLayouts: [expect.objectContaining({ name: 'Wall', sizedAt: { width: 800, headerPx: 32 } })],
+        })
       );
     });
 
@@ -527,6 +679,9 @@ describe('Montage Page', () => {
       fireEvent.click(screen.getByTestId('grid-load-stub'));
       expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith(ALL_PROFILES_ID, 'ALL', {
         activeLayoutName: 'Wall',
+        templateKey: undefined,
+        templateSlots: undefined,
+        templateExtras: undefined,
       });
     });
 
@@ -1626,6 +1781,200 @@ describe('Montage Page', () => {
       expect(screen.queryByTestId('montage-page-controls')).toBeNull();
     });
   });
+
+  // refs #631: a locked template keeps its cells; extra monitors are hidden
+  // and a swap menu with thumbnails picks what each cell shows.
+  describe('template lock', () => {
+    const tiles = [monitor('1', 'Front Door'), monitor('2', 'Garage'), monitor('3', 'Yard')];
+    const renderWith = (fields: Record<string, unknown>) => {
+      templateFields = fields;
+      singleProfile();
+      useScopedMonitorsMock.mockReturnValue({
+        monitors: tiles.map((item) => ({ profileId: 'profile-1', profileName: 'Home', item })),
+        errors: [],
+        isLoading: false,
+        refetchProfile: vi.fn(),
+      });
+      render(<Montage />);
+    };
+    const renderLocked = (locked = true) =>
+      renderWith({ templateKey: 't3', templateSlots: ['1', 'gone', '2', '', '', ''], templateLocked: locked });
+    const lastGridMonitorIds = () =>
+      (useMontageGridMock.mock.calls[useMontageGridMock.mock.calls.length - 1][0] as {
+        monitors: Array<{ Monitor: { Id: string } }>;
+      }).monitors.map((m) => m.Monitor.Id);
+    const menuItems = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
+    const openMenu = (button: HTMLElement) => fireEvent.keyDown(button, { key: 'Enter' });
+    const slotsWritten = (slots: string[]) =>
+      expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith('profile-1', 'ALL', { templateSlots: slots });
+
+    it("streams every monitor in a locked template's cells past the server-group stream limit", () => {
+      templateFields = {
+        templateKey: 't3',
+        templateSlots: ['profile-1:h0', 'profile-1:h1', 'profile-1:h2', 'profile-1:h3', '', ''],
+        templateLocked: true,
+      };
+      allMode([{ id: 'profile-1', name: 'Home' }], { allModeMaxStreams: 2 });
+      useScopedMonitorsMock.mockReturnValue({
+        monitors: Array.from({ length: 6 }, (_, i) => ({
+          profileId: 'profile-1',
+          profileName: 'Home',
+          item: monitor(`h${i}`, `Home ${i}`),
+        })),
+        errors: [],
+        isLoading: false,
+        refetchProfile: vi.fn(),
+      });
+      const { container } = render(<Montage />);
+      const ids = [...container.querySelectorAll('[data-testid^="montage-monitor-"]')].map(
+        (tile) => tile.getAttribute('data-testid')
+      );
+      expect(ids).toEqual(['h0', 'h1', 'h2', 'h3'].map((id) => `montage-monitor-profile-1:${id}`));
+    });
+
+    it('fills a newly picked template from every monitor, not only those the current template shows', () => {
+      renderWith({ templateKey: 't3', templateSlots: ['1', '', '', '', '', ''] });
+      fireEvent.click(screen.getByTestId('grid-template-stub'));
+      const call = updateMontageGroupLayoutMock.mock.calls.find(
+        ([, , fields]) => (fields as { templateKey?: string }).templateKey === 't1'
+      );
+      expect((call?.[2] as { templateSlots: string[] }).templateSlots.slice(0, 3)).toEqual(['1', '2', '3']);
+    });
+
+    it('records which monitor took each template cell', () => {
+      renderWith({});
+      fireEvent.click(screen.getByTestId('grid-template-stub'));
+      expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith('profile-1', 'ALL', {
+        activeLayoutName: 'Template 4',
+        templateKey: 't1',
+        templateSlots: TEMPLATES.t1.cells.map((_, cell) => ['1', '2', '3'][cell] ?? ''),
+        templateExtras: [],
+        templateLocked: false,
+      });
+    });
+
+    it('follows an unlocked swap in the template cells and the added tiles', () => {
+      renderWith({ templateKey: 't3', templateSlots: ['1', 'gone', '2', '', '', ''], templateExtras: ['3'] });
+      fireEvent.click(screen.getByTestId('montage-edit-toggle'));
+      openMenu(screen.getByTestId('montage-swap-1'));
+      fireEvent.click(screen.getByTestId('montage-swap-option-3'));
+      expect(swapTilesMock).toHaveBeenCalledWith('1', '3');
+      expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith('profile-1', 'ALL', {
+        templateSlots: ['3', 'gone', '2', '', '', ''],
+        templateExtras: ['1'],
+      });
+    });
+
+    it('shows only the cell monitors and added tiles of an unlocked template, and adds a hidden one', () => {
+      renderWith({ templateKey: 't3', templateSlots: ['1', '', '', '', '', ''], templateExtras: [] });
+      expect(lastGridMonitorIds()).toEqual(['1']);
+      fireEvent.click(screen.getByTestId('montage-edit-toggle'));
+      openMenu(screen.getByTestId('montage-swap-montage-add-monitor'));
+      expect(menuItems()).toEqual(['Garage', 'Yard']);
+      expect(screen.getAllByTestId(/^swap-thumbnail-/).map((el) => el.dataset.testid))
+        .toEqual(['swap-thumbnail-2', 'swap-thumbnail-3']);
+      fireEvent.click(screen.getByTestId('montage-swap-option-3'));
+      expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith('profile-1', 'ALL', { templateExtras: ['3'] });
+    });
+
+    it('keeps the add monitor menu open after a pick, so several hidden monitors can be added', () => {
+      renderWith({ templateKey: 't3', templateSlots: ['1', '', '', '', '', ''], templateExtras: [] });
+      fireEvent.click(screen.getByTestId('montage-edit-toggle'));
+      openMenu(screen.getByTestId('montage-swap-montage-add-monitor'));
+      fireEvent.click(screen.getByTestId('montage-swap-option-3'));
+      expect(menuItems()).toEqual(['Garage', 'Yard']);
+    });
+
+    it('keeps the lock on through a column layout, so the next template applies locked', () => {
+      renderLocked();
+      fireEvent.click(screen.getByTestId('grid-apply-stub'));
+      const write = updateMontageGroupLayoutMock.mock.calls.at(-1)![2];
+      expect(write).toEqual({
+        activeLayoutName: null, templateKey: undefined, templateSlots: undefined, templateExtras: undefined,
+      });
+    });
+
+    it('arms the lock before any template, and the next template is applied locked', () => {
+      renderWith({});
+      expect(screen.getByTestId('grid-lock-stub')).toHaveAttribute('data-lock', 'off');
+      fireEvent.click(screen.getByTestId('grid-lock-stub'));
+      expect(updateMontageGroupLayoutMock).toHaveBeenLastCalledWith('profile-1', 'ALL', { templateLocked: true });
+    });
+
+    it('shows an armed lock and applies the next template locked, every monitor eligible for a cell', () => {
+      renderWith({ templateLocked: true });
+      expect(screen.getByTestId('grid-lock-stub')).toHaveAttribute('data-lock', 'armed');
+      fireEvent.click(screen.getByTestId('grid-template-stub'));
+      expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith('profile-1', 'ALL', expect.objectContaining({
+        templateKey: 't1',
+        templateSlots: TEMPLATES.t1.cells.map((_, cell) => ['1', '2', '3'][cell] ?? ''),
+        templateExtras: [],
+        templateLocked: true,
+      }));
+    });
+
+    it('disarms an armed lock', () => {
+      renderWith({ templateLocked: true });
+      fireEvent.click(screen.getByTestId('grid-lock-stub'));
+      expect(updateMontageGroupLayoutMock).toHaveBeenLastCalledWith('profile-1', 'ALL', { templateLocked: false });
+      expect(handleLoadSavedLayoutMock).not.toHaveBeenCalled();
+    });
+
+    it('locks an applied template', () => {
+      renderLocked(false);
+      expect(screen.getByTestId('grid-lock-stub')).toHaveAttribute('data-lock', 'off');
+      fireEvent.click(screen.getByTestId('grid-lock-stub'));
+      expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith('profile-1', 'ALL', { templateLocked: true });
+    });
+
+    it('fills the visible height with the locked template rows', () => {
+      renderLocked();
+      // 600px to fill, split over template 3's rows in whole pixels.
+      expect(screen.getByTestId('rgl-grid')).toHaveAttribute('data-row-height', String(Math.floor(600 / TEMPLATES.t3.rows)));
+    });
+
+    it('shows only the monitors in the cells, an empty cell for the one that is gone, and no fill button', () => {
+      renderLocked();
+      fireEvent.click(screen.getByTestId('montage-edit-toggle'));
+      expect(lastGridMonitorIds()).toEqual(['1', '2']);
+      expect(screen.getAllByTestId(/^montage-monitor-\d$/).map((el) => el.dataset.testid))
+        .toEqual(['montage-monitor-1', 'montage-monitor-2']);
+      expect(screen.getAllByTestId(/^montage-empty-cell-/).map((el) => el.dataset.testid))
+        .toEqual([1, 3, 4, 5].map((n) => `montage-empty-cell-empty-slot-${n}`));
+      expect(screen.queryByTestId('montage-fill-width')).not.toBeInTheDocument();
+    });
+
+    it('lists the hidden monitor with a thumbnail in a tile swap menu and puts the pick in the cell', () => {
+      renderLocked();
+      fireEvent.click(screen.getByTestId('montage-edit-toggle'));
+      openMenu(screen.getByTestId('montage-swap-1'));
+      expect(menuItems()).toEqual(['Garage', 'Yard']);
+      expect(screen.getAllByTestId(/^swap-thumbnail-/).map((el) => el.dataset.testid))
+        .toEqual(['swap-thumbnail-2', 'swap-thumbnail-3']);
+      fireEvent.click(screen.getByTestId('montage-swap-option-3'));
+      slotsWritten(['3', 'gone', '2', '', '', '']);
+      expect(swapTilesMock).not.toHaveBeenCalled();
+    });
+
+    it('lets an empty cell pick a monitor without edit mode', () => {
+      renderLocked();
+      openMenu(screen.getByTestId('montage-swap-empty-slot-1'));
+      expect(menuItems()).toEqual(['Front Door', 'Garage', 'Yard']);
+      fireEvent.click(screen.getByTestId('montage-swap-option-3'));
+      slotsWritten(['1', '3', '2', '', '', '']);
+    });
+
+    it('unlocks into a free layout of the monitor cells at the template column count', () => {
+      renderLocked();
+      expect(screen.getByTestId('grid-lock-stub')).toHaveAttribute('data-lock', 'on');
+      fireEvent.click(screen.getByTestId('grid-lock-stub'));
+      const [layout, cols] = handleLoadSavedLayoutMock.mock.calls[0];
+      expect(layout.map((item: { i: string; isResizable?: boolean }) => [item.i, item.isResizable]))
+        .toEqual([['1', undefined], ['2', undefined]]);
+      expect(cols).toBe(TEMPLATES.t3.cols);
+      expect(updateMontageGroupLayoutMock).toHaveBeenCalledWith('profile-1', 'ALL', { templateLocked: false });
+    });
+  });
 });
 
 describe('Montage Page skip-offline filter (refs #527)', () => {
@@ -1674,4 +2023,5 @@ describe('Montage Page skip-offline filter (refs #527)', () => {
 
     expect(screen.getByTestId('montage-monitor-2')).toHaveTextContent('Dead Cam');
   });
+
 });

@@ -424,6 +424,26 @@ describe('Profile Store', () => {
     expect(getAuthSlice(asProfileId('a')).isAuthenticated).toBe(false);
   });
 
+  it('reLoginFor(id) rethrows a login that never reached the server, so it is not reported as an auth failure', async () => {
+    const unreachable = Object.assign(new Error('net::ERR_ADDRESS_UNREACHABLE'), { host: 'b.test' });
+    const refused = Object.assign(new Error('Unauthorized'), { status: 401, host: 'b.test' });
+    const postFormB = vi.fn().mockRejectedValueOnce(unreachable).mockRejectedValueOnce(refused);
+    vi.mocked(createStoreApiClient).mockImplementation(() => ({ postForm: postFormB }) as never);
+    vi.mocked(getSecureValue).mockResolvedValue('b-secret');
+    useProfileStore.setState({
+      profiles: [
+        { id: asProfileId('b'), name: 'B', apiUrl: 'https://b.test', portalUrl: 'https://b.test', cgiUrl: 'https://b.test/cgi-bin', isDefault: true, createdAt: 1, username: 'admin-b', password: 'stored-securely' },
+      ],
+      currentProfileId: asProfileId('b'),
+    });
+
+    getSession(asProfileId('b'));
+    const reLoginForB = vi.mocked(createStoreApiClient).mock.calls[0][1] as () => Promise<boolean>;
+
+    await expect(reLoginForB()).rejects.toBe(unreachable);
+    await expect(reLoginForB()).resolves.toBe(false);
+  });
+
   it('getFreshAccessToken(B) self-heals via B\'s own reLogin, not the current profile\'s (refs #337)', async () => {
     const postFormA = vi.fn();
     const postFormB = vi.fn().mockResolvedValue({

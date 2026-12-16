@@ -1235,7 +1235,8 @@ monitors).
 
    interface MontageGroupLayout {
      workingLayout: Layout[];
-     savedLayouts: MontageSavedLayout[];
+     sizedAt?: MontageLayoutSize;   // { width, headerPx } the heights were made for
+     savedLayouts: MontageSavedLayout[];   // each also carries its sizedAt
      activeLayoutName: string | null;
      gridCols: number;
      hiddenMonitorIds: string[];
