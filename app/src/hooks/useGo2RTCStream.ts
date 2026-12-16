@@ -218,6 +218,10 @@ export function useGo2RTCStream(options: UseGo2RTCStreamOptions): UseGo2RTCStrea
       videoRtc.style.display = 'block';
       videoRtc.style.width = '100%';
       videoRtc.style.height = '100%';
+      // The container carries the feed fit, and object-fit does not inherit on
+      // its own. Inheriting it here and on the video below also means that a
+      // changed fit applies without a reconnect.
+      videoRtc.style.objectFit = 'inherit';
 
       // Configure VideoRTC
       videoRtc.mode = modeString;
@@ -243,6 +247,7 @@ export function useGo2RTCStream(options: UseGo2RTCStreamOptions): UseGo2RTCStrea
           videoRtc.video.controls = controls;
           videoRtc.video.disablePictureInPicture = true;
           videoRtc.video.playsInline = true;
+          videoRtc.video.style.objectFit = 'inherit';
           if (controls) {
             videoRtc.video.setAttribute('controlsList', 'nodownload noplaybackrate');
             // Prevent clicks on video controls from navigating to monitor detail

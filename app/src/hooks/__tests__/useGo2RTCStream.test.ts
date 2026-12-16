@@ -660,6 +660,22 @@ describe('useGo2RTCStream', () => {
     });
   });
 
+  // object-fit does not inherit by default, so the fit set on the container
+  // reaches the picture only if both elements under it ask for it (refs #631).
+  it("passes the container's feed fit down to the video", async () => {
+    const video = document.createElement('video');
+    installProtocolMock({ modes: ['mse'], pcStateAfterOnpcvideo: WebSocket.CLOSED, video });
+    const containerRef = { current: containerElement };
+    renderHook(() =>
+      useGo2RTCStream({ go2rtcUrl: 'http://localhost:1984', monitorId: '1', containerRef, enabled: true })
+    );
+    await waitFor(() => expect(mockVideoRtcInstances.length).toBe(1));
+    act(() => mockVideoRtcInstances[0].oninit());
+
+    expect(mockVideoRtcInstances[0].style.objectFit).toBe('inherit');
+    expect(video.style.objectFit).toBe('inherit');
+  });
+
   describe('State transitions', () => {
     it('transitions: idle → connecting → connected', async () => {
       const containerRef = { current: containerElement };
