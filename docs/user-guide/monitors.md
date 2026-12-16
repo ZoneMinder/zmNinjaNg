@@ -99,7 +99,19 @@ The small info button next to each monitor's name, on the Monitors page and at t
 
 How a feed fills its tile (**Fit whole image** or **Crop to fill**) and **Analysis frames** live in the ⋮ menu at the end of the toolbar, on both the Monitors and Monitor Detail screens. The protocol label (enabled in {doc}`settings`) shows which streaming protocol is active on each feed. The Monitor Detail page also shows native video controls (play, pause, volume) for Go2RTC streams.
 
-The maximize button on the Monitor Detail toolbar fills the screen with the feed and hides everything else. A translucent close button in the top corner brings the page back; nothing else sits over the picture. Both change only the monitor you are looking at, until you leave the page. To have one monitor open maximized every time, turn on **Open in fullscreen** in its Settings dialog (Video tab). To open every monitor maximized, turn on **Open live view in fullscreen** in {doc}`settings` instead. On a phone or tablet, turning the device to landscape also fills the screen for as long as it stays landscape, unless **Fullscreen when turned sideways** is off in {doc}`settings`. Leaving fullscreen while landscape keeps the normal view until the next rotation.
+The maximize button on the Monitor Detail toolbar fills the screen with the feed and hides everything else except the monitor's name and a translucent close button (X) in the top corner, which brings the page back. Both buttons change only the monitor you are looking at, until you leave the page.
+
+```{figure} ../_static/img/screens/monitors/fullscreen.jpg
+:align: right
+:width: 240px
+:alt: A monitor in fullscreen on a phone: the monitor name in the top left corner, and the exit fullscreen and close buttons in the top right corner
+
+A monitor opened in fullscreen by a setting
+```
+
+To have one monitor open maximized every time, turn on **Open in fullscreen** in its Settings dialog (Video tab). To open every monitor maximized, turn on **Open live view in fullscreen** in {doc}`settings` instead. When one of these settings opened the fullscreen view, the close button goes back to the page you opened the monitor from, such as the Montage. The button with two inward arrows beside it leaves fullscreen and shows the Monitor Detail page, with its PTZ controls, recent events and monitor controls.
+
+On a phone or tablet, turning the device to landscape also fills the screen for as long as it stays landscape, unless **Fullscreen when turned sideways** is off in {doc}`settings`. Leaving fullscreen while landscape keeps the normal view until the next rotation.
 
 Go2RTC feeds in the Monitors list start muted. The speaker icon next to a monitor's name unmutes it, and the app remembers that choice per monitor until you mute it again. The Monitor Detail page's volume control shares the same memory, so unmuting there carries to the card and the montage tile and back.
 

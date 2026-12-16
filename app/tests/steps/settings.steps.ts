@@ -504,6 +504,13 @@ Then('the server rows should name no server with one profile selected', async ({
   await expect(page.getByTestId('settings-subcard-name')).toHaveCount(0);
 });
 
+When('I turn on open live view in fullscreen', async ({ page }) => {
+  const toggle = page.getByTestId('settings-live-fullscreen-switch');
+  await expect(toggle).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+  if (!(await toggle.isChecked())) await toggle.click();
+  await expect(toggle).toBeChecked();
+});
+
 When('I turn off fullscreen when turned sideways', async ({ page }) => {
   const toggle = page.getByTestId('settings-landscape-fullscreen-switch');
   await expect(toggle).toBeVisible({ timeout: testConfig.timeouts.pageLoad });

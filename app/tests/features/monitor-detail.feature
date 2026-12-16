@@ -19,6 +19,18 @@ Feature: Monitor Detail Page
     When I maximize the monitor feed
     Then the fullscreen feed should fit within the viewport
 
+  @web
+  Scenario: Closing a fullscreen that a setting opened returns to the previous page
+    When I navigate to the "Settings" page
+    And I turn on open live view in fullscreen
+    And I navigate to the "Montage" page
+    And I open the first montage monitor in fullscreen
+    And I close the fullscreen monitor view
+    Then I should be on the montage page
+    When I open the first montage monitor in fullscreen
+    And I show the page behind the fullscreen monitor view
+    Then I should see the monitor detail controls
+
   @all
   Scenario: Snapshot button downloads an image
     Then I should see the monitor player

@@ -33,11 +33,12 @@ const h = vi.hoisted(() => ({
   routeParams: { id: '1' } as Record<string, string | undefined>,
   locationState: {} as Record<string, unknown>,
   zoomReset: vi.fn(),
+  navigate: vi.fn(),
 }));
 
 vi.mock('react-router-dom', () => ({
   useParams: () => h.routeParams,
-  useNavigate: () => vi.fn(),
+  useNavigate: () => h.navigate,
   useLocation: () => ({ state: h.locationState, key: 'k1' }),
 }));
 
@@ -141,6 +142,8 @@ describe('MonitorDetail All-mode deep route (refs #337)', () => {
     useQueryMock.mockReset();
     liveMonitorPlayerMock.mockClear();
     h.zoomReset.mockClear();
+    h.navigate.mockClear();
+    window.history.replaceState({ idx: 1 }, '');
     seedProfiles(['profile-1', 'profile-b'], { current: 'profile-1' });
   });
 
@@ -232,17 +235,74 @@ describe('MonitorDetail All-mode deep route (refs #337)', () => {
     expect(screen.getByTestId('monitor-info-resolution')).toHaveTextContent('640x480');
   });
 
-  it('opens fullscreen for a monitor set to open that way; exiting changes only the session (refs #462, #463)', () => {
-    h.routeParams = { id: '1' };
-    useSettingsStore.getState().updateProfileSettings('profile-1', { fullscreenMonitorIds: ['1'] });
+  // With either setting on, the page always opens in fullscreen. Close returns
+  // to the page the monitor was opened from; the second button is the only way
+  // to the PTZ, alarm and event controls (refs #462, #463, #633).
+  const OPENED_BY_SETTING = [
+    ['the monitor setting', { fullscreenMonitorIds: ['1'] }],
+    ['the live view setting', { monitorDetailFullscreen: true }],
+  ] as const;
+
+  it.each(OPENED_BY_SETTING)('close goes back when %s opened fullscreen', (_name, patch) => {
+    useSettingsStore.getState().updateProfileSettings('profile-1', structuredClone(patch) as never);
+    h.locationState = { from: '/montage' };
     monitorQuery();
 
     render(<MonitorDetail />);
-    expect(screen.getByTestId('monitor-detail-exit-fullscreen')).toHaveAttribute('aria-label', 'monitor_detail.exit_fullscreen');
+    const close = screen.getByTestId('monitor-detail-exit-fullscreen');
+    expect(close).toHaveAccessibleName('common.go_back');
+    fireEvent.click(close);
 
+    expect(h.navigate.mock.calls).toEqual([[-1]]);
+    expect(useSettingsStore.getState().getProfileSettings('profile-1')).toMatchObject(patch);
+  });
+
+  it.each(OPENED_BY_SETTING)('the second button shows the page when %s opened fullscreen', (_name, patch) => {
+    useSettingsStore.getState().updateProfileSettings('profile-1', structuredClone(patch) as never);
+    monitorQuery();
+
+    render(<MonitorDetail />);
+    const showPage = screen.getByTestId('monitor-detail-show-page');
+    expect(showPage).toHaveAccessibleName('monitor_detail.exit_fullscreen');
+    fireEvent.click(showPage);
+
+    expect(screen.getByTestId('monitor-detail-name')).toHaveTextContent('Front Door');
+    expect(h.navigate).not.toHaveBeenCalled();
+    expect(useSettingsStore.getState().getProfileSettings('profile-1')).toMatchObject(patch);
+
+    // Maximizing from here is the user's own fullscreen, so close stays.
+    fireEvent.click(screen.getByTestId('monitor-detail-maximize'));
+    expect(screen.queryByTestId('monitor-detail-show-page')).toBeNull();
     fireEvent.click(screen.getByTestId('monitor-detail-exit-fullscreen'));
-    expect(screen.queryByTestId('monitor-detail-exit-fullscreen')).toBeNull();
-    expect(useSettingsStore.getState().getProfileSettings('profile-1').fullscreenMonitorIds).toEqual(['1']);
+    expect(screen.getByTestId('monitor-detail-name')).toHaveTextContent('Front Door');
+    expect(h.navigate).not.toHaveBeenCalled();
+  });
+
+  it('close goes to Monitors when the app has no previous page', () => {
+    useSettingsStore.getState().updateProfileSettings('profile-1', { monitorDetailFullscreen: true });
+    // A tab that showed another site first: the browser has history, the app has none.
+    window.history.pushState({ idx: 0 }, '');
+    monitorQuery();
+
+    render(<MonitorDetail />);
+    fireEvent.click(screen.getByTestId('monitor-detail-exit-fullscreen'));
+    expect(h.navigate.mock.calls).toEqual([['/monitors']]);
+  });
+
+  it('close stays on the page when only a rotation opened fullscreen', () => {
+    monitorQuery();
+    vi.stubGlobal('matchMedia', vi.fn(() => ({
+      matches: true, // touch pointer and landscape orientation both match
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })));
+
+    render(<MonitorDetail />);
+    expect(screen.queryByTestId('monitor-detail-show-page')).toBeNull();
+    fireEvent.click(screen.getByTestId('monitor-detail-exit-fullscreen'));
+    expect(screen.getByTestId('monitor-detail-name')).toHaveTextContent('Front Door');
+    expect(h.navigate).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   it('maximizing a monitor changes only the session and never writes the setting (refs #476)', () => {
@@ -263,9 +323,9 @@ describe('MonitorDetail All-mode deep route (refs #337)', () => {
 
   // The exit control floats over the feed instead of sitting in a strip above
   // it (refs #479), and #527 added the monitor's name beside it: swiping with
-  // no name on screen left no way to tell which camera was showing. Those two
-  // pills are still the only chrome over the picture.
-  it('shows no chrome above the fullscreen feed, only the exit button and the name', () => {
+  // no name on screen left no way to tell which camera was showing. The name and
+  // the buttons are still the only chrome over the picture.
+  it('shows no chrome above the fullscreen feed, only the two buttons and the name', () => {
     h.routeParams = { id: '1' };
     useSettingsStore.getState().updateProfileSettings('profile-1', { fullscreenMonitorIds: ['1'] });
     monitorQuery();
@@ -276,16 +336,6 @@ describe('MonitorDetail All-mode deep route (refs #337)', () => {
     expect(exit).toHaveTextContent('');
     expect(screen.getByTestId('monitor-detail-fullscreen-title')).toHaveTextContent('Front Door');
     expect(screen.queryByTestId('monitor-detail-name')).toBeNull();
-  });
-
-  it('opens every monitor fullscreen when the live view setting is on', () => {
-    h.routeParams = { id: '1' };
-    useSettingsStore.getState().updateProfileSettings('profile-1', { monitorDetailFullscreen: true });
-    monitorQuery();
-
-    render(<MonitorDetail />);
-    expect(screen.getByTestId('monitor-detail-exit-fullscreen')).toHaveAttribute('aria-label', 'monitor_detail.exit_fullscreen');
-    expect(useSettingsStore.getState().getProfileSettings('profile-1').fullscreenMonitorIds).toEqual([]);
   });
 
   it('stays out of fullscreen on a landscape touch device when the setting is off (refs #536)', () => {

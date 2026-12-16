@@ -1,5 +1,5 @@
 /**
- * Back-navigation decision for the event detail view.
+ * Back-navigation decision for the event and monitor detail views.
  *
  * The events list and an open event are sibling routes, so opening an event
  * unmounts the list. `useScrollRestoration` restores the list's scroll position
@@ -14,12 +14,14 @@ export type BackNavigation = { type: 'pop' } | { type: 'push'; to: string };
 export function resolveBackNavigation(opts: {
   referrer?: string;
   historyLength: number;
+  /** Where to go with neither history nor a referrer. */
+  fallback?: string;
 }): BackNavigation {
   // A prior entry exists: pop to it so its scroll position is restored. Prev/next
   // event paging uses `replace`, so the previous entry is always the page the
   // user came from, never a paged-through event.
   if (opts.historyLength > 1) return { type: 'pop' };
   // Cold deep-link (notification tap, direct URL): nothing to pop, so push to
-  // where we came from, or the events list as a last resort.
-  return { type: 'push', to: opts.referrer ?? '/events' };
+  // where we came from, or the fallback list as a last resort.
+  return { type: 'push', to: opts.referrer ?? opts.fallback ?? '/events' };
 }

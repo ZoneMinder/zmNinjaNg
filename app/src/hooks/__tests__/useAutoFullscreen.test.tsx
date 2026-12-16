@@ -132,4 +132,22 @@ describe('useAutoFullscreen', () => {
     rerender({ key: '2' });
     expect(result.current[0]).toBe(true);
   });
+
+  // The page's close button returns to the previous page only for this case (refs #633).
+  it('reports fullscreen as opened by the setting until the user overrides it', () => {
+    const { result } = renderHook(() => useAutoFullscreen({ startFullscreen: true }));
+    expect(result.current[2]).toBe(true);
+
+    act(() => result.current[1](false));
+    expect(result.current[2]).toBe(false);
+    act(() => result.current[1](true));
+    expect(result.current[2]).toBe(false);
+  });
+
+  it('does not report a rotation fullscreen as opened by the setting', () => {
+    const { result } = renderHook(() => useAutoFullscreen({ startFullscreen: false }));
+    rotate(true);
+    expect(result.current[0]).toBe(true);
+    expect(result.current[2]).toBe(false);
+  });
 });

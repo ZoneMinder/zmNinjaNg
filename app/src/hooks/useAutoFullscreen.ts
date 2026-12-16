@@ -41,12 +41,15 @@ function isLandscapeTouch(): boolean {
  * `landscape` is the user's "fullscreen when turned sideways" setting
  * (default true elsewhere); false stops a touch device's rotation from
  * adding fullscreen, while `startFullscreen` and `setFullscreen` keep working.
+ *
+ * `openedBySetting` is true while `startFullscreen` alone holds the page in
+ * fullscreen. Monitor Detail's close button then leaves the page (refs #633).
  */
 export function useAutoFullscreen({ startFullscreen, resetKey, landscape = true }: {
   startFullscreen: boolean;
   resetKey?: string;
   landscape?: boolean;
-}): [isFullscreen: boolean, setFullscreen: (fullscreen: boolean) => void] {
+}): [isFullscreen: boolean, setFullscreen: (fullscreen: boolean) => void, openedBySetting: boolean] {
   const [isDeviceLandscape, setIsDeviceLandscape] = useState(isLandscapeTouch);
   const [override, setOverride] = useState<{ key: string | undefined; value: boolean } | null>(null);
 
@@ -71,5 +74,5 @@ export function useAutoFullscreen({ startFullscreen, resetKey, landscape = true 
   }, [resetKey]);
 
   const active = override && override.key === resetKey ? override.value : null;
-  return [active ?? (startFullscreen || (landscape && isDeviceLandscape)), setFullscreen];
+  return [active ?? (startFullscreen || (landscape && isDeviceLandscape)), setFullscreen, active === null && startFullscreen];
 }
