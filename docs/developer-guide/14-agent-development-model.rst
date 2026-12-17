@@ -242,9 +242,9 @@ module to the mutation smoke described next.
 
 The same CI job runs ``npm run test:mutation``
 (`mutation-smoke.mjs <https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/scripts/mutation-smoke.mjs>`__).
-It flips one branch in each of four modules (auth, sessions, the URL builder,
-and schema tolerance), runs that module's tests, and fails when they stay
-green. It takes about seven seconds and is the one check that proves existing
+It makes one change in each of five modules (auth, sessions, the URL builder,
+schema tolerance, and the montage layout scaling), runs that module's tests, and fails when they stay
+green. It takes about nine seconds and is the one check that proves existing
 tests can fail, which proven red cannot do for code older than the range.
 
 Tests under ``app/src/tests/``, such as agents-contracts.test.ts, check the
