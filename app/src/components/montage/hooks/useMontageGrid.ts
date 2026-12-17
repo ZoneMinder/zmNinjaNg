@@ -426,9 +426,13 @@ export function useMontageGrid({
       const profileId = profileIdRef.current;
       if (!isEditModeRef.current || !profileId) return;
       if (oldItem.x === newItem.x && oldItem.y === newItem.y) return;
-      setLayout(nextLayout);
-      updateMontageGroupLayout(profileId, groupKeyRef.current, {
-        workingLayout: nextLayout,
+      // Grouped by server, each section is its own grid and reports only its
+      // own tiles; the rest keep their place.
+      const moved = new Map(nextLayout.map((item) => [item.i, item]));
+      setLayout((prev) => {
+        const merged = prev.map((item) => moved.get(item.i) ?? item);
+        updateMontageGroupLayout(profileId, groupKeyRef.current, { workingLayout: merged });
+        return merged;
       });
     },
     [updateMontageGroupLayout]

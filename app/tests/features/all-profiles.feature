@@ -137,6 +137,19 @@ Feature: Aggregating across servers with a virtual profile group
     And the montage tile count should be double the recorded single-profile count
 
   @web
+  Scenario: a montage template replaces the server sections until a column layout brings them back
+    When I navigate to the "Profiles" page
+    And I switch to a group holding every profile
+    When I navigate to the "Montage" page
+    Then I should see at least 1 monitor in montage grid
+    When I group the montage by server
+    Then the montage should have a section for each of 2 servers
+    When I pick the montage template "t3" from the layout menu
+    Then the montage should show no server sections or grouping button
+    When I set the montage column count to 2
+    Then the montage should have a section for each of 2 servers
+
+  @web
   Scenario: a group's montage hides one server's monitor without touching the other's
     When I navigate to the "Profiles" page
     And I switch to a group holding every profile

@@ -88,6 +88,11 @@ cropped inside its cell, depending on the feed setting in the ⋮ menu.
 After you pick a template, the **Layout** button shows its number, such as
 **T6** for template 6, until you pick a column count or load a saved layout.
 
+In a server group, a template is one shape across all the servers. While one
+is applied, the Montage has no server sections, and the button that groups
+the cameras by server (the layers icon) is hidden. If grouping was on, it
+comes back when you pick a column count or load a saved layout.
+
 A template shows only the cameras in its cells. Cameras past the last cell
 are hidden, and so are cameras added later. To show a hidden camera as an
 extra tile, turn on Edit Mode and press the **+** button (Add monitor) next

@@ -209,3 +209,19 @@ Then("the first montage tile's swap menu should fit a short window and scroll to
     if (size) await page.setViewportSize(size);
   }
 });
+
+When('I group the montage by server', async ({ page }) => {
+  const toggle = page.getByTestId('montage-group-by-server');
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+});
+
+Then('the montage should have a section for each of {int} servers', async ({ page }, servers: number) => {
+  await expect(page.locator('[data-testid^="montage-group-section-"]')).toHaveCount(servers);
+});
+
+Then('the montage should show no server sections or grouping button', async ({ page }) => {
+  await expect(page.locator('[data-testid^="montage-monitor-"]').first()).toBeVisible();
+  await expect(page.locator('[data-testid^="montage-group-section-"]')).toHaveCount(0);
+  await expect(page.getByTestId('montage-group-by-server')).toHaveCount(0);
+});
