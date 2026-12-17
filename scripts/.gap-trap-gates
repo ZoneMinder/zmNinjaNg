@@ -4,7 +4,7 @@ ceb182d0cac000f8934bcf6bf7c99d8da50a8180 dependency-gate.sh
 cad1d821c29ba3851243fe56f7da3322efddce4d docs-gate.sh
 f7585bef4ef2c9c07455546fcf4cef51a996255d flake-check.sh
 6fe98826bc4d481824484440ea9d8e98ec4c27c4 proven-red.mjs
-5647808962cd9fe7e9f1a2f8d9a4e73dc14cba00 run-ledger.sh
+f2a788141345773b458239e58e7414a4fd23e631 run-ledger.sh
 102f3f5c925335a72fcb22ebb24a214862ab8871 scope.sh
 68be4cb2e483864ff33df1adfb81c37c97eb6083 stop-gate.sh
 b6a2f611ea452de901b7c673e8294026b603da1b tamper-gate.sh
