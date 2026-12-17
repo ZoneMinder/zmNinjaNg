@@ -21,8 +21,10 @@
 set -u
 
 # ---- config ---------------------------------------------------------------
-# Which paths are documentation (docs/ holds the Sphinx user and developer
-# guides). Same pattern as scope.sh.
+# This repo's settings. A value there wins over the defaults below.
+conf="$(dirname "$0")/gap-trap.conf"
+[ -f "$conf" ] && . "$conf"
+# ADAPT: which paths are documentation. Same pattern as scope.sh.
 DOC_RE=${GT_DOC_RE:-'(^|/)docs?/|\.(md|mdx|rst|adoc)$'}
 # Same pattern as the tamper gate's TEST_RE.
 TEST_RE=${GT_TEST:-'(_test\.go|_test\.py|(^|/)test_[^/]+\.py|\.(test|spec)\.[cm]?[jt]sx?|_spec\.rb|_test\.rb|(^|/)test_[^/]+\.rb|Tests?\.(java|kt)|IT\.java|Tests?\.cs|_test\.rs|(^|/)tests/[^/]+\.rs)$'}

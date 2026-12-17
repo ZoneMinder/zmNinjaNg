@@ -17,10 +17,12 @@
 set -u
 
 # ---- config ---------------------------------------------------------------
-# Vitest tests beside the source, the node tests of scripts/, and the e2e
-# scenarios with their steps.
-UNIT_TEST_RE=${GT_UNIT_TEST_RE:-'^app/(src|electron)/.*\.test\.tsx?$|^scripts/__tests__/[^/]+\.test\.mjs$'}
-E2E_TEST_RE=${GT_E2E_TEST_RE:-'^app/tests/(steps|features)/'}
+# This repo's settings. A value there wins over the defaults below.
+conf="$(dirname "$0")/gap-trap.conf"
+[ -f "$conf" ] && . "$conf"
+# ADAPT: keep these the same as proven-red.sh.
+UNIT_TEST_RE=${GT_UNIT_TEST_RE:-'(_test\.go|_test\.py|/test_[^/]+\.py|\.(test|spec)\.[cm]?[jt]sx?|_spec\.rb|Test\.java|Tests?\.cs|_test\.rs)$'}
+E2E_TEST_RE=${GT_E2E_TEST_RE:-'(^|/)(e2e|steps|features)/'}
 # ---- end config -----------------------------------------------------------
 
 # Without perl the section comes back empty and every PR reads as having no

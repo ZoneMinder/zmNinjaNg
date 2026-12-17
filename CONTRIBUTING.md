@@ -22,7 +22,7 @@ Skip the root `npm install` and the pre-commit hook never runs. It blocks a comm
 
 ## Before you open a PR
 
-1. Open or find an issue, and agree on the approach there for anything bigger than a bug fix (P1, P7 in `AGENTS.md`).
+1. Open or find an issue, and agree on the approach there for anything bigger than a bug fix (P1, P7 in `AGENTS.md`). A change that `scripts/scope.sh` calls `small` or `docs` needs no issue.
 2. Write the failing test first (P2). UI behavior changes also need an e2e scenario.
 3. Keep the PR to one change (P5). Fixes you ran into along the way go in their own PR.
 4. Run `npm run gates` from `app/` and get it green. If a test fails on a clean checkout of `main`, say so in the PR. Don't edit the test to match your machine.
