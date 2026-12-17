@@ -233,7 +233,7 @@ export default function Events() {
 
   // Tags filter server-side too, so tagged events past the first page stay
   // reachable and "Load More" is accurate (refs #205). ZM cannot combine its
-  // "Tags.Id:" filter with the favorites "Id IN:" query, so when favorites is
+  // "TagId:" filter with the favorites "Id IN:" query, so when favorites is
   // also on we leave tags to the client-side pass below (the favorite set is
   // fetched in full there, so that pass stays accurate). "All tags" expands to
   // every available tag token, i.e. events carrying any tag.

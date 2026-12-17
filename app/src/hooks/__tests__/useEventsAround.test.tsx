@@ -243,7 +243,7 @@ describe('useEventsAround', () => {
       await waitFor(() => expect(result.current.isLoading).toBe(false));
       const urls = eventUrls(client);
       expect(urls.length).toBeGreaterThan(0);
-      for (const u of urls) expect(u).toContain('Tags.Id:12');
+      for (const u of urls) expect(u).toContain('TagId:12');
     });
 
     it('is unavailable, and falls back to every camera, without active Events page filters', async () => {

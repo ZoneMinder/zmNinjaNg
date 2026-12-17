@@ -28,9 +28,9 @@ export interface EventFilters {
   // no request). undefined means "no Id filter".
   eventIds?: string[];
   // Restrict results to events carrying any of these ZM tag IDs, via the
-  // server-side "Tags.Id:" filter (one request per tag, merged). Concrete tag
+  // server-side "TagId:" filter (one request for all of them). Concrete tag
   // IDs only; the caller expands the "all tags" option to the full tag list.
-  // ZM cannot combine "Tags.Id:" with "Id IN:" in one query, so callers must
+  // ZM cannot combine "TagId:" with "Id IN:" in one query, so callers must
   // not set both eventIds and tagIds (eventIds wins if they do).
   tagIds?: string[];
   limit?: number;
