@@ -1,7 +1,7 @@
 1482619ca3987a5fa9894d108631dbb86fdca454 acceptance-trace.sh
 3a1c3d552aa26acf3d8ed093c02a0dc115cfe47c auto.sh
 ceb182d0cac000f8934bcf6bf7c99d8da50a8180 dependency-gate.sh
-25b8c098c6fa47844333194fca255f70db9107c2 docs-gate.sh
+cad1d821c29ba3851243fe56f7da3322efddce4d docs-gate.sh
 e72f5839c965fce31f0a4c6ae73cb7a2e61842e9 flake-check.sh
 6fe98826bc4d481824484440ea9d8e98ec4c27c4 proven-red.mjs
 5647808962cd9fe7e9f1a2f8d9a4e73dc14cba00 run-ledger.sh
