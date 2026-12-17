@@ -59,23 +59,28 @@ tier; docs reference IDs, never copied text.
 - P10. Docs move with behavior: user docs for changed behavior, developer
   docs and call flows for new APIs, components, hooks, and utilities. All
   prose reads like a developer explaining to a colleague: no marketing
-  language, filler, headline headings, aphorisms, or news cadence.
+  language, filler, headline headings, aphorisms, or news cadence. Gate:
+  the docs gate fails a `feat` or `fix` that changes code with no doc
+  change and no stated reason.
 
 ## Code
 
 - C1. Reuse ladder: existing codebase helper, then stdlib, then platform
   feature, then installed dependency, then new code. A new dependency is a
-  last resort.
+  last resort. Gate: the dependency gate fails a manifest that gains
+  lines with no stated reason.
 - C2. Keep files under 400 lines of code. No dead code, commented-out
   replacements, or speculative abstractions. Gate: the lint ratchet holds
   the count of over-long files.
 - C3. Never hardcode user-facing text; every locale updates together.
+  Gate: the repo's i18n lint where it has one, otherwise review.
 - C4. Never inline semantic values; constants live in their dedicated
   modules.
 - C5. New modules live in domain folders.
 - C6. Test assertions must be able to fail: assert fetched values or
-  user-visible outcomes, never element existence or child count. Gate: the
-  quality ratchet.
+  user-visible outcomes, never element existence or child count. Never
+  delete, skip, or weaken a test to get green. Gate: the quality ratchet,
+  the tamper gate, and the mutation smoke.
 - C7. The lint ratchet baseline shrinks or holds, never grows. Raising a
   number by hand needs a reason in the commit message and a code owner's
   approval; lowering one needs neither.
