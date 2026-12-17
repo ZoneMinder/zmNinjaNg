@@ -4,36 +4,51 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { classify, classifyFailures, readFailures, skipReason, proveRed, titleOf } from '../proven-red.mjs';
+import { classify, classifyFailures, judge, readFileResults, skipReason, proveRed, titleOf } from '../proven-red.mjs';
 
 test('classify separates unit tests, test support, source, and non-code', () => {
   const split = classify([
     'app/src/lib/foo.ts',
     'app/src/lib/__tests__/foo.test.ts',
+    'app/electron/__tests__/main.test.ts',
     'app/src/tests/setup.ts',
     'app/tests/steps/settings.steps.ts',
     'app/tests/features/settings.feature',
     'docs/user-guide/settings.md',
     'app/src/locales/en/translation.json',
   ]);
-  assert.deepEqual(split.unitTests, ['app/src/lib/__tests__/foo.test.ts']);
-  assert.deepEqual(split.testSupport, ['app/src/tests/setup.ts', 'app/tests/steps/settings.steps.ts']);
+  assert.deepEqual(split.unitTests, ['app/src/lib/__tests__/foo.test.ts', 'app/electron/__tests__/main.test.ts']);
+  assert.deepEqual(split.e2eTests, ['app/tests/steps/settings.steps.ts']);
+  assert.deepEqual(split.testSupport, ['app/src/tests/setup.ts']);
   assert.deepEqual(split.source, ['app/src/lib/foo.ts']);
 });
 
+const split = (over = {}) => ({ unitTests: [], e2eTests: [], testSupport: [], source: ['app/src/a.ts'], ...over });
+
 test('skipReason honors no-behavior commit types and source-less ranges', () => {
-  const change = { unitTests: [], testSupport: [], source: ['app/src/a.ts'] };
-  assert.match(skipReason('docs: tidy', change), /docs/);
-  assert.match(skipReason('refactor(zones): split file', change), /refactor/);
-  assert.match(skipReason('revert(montage): drop viewport gating', change), /revert/);
-  assert.equal(skipReason('fix(zones): scale coords', change), null);
-  assert.equal(skipReason('feat!: breaking', change), null);
-  assert.match(skipReason('fix: x', { unitTests: [], testSupport: [], source: [] }), /no source/);
-  assert.match(
-    skipReason('fix: x', { unitTests: [], testSupport: ['app/tests/steps/a.steps.ts'], source: ['app/src/a.ts'] }),
-    /e2e/,
-  );
+  for (const title of ['docs: tidy', 'refactor(zones): split file', 'revert(montage): drop viewport gating']) {
+    const skip = skipReason(title, split());
+    assert.match(skip.reason, new RegExp(`title type "${title.match(/^[a-z]+/)[0]}"`));
+    // Nothing verified the title, so the skip is announced as a bypass.
+    assert.equal(skip.warn, true);
+  }
+  assert.equal(skipReason('fix(zones): scale coords', split()), null);
+  assert.equal(skipReason('feat!: breaking', split()), null);
+  assert.deepEqual(skipReason('fix: x', split({ source: [] })), { reason: 'no source file changed', warn: false });
+  assert.match(skipReason('fix: x', split({ e2eTests: ['app/tests/steps/a.steps.ts'] })).reason, /end-to-end/);
 });
+
+test('a test-support file does not excuse a source change with no test', () => {
+  assert.equal(skipReason('feat: x', split({ testSupport: ['app/src/tests/profile-fixture.ts'] })), null);
+});
+
+/** A runTests stand-in: every file it is given gets this status, messages and tests. */
+const result = (status, messages = [], tests = []) => (_appDir, files) => ({
+  code: status === 'failed' ? 1 : 0,
+  fileResults: files.map((file) => ({ file, status, messages, tests })),
+});
+const red = result('failed', ['AssertionError: expected 1 to be 2']);
+const green = result('passed');
 
 function repo() {
   const dir = mkdtempSync(join(tmpdir(), 'proven-red-repo-'));
@@ -62,16 +77,16 @@ test('proveRed fails when the changed test passes on the base code, and passes w
     // The worktree must hold the BASE source and the HEAD test.
     assert.equal(readFileSync(join(appDir, 'src/lib/sum.ts'), 'utf8'), 'export const sum = (a, b) => a - b;\n');
     assert.equal(readFileSync(join(appDir, 'src/lib/__tests__/sum.test.ts'), 'utf8'), 'expect(sum(1, 2)).toBe(3)\n');
-    return 1; // vitest went red on the old code
+    return red(appDir, files); // vitest went red on the old code
   };
   try {
     const log = () => {};
     assert.equal(proveRed({ base, head, repo: dir, title: 'fix(sum): add', runTests, log }), 0);
     assert.deepEqual(seen, [['src/lib/__tests__/sum.test.ts']]);
-    assert.equal(proveRed({ base, head, repo: dir, title: 'fix(sum): add', runTests: () => 0, log }), 1);
+    assert.equal(proveRed({ base, head, repo: dir, title: 'fix(sum): add', runTests: green, log }), 1);
     // A skip-type title no longer excuses a changed test from the proof.
-    assert.equal(proveRed({ base, head, repo: dir, title: 'docs: x', runTests: () => 0, log }), 1);
-    assert.equal(proveRed({ base, head, repo: dir, title: 'docs: x', runTests: () => 1, log }), 0);
+    assert.equal(proveRed({ base, head, repo: dir, title: 'docs: x', runTests: green, log }), 1);
+    assert.equal(proveRed({ base, head, repo: dir, title: 'docs: x', runTests: red, log }), 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -93,7 +108,7 @@ test('proveRed measures from the fork point, not the base branch tip', () => {
   const seen = [];
   const runTests = (appDir, files) => {
     seen.push(files);
-    return 1;
+    return red(appDir, files);
   };
   const code = proveRed({
     base: movedTip,
@@ -118,8 +133,8 @@ test('proveRed fails a behavior change that brings no unit test', () => {
     git('commit', '-qam', 'fix(sum): again');
     const head = git('rev-parse', 'HEAD');
     // base..head now spans two commits; the test file was added in the first, so use the second only.
-    assert.equal(proveRed({ base: `${head}^`, head, repo: dir, title: 'fix(sum): again', runTests: () => 1, log: () => {} }), 1);
-    assert.equal(proveRed({ base, head, repo: dir, title: 'fix(sum): again', runTests: () => 1, log: () => {} }), 0);
+    assert.equal(proveRed({ base: `${head}^`, head, repo: dir, title: 'fix(sum): again', runTests: red, log: () => {} }), 1);
+    assert.equal(proveRed({ base, head, repo: dir, title: 'fix(sum): again', runTests: red, log: () => {} }), 0);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -128,36 +143,96 @@ test('proveRed fails a behavior change that brings no unit test', () => {
 test('a ratchet baseline is bookkeeping, not source', () => {
   const split = classify(['app/.quality-baseline.json', 'app/.lint-baseline.json', 'app/src/hooks/__tests__/x.test.ts']);
   assert.deepEqual(split.source, []);
-  assert.equal(skipReason('test: migrate', split), 'no source file changed');
+  assert.equal(skipReason('test: migrate', split).reason, 'no source file changed');
 });
 
 test('the static portal page under site/ is not app source', () => {
   const split = classify(['site/index.html']);
   assert.deepEqual(split.source, []);
-  assert.equal(skipReason('feat(site): add a button', split), 'no source file changed');
+  assert.equal(skipReason('feat(site): add a button', split).reason, 'no source file changed');
 });
 
 test('a repo-hygiene gate under app/src/tests is gate work, not a unit test to prove', () => {
   const split = classify(['app/src/tests/quality-ratchet.test.ts', 'scripts/proven-red.mjs']);
   assert.deepEqual(split.unitTests, []);
   assert.deepEqual(split.testSupport, ['app/src/tests/quality-ratchet.test.ts']);
-  assert.match(skipReason('fix: x', split), /gate/);
+  assert.match(skipReason('fix: x', split).reason, /only gate files changed/);
+});
+
+const A = 'src/a.test.ts';
+const B = 'src/b.test.ts';
+const failed = (file, message, tests = {}) => ({
+  file,
+  status: 'failed',
+  messages: [message],
+  tests: Object.entries(tests).map(([name, status]) => ({ name, status })),
 });
 
 test('a red made only of missing references is reported as such, and still passes', () => {
-  const { dir, base, head } = repo();
-  try {
-    const lines = [];
-    const log = (l) => lines.push(l);
-    const missing = { code: 1, failures: ['TypeError: (0 , resolveStartRoute) is not a function\n    at x.test.ts:3'] };
-    assert.equal(proveRed({ base, head, repo: dir, title: 'feat(nav): start screen', runTests: () => missing, log }), 0);
-    assert.match(lines.at(-1), /only because they reference code it does not have/);
-    assert.match(lines.at(-1), /resolveStartRoute/);
+  const missing = failed(A, 'TypeError: (0 , resolveStartRoute) is not a function\n    at x.test.ts:3');
+  const verdict = judge([A], { code: 1, fileResults: [missing] });
+  assert.equal(verdict.code, 0);
+  assert.match(verdict.warnings[0], /only because they reference code it does not have/);
+  assert.match(verdict.warnings[0], /resolveStartRoute/);
 
-    lines.length = 0;
-    const assertion = { code: 1, failures: ['AssertionError: expected 1 to be 2', 'TypeError: y is not a function'] };
-    assert.equal(proveRed({ base, head, repo: dir, title: 'fix(sum): add', runTests: () => assertion, log }), 0);
-    assert.match(lines.at(-1), /as they should \(1 assertion failure\(s\), 1 missing reference\(s\)\)/);
+  // A sibling file's assertion failure does not vouch for it.
+  const both = judge([B, A], { code: 1, fileResults: [failed(B, 'expected 1 to be 2'), missing] });
+  assert.equal(both.code, 0);
+  assert.match(both.warnings[0], /src\/a\.test\.ts/);
+  assert.doesNotMatch(both.warnings[0], /src\/b\.test\.ts/);
+  assert.match(both.lines[0], /as they should \(1 assertion failure\(s\), 1 missing reference\(s\) across 2 file\(s\)\)/);
+});
+
+test('the gate fails when no changed test file went red', () => {
+  const passed = (file) => ({ file, status: 'passed', messages: [], tests: [] });
+  const verdict = judge([A, B], { code: 0, fileResults: [passed(A), passed(B)] });
+  assert.equal(verdict.code, 1);
+  assert.match(verdict.lines[0], /2 changed test file\(s\) pass on the pre-change code.*src\/a\.test\.ts, src\/b\.test\.ts/);
+
+  // One red file proves the range, and the file that stayed green is named.
+  const mixed = judge([A, B], { code: 1, fileResults: [passed(A), failed(B, 'expected 1 to be 2')] });
+  assert.equal(mixed.code, 0);
+  assert.match(mixed.warnings[0], /do not catch this change: src\/a\.test\.ts\./);
+});
+
+test('[A2] a new test that passes on the old code is named, and an old one is not', () => {
+  const result = failed(A, 'expected 1 to be 2', { labels: 'failed', clamps: 'passed', swapped: 'passed' });
+  const old = new Map([[A, new Set(['labels', 'clamps'])]]);
+  const verdict = judge([A], { code: 1, fileResults: [result] }, old);
+  assert.equal(verdict.code, 0);
+  assert.equal(verdict.warnings.length, 1);
+  assert.match(verdict.warnings[0], /do not catch this change: src\/a\.test\.ts > swapped\./);
+});
+
+test('a run with no report, or that never opened a changed file, is a gate that could not run', () => {
+  assert.equal(judge([A], { code: 1, fileResults: [] }).code, 2);
+  assert.equal(judge([A, B], { code: 1, fileResults: [failed(B, 'expected 1 to be 2')] }).code, 2);
+});
+
+// A push has no PR title. Reading only the last subject let a later docs:
+// commit excuse an untested feat: before it.
+test('[A1] on a push, every commit that touches source answers for itself', () => {
+  const { dir, head, git } = repo();
+  const change = (file, text, subject) => {
+    writeFileSync(join(dir, file), text);
+    git('add', '.');
+    git('commit', '-qm', subject);
+  };
+  const push = (commits) => {
+    git('checkout', '-q', '--detach', head);
+    for (const [file, text, subject] of commits) change(file, text, subject);
+    const lines = [];
+    const runTests = () => assert.fail('there is no test to run');
+    return { code: proveRed({ base: head, head: 'HEAD', repo: dir, title: '', runTests, log: (l) => lines.push(l) }), out: lines.join('\n') };
+  };
+  try {
+    const untested = push([['app/src/lib/sum.ts', '1\n', 'feat(sum): change'], ['README.md', 'x\n', 'docs: note']]);
+    assert.equal(untested.code, 1);
+    assert.match(untested.out, /feat\(sum\): change/);
+    assert.doesNotMatch(untested.out, /docs: note/);
+    const tidy = push([['app/src/lib/sum.ts', '2\n', 'refactor(sum): tidy'], ['README.md', 'y\n', 'feat: guide']]);
+    assert.equal(tidy.code, 0);
+    assert.match(tidy.out, /every commit that touches source/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -174,7 +249,7 @@ test('classifyFailures counts assertion failures and missing references apart', 
   assert.match(kinds.sample, /Cannot find module/);
 });
 
-test('readFailures takes per-test messages and the file-level message when a file could not load', () => {
+test('readFileResults keeps each file apart, and takes the file-level message when a file could not load', () => {
   const dir = mkdtempSync(join(tmpdir(), 'proven-red-report-'));
   const report = join(dir, 'vitest.json');
   try {
@@ -182,13 +257,29 @@ test('readFailures takes per-test messages and the file-level message when a fil
       report,
       JSON.stringify({
         testResults: [
-          { status: 'failed', message: '', assertionResults: [{ status: 'failed', failureMessages: ['AssertionError: expected 1 to be 2'] }, { status: 'passed', failureMessages: [] }] },
-          { status: 'failed', message: "Error: Failed to resolve import './gone'", assertionResults: [] },
+          {
+            name: '/r/src/a.test.ts',
+            status: 'failed',
+            message: '',
+            assertionResults: [
+              { fullName: 'sum adds', status: 'failed', failureMessages: ['AssertionError: expected 1 to be 2'] },
+              { fullName: 'sum is pure', status: 'passed', failureMessages: [] },
+            ],
+          },
+          { name: '/r/src/b.test.ts', status: 'failed', message: "Error: Failed to resolve import './gone'", assertionResults: [] },
         ],
       }),
     );
-    assert.deepEqual(readFailures(report), ['AssertionError: expected 1 to be 2', "Error: Failed to resolve import './gone'"]);
-    assert.deepEqual(readFailures(join(dir, 'missing.json')), []);
+    assert.deepEqual(readFileResults(report), [
+      {
+        file: '/r/src/a.test.ts',
+        status: 'failed',
+        messages: ['AssertionError: expected 1 to be 2'],
+        tests: [{ name: 'sum adds', status: 'failed' }, { name: 'sum is pure', status: 'passed' }],
+      },
+      { file: '/r/src/b.test.ts', status: 'failed', messages: ["Error: Failed to resolve import './gone'"], tests: [] },
+    ]);
+    assert.deepEqual(readFileResults(join(dir, 'missing.json')), []);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -199,11 +290,11 @@ test('proveRed reads the changed tests from the head commit, not the working tre
   try {
     // Locally the checkout is often on another branch than the range being proved.
     git('checkout', '-q', base);
-    const runTests = (appDir) => {
+    const runTests = (appDir, files) => {
       const copied = join(appDir, 'src/lib/__tests__/sum.test.ts');
       assert.ok(existsSync(copied), 'head test file missing from the worktree');
       assert.equal(readFileSync(copied, 'utf8'), 'expect(sum(1, 2)).toBe(3)\n');
-      return 1;
+      return red(appDir, files);
     };
     assert.equal(proveRed({ base, head, repo: dir, title: 'fix(sum): add', runTests, log: () => {} }), 0);
   } finally {
@@ -211,15 +302,18 @@ test('proveRed reads the changed tests from the head commit, not the working tre
   }
 });
 
-test('titleOf reads the PR title from a GitHub merge commit, and the subject from any other commit', () => {
+test('titleOf reads the PR title only when the push is that one merge commit', () => {
   const { dir, base, head, git } = repo();
   try {
-    assert.equal(titleOf(head, dir), 'fix(sum): add, not subtract');
+    assert.equal(titleOf(base, head, dir), '');
     git('checkout', '-q', base);
     git('merge', '-q', '--no-ff', head, '-m', 'Merge pull request #1 from org/branch', '-m', 'build(deps): bump x');
-    assert.equal(titleOf('HEAD', dir), 'build(deps): bump x');
+    assert.equal(titleOf(base, 'HEAD', dir), 'build(deps): bump x');
+    // A commit pushed along with the merge is not covered by the PR's title.
+    const seed = git('commit-tree', `${base}^{tree}`, '-m', 'chore: before');
+    assert.equal(titleOf(seed, 'HEAD', dir), '');
     git('commit', '-q', '--amend', '-m', 'Merge pull request #1 from org/branch');
-    assert.equal(titleOf('HEAD', dir), 'Merge pull request #1 from org/branch');
+    assert.equal(titleOf(base, 'HEAD', dir), '');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

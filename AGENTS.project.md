@@ -153,9 +153,26 @@ Per commit, run what the change touches; `npm run gates` before push or PR. Bloc
 and `app/.quality-baseline.json` lower with `npm run lint:ratchet -- --update`
 and `node scripts/quality-ratchet.mjs --update`. CI also runs
 `scripts/proven-red.mjs` (P2), `npm run test:mutation`, `npm run test:scripts`,
+`scripts/flake-check.sh` (each changed unit test file, five shuffled runs), and
 the `docs` build (`sphinx-build -W -b html docs <out>`; run it before pushing
-doc changes), and `pr-acceptance` (PR body needs `## Acceptance` content, and `## Spec` on a
-`feat`). State completed checks in handoff.
+doc changes). State completed checks in handoff.
+
+`.github/workflows/pr-gates.yml` reads the PR itself:
+
+- `pr-acceptance`: `## Acceptance` lines, each with an ID such as `[A1]` that a
+  changed test names, or `no-test: <reason>`; `## Spec` on a `feat`. A docs-only
+  PR is exempt.
+- `docs-moved` (P10): a `feat` or `fix` that changes code changes a doc, or
+  gives a reason under `## Docs` or in a `Docs:` commit line.
+- `dependencies` (C1): a manifest that gains a line needs a reason under
+  `## Dependencies` or in a `Dependency:` commit line.
+- `tamper`: fails a changed gate, baseline, config, or rule file, a deleted or
+  skipped test, and a weaker assertion. Never apply its
+  `gate-change-approved` label unasked; it records the maintainer's approval.
+
+In Claude Code the stop hook runs `scripts/stop-gate.sh` (related tests, then
+`npm run gates:fast`) and blocks the end of a turn while it is red. Run it by
+hand before a commit; an unchanged tree passes at once.
 
 ## Playbooks
 

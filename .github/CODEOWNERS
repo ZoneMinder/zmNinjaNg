@@ -1,0 +1,19 @@
+# Gates, baselines, CI, and rule files. The same paths as PROTECTED_RE in
+# scripts/tamper-gate.sh.
+/scripts/ @pliablepixels
+/app/scripts/ @pliablepixels
+/app/src/tests/agents-contracts.test.ts @pliablepixels
+/app/src/tests/quality-ratchet.test.ts @pliablepixels
+/app/src/tests/no-circular-deps.test.ts @pliablepixels
+/app/src/tests/control-consistency.test.ts @pliablepixels
+*-baseline.json @pliablepixels
+*.config.ts @pliablepixels
+*.config.js @pliablepixels
+tsconfig*.json @pliablepixels
+package.json @pliablepixels
+/.github/ @pliablepixels
+/.claude/settings.json @pliablepixels
+/.husky/ @pliablepixels
+/AGENTS.md @pliablepixels
+/AGENTS.project.md @pliablepixels
+CLAUDE.md @pliablepixels

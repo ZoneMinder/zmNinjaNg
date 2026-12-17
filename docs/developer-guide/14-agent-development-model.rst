@@ -106,6 +106,7 @@ Where the instruction files live
      GP === GATE
      CL === GATE
      PR["every PR"] === CI["ci.yml<br/>tests, lints, build,<br/>proven-red"]
+     PR === PG["pr-gates.yml<br/>acceptance lines, docs,<br/>dependencies, tamper"]
      GATE --> CI
      FAIL["breakage or review finding"] -- "fix PR proposes rule + gate<br/>(self-improvement protocol)" --> AG
      FAIL -- "durable fact (M5)" --> PP
@@ -114,7 +115,7 @@ Where the instruction files live
 The arrows leaving CLAUDE.md and AGENTS.project.md show what an agent reads,
 and the dotted arrow shows that AGENTS.md is read first. The double lines show
 what gets checked: the instruction files by agents-contracts.test.ts, and every
-pull request by ci.yml. The three arrows leaving "breakage or review finding"
+pull request by ci.yml and pr-gates.yml. The three arrows leaving "breakage or review finding"
 show where the lesson from a breakage gets written.
 
 - `CLAUDE.md <https://github.com/ZoneMinder/zmNinjaNg/blob/main/CLAUDE.md>`__
@@ -184,13 +185,9 @@ under "Builds, releases, and CI workflows"), and proven red. An agent turns on
 GitHub auto-merge only after the maintainer approves the merge (rule P8).
 GitHub then merges the pull request when those checks go green.
 
-CI also runs a ``pr-acceptance`` job, which fails when the pull request body
-has no ``## Acceptance`` section or the section is empty. Rule P1 says that
-section quotes the issue's acceptance lines, the lines that say what the
-finished change must do. The same job fails a pull request whose title starts
-with ``feat`` when the body has no ``## Spec`` section. That section holds a
-link to the spec under ``docs/superpowers/specs/``, or one line saying why
-the feature needs none (see "How a feature lands").
+CI also runs each unit test file the change touched five times, in shuffled
+order (``flake-check.sh``), and fails when any run fails. A test that fails now
+and then teaches people to ignore a red result.
 
 Rule M2 says to check what a gate reads, not only whether it passed. A gate
 that reads the wrong input can pass while its rule is broken, so any number a
@@ -210,15 +207,25 @@ The job
 (`proven-red.mjs <https://github.com/ZoneMinder/zmNinjaNg/blob/main/scripts/proven-red.mjs>`__)
 takes the unit test files a pull request changed and runs them in a second
 checkout of the repository that holds the code from before the change. It
-fails when they pass there. It does not run for a pull request that changes
+fails when they all pass there. When one file goes red and another passes, or a
+new test passes beside a red one in the same file, the job names the passing
+ones in a warning and still succeeds. Some of those are correct, such as a test
+that a page stays open in a case the change did not mean to touch, so the
+reviewer decides. It does not run for a pull request that changes
 no source file, such as a docs change. Lowering a ratchet baseline does not
 count as a source change either.
 
 When source did change, every changed unit test has to be proven red,
 whatever the pull request title says. The title matters only when source
 changed and no unit test did. A title type that marks no behavior change
-(``docs``, ``chore``, ``ci``, ``refactor``, ``build``, ``style``, ``test``)
-then lets the change through, which is what a real refactor looks like.
+(``docs``, ``chore``, ``ci``, ``refactor``, ``build``, ``style``, ``test``,
+``revert``) then lets the change through, which is what a real refactor looks
+like. The job prints a warning when it does, because nothing checked the title.
+
+A direct push to ``main`` has no pull request title. Each commit in the push
+that changes source then needs one of those types in its own subject, or a
+changed test. When the push is one merged pull request, the job uses that pull
+request's title.
 
 A red run comes in two kinds, and the job says which it saw. A test that
 fails an assertion on the old code shows the assertion bites. A test that
@@ -246,6 +253,75 @@ old code, because the old code holds no violation for them to find. The
 author proves such a test red by hand instead. They add a deliberate
 violation, watch the test fail, and remove the violation before the change
 lands.
+
+Checks on the pull request
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``pr-gates.yml`` holds the jobs that read the pull request itself: its diff,
+its body, and its labels. They run again when the body or a label changes. Each
+job runs a shell script from ``scripts/``, so the same check runs on a laptop
+with ``sh scripts/<name>.sh <base> <head>``.
+
+``pr-acceptance`` fails when the body has no ``## Acceptance`` section or the
+section is empty. Rule P1 says that section quotes the issue's acceptance
+lines, the lines that say what the finished change must do. Each line has an
+ID, such as ``[A1]``, and a test that the pull request adds or changes must
+have the ID in its text. A line that no test can check ends with ``no-test:``
+and a reason. The same job fails a pull request whose title starts with
+``feat`` when the body has no ``## Spec`` section. That section holds a link to
+the spec under ``docs/superpowers/specs/``, or one line saying why the feature
+needs none (see "How a feature lands"). Pull requests that change only docs,
+come from a fork, or were opened by a bot skip this job.
+
+``docs-moved`` fails a ``feat`` or ``fix`` that changes code and no
+documentation (rule P10). ``dependencies`` fails a change that adds a line to
+``package.json`` or another dependency manifest (rule C1). Both pass when the
+author writes the reason in the body, under ``## Docs`` or
+``## Dependencies``, or in a ``Docs:`` or ``Dependency:`` line of a commit
+message.
+
+``tamper`` protects the other gates. An agent that cannot get a test to pass
+could delete the test, skip it, or raise a baseline, and the rest of CI would
+go green. The job fails when a pull request:
+
+- changes a gate script, a ratchet baseline, a lint, test, or type-check
+  config, a workflow, or an instruction file
+- deletes a test file, or adds a skip or focus marker
+- removes more assertions from a test file than it adds
+- adds an assertion that only proves a value exists, such as ``toBeDefined()``
+
+Many real changes do one of these. The maintainer approves them with the
+``gate-change-approved`` label, and the job then lists its findings as
+warnings. It accepts the label only from a login in the ``GT_APPROVERS``
+repository variable. ``.github/CODEOWNERS`` names the maintainer on the same
+paths, so GitHub requests their review.
+
+These jobs and the flake check are not required by branch protection, so a red
+one does not block a merge by itself.
+
+Checks in an agent's session
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``.claude/settings.json`` adds two hooks, commands that Claude Code runs at set
+points in a session.
+
+When an agent or a subagent ends its turn with changes that are not on the
+remote, the stop hook runs ``scripts/stop-gate.sh``. The script runs the tests
+related to the changed files, then ``npm run gates:fast`` (the instruction
+tests, the type check, and the lint ratchet). If one fails, the hook sends the
+output back and the agent has to continue. After three failures in a row it lets
+the turn end and says the gates are still red. A second run on an unchanged
+tree passes at once, so agents also run the script by hand before a commit.
+
+The prompt hook runs ``scripts/auto.sh``. It does nothing until someone turns
+auto mode on in their clone with ``sh scripts/auto.sh on``. From then on a
+plain request for a change runs through gap-trap's ``build`` steps, and a
+request to look at a pull request runs through its ``review`` steps (see
+"Using this in your own project").
+
+Those two modes use two more scripts. ``scope.sh`` reads the size of a change
+and the paths it touches, and prints which steps it needs. ``run-ledger.sh``
+keeps a local log of the runs and of what their reviews found.
 
 Quality ratchet
 ~~~~~~~~~~~~~~~
@@ -633,10 +709,13 @@ existing workflows instead of adding new ones.
      - What it does
    * - ``ci.yml``
      - every PR, push to main
-     - PR acceptance check, version guard, lints, build, unit tests (with the
-       full history checked out, so the gate can confirm cited commit hashes
-       exist), the proven-red check with script tests and the mutation smoke,
-       and web e2e when the ZoneMinder secrets are set
+     - version guard, lints, build, unit tests (with the full history checked
+       out, so the gate can confirm cited commit hashes exist), the proven-red
+       check with script tests and the mutation smoke, the flake check, the docs
+       build, and web e2e when the ZoneMinder secrets are set
+   * - ``pr-gates.yml``
+     - every PR, and again when its body or labels change
+     - acceptance lines, docs, dependencies, and the tamper check
    * - ``claude.yml``
      - @claude mention on issues and PRs
      - brings an agent into the thread

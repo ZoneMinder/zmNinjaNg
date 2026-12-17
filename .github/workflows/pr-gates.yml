@@ -1,0 +1,173 @@
+name: PR gates
+
+# The gates that read a PR's diff, body, and labels. They are apart from ci.yml
+# because they also run when the body or a label changes, which is how most of
+# them get fixed, and that should not start the tests and builds again.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # P1 says a PR body quotes the issue's acceptance lines, and the Spec review
+  # axis reads them. The only check was that the template FILE contains the
+  # heading, which no PR body has to honour: the clause landed 2026-08-28 and
+  # the next four merged PRs all ignored it.
+  #
+  # Fork PRs are exempt. The rule governs how this project's own work lands;
+  # failing a first-time outside contributor on a heading nobody told them
+  # about would cost more than it buys.
+  #
+  # Bots are exempt too. P1 is about a human landing work against an issue's
+  # acceptance lines; a dependabot bump has no issue and no acceptance lines to
+  # quote, and this job failed all five of the first batch it ever saw.
+  pr-acceptance:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.type != 'Bot'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Prints the route the change takes, and its tier. A docs-only PR needs
+      # no issue (P1), so it has no acceptance lines to quote.
+      - name: Scope
+        id: scope
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: sh scripts/scope.sh "$BASE" "$HEAD"
+
+      - name: PR body quotes the issue's acceptance lines
+        if: steps.scope.outputs.tier != 'docs'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          # Content of one "## Heading" section, with the template's HTML comment and whitespace stripped.
+          section() {
+            printf '%s' "$PR_BODY" | awk -v h="$1" '$0 ~ "^##[[:space:]]*"h {f=1;next} /^##[[:space:]]/{f=0} f' | perl -0pe 's/<!--.*?-->//gs' | tr -d '[:space:]'
+          }
+          if [ -z "$(section Acceptance)" ]; then
+            echo "::error title=No acceptance lines::This PR body has no '## Acceptance' section with content. P1 in AGENTS.md: land through an issue-linked PR whose body quotes the issue's acceptance lines, because the Spec review axis judges the diff against them."
+            exit 1
+          fi
+          echo "Acceptance section present."
+          # A feature starts from an approved spec (chapter 14, "How a feature
+          # lands"). 26 feat PRs landed after 2026-08-04 and none added one, so
+          # the step had lapsed unnoticed. A feat PR now links its spec under
+          # docs/superpowers/specs/ or says in one line why it needs none.
+          case "$PR_TITLE" in
+            feat*)
+              if [ -z "$(section Spec)" ]; then
+                echo "::error title=No spec::A feat PR needs a '## Spec' section: a link to its spec under docs/superpowers/specs/, or one line saying why this feature needs none."
+                exit 1
+              fi
+              echo "Spec section present."
+              ;;
+          esac
+
+      # Each [A1] line names a test this PR adds or changes, or says
+      # `no-test: <reason>`.
+      - name: Acceptance lines trace to tests
+        if: steps.scope.outputs.tier != 'docs'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: sh scripts/acceptance-trace.sh "$BASE" "$HEAD"
+
+  # C1: a dependency manifest that gains a line needs a reason, in a
+  # '## Dependencies' section or a 'Dependency:' line in a commit. Dependabot is
+  # exempt: it bumps versions of dependencies the project already chose.
+  dependencies:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: New dependencies are justified
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: sh scripts/dependency-gate.sh "$BASE" "$HEAD"
+
+  # P10: a feat or fix that changes code changes a doc too, or says why not in a
+  # '## Docs' section or a 'Docs:' line in a commit. The docs job in ci.yml
+  # builds the docs.
+  docs-moved:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Docs move with behavior
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: sh scripts/docs-gate.sh "$BASE" "$HEAD"
+
+  # A changed gate, baseline, config, or rule file, a deleted test, a skip
+  # marker, or a weaker assertion fails, unless the PR has the
+  # gate-change-approved label and the last person to apply it is in the
+  # GT_APPROVERS repo variable (logins, space-separated). Any token with triage
+  # access can add a label, an agent's included, so the label alone proves
+  # nothing.
+  tamper:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check who approved a gate change
+        id: approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          APPROVERS: ${{ vars.GT_APPROVERS }}
+          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'gate-change-approved') }}
+        run: |
+          [ "$HAS_LABEL" = true ] || { echo "approved=" >> "$GITHUB_OUTPUT"; exit 0; }
+          who=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/events" \
+            --jq '.[] | select(.event == "labeled" and .label.name == "gate-change-approved") | .actor.login' | tail -n 1)
+          ok=''
+          if [ -n "$who" ]; then
+            case " $APPROVERS " in *" $who "*) ok=1 ;; esac
+          fi
+          echo "gate-change-approved applied by ${who:-nobody}; in GT_APPROVERS: $([ -n "$ok" ] && echo yes || echo no)"
+          echo "approved=${ok:-}" >> "$GITHUB_OUTPUT"
+
+      - name: No gate, baseline, or test weakening
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          GT_GATE_CHANGE_APPROVED: ${{ steps.approval.outputs.approved }}
+        run: sh scripts/tamper-gate.sh "$BASE" "$HEAD"

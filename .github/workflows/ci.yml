@@ -13,54 +13,6 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  # P1 says a PR body quotes the issue's acceptance lines, and the Spec review
-  # axis reads them. The only check was that the template FILE contains the
-  # heading, which no PR body has to honour: the clause landed 2026-08-28 and
-  # the next four merged PRs all ignored it.
-  #
-  # Fork PRs are exempt. The rule governs how this project's own work lands;
-  # failing a first-time outside contributor on a heading nobody told them
-  # about would cost more than it buys.
-  #
-  # Bots are exempt too. P1 is about a human landing work against an issue's
-  # acceptance lines; a dependabot bump has no issue and no acceptance lines to
-  # quote, and this job failed all five of the first batch it ever saw.
-  pr-acceptance:
-    runs-on: ubuntu-latest
-    if: >-
-      github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.type != 'Bot'
-
-    steps:
-      - name: PR body quotes the issue's acceptance lines
-        env:
-          PR_BODY: ${{ github.event.pull_request.body }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          # Content of one "## Heading" section, with the template's HTML comment and whitespace stripped.
-          section() {
-            printf '%s' "$PR_BODY" | awk -v h="$1" '$0 ~ "^##[[:space:]]*"h {f=1;next} /^##[[:space:]]/{f=0} f' | perl -0pe 's/<!--.*?-->//gs' | tr -d '[:space:]'
-          }
-          if [ -z "$(section Acceptance)" ]; then
-            echo "::error title=No acceptance lines::This PR body has no '## Acceptance' section with content. P1 in AGENTS.md: land through an issue-linked PR whose body quotes the issue's acceptance lines, because the Spec review axis judges the diff against them."
-            exit 1
-          fi
-          echo "Acceptance section present."
-          # A feature starts from an approved spec (chapter 14, "How a feature
-          # lands"). 26 feat PRs landed after 2026-08-04 and none added one, so
-          # the step had lapsed unnoticed. A feat PR now links its spec under
-          # docs/superpowers/specs/ or says in one line why it needs none.
-          case "$PR_TITLE" in
-            feat*)
-              if [ -z "$(section Spec)" ]; then
-                echo "::error title=No spec::A feat PR needs a '## Spec' section: a link to its spec under docs/superpowers/specs/, or one line saying why this feature needs none."
-                exit 1
-              fi
-              echo "Spec section present."
-              ;;
-          esac
-
   native-version-guard:
     runs-on: ubuntu-latest
 
@@ -268,6 +220,35 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event.pull_request.head.sha || github.event.after }}
         run: node scripts/proven-red.mjs "$BASE" "$HEAD" --title "$PR_TITLE"
+
+  # A test that fails on one run in five teaches people to ignore red. Each
+  # unit test file the range changed runs five times at head, shuffled. Its own
+  # job, so a range with many test files does not hold up proven-red.
+  flake-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: app/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ./app
+        run: npm ci
+
+      - name: Changed tests pass every run
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.event.after }}
+        run: sh scripts/flake-check.sh "$BASE" "$HEAD"
 
   e2e-tests:
     runs-on: ubuntu-latest
