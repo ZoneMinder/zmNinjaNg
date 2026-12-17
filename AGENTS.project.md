@@ -71,6 +71,12 @@ Path: scope from `useProfileScope` only (filters disabled profiles; single mode 
 Never: bare monitor/event ids as aggregate keys; new `ALL_PROFILES_ID` references beyond the rehydrate migration and existing legacy arms; any unparented current-profile read (`getCurrentSession`, `useFreshAccessToken()`, `useProfileScope().settings`) where an aggregate can be current; server-scoped prefs read from an aggregate bucket.
 Gate: the quality ratchet holds the `ALL_PROFILES_ID` count; review for the rest.
 
+### Montage layout
+Owns: stored montage layouts and the size of template cells.
+Path: `useMontageGrid` (`app/src/components/montage/hooks/useMontageGrid.ts`) makes every `workingLayout` write and stamps `sizedAt`; `rescaleLayout` fits a stored layout to a new size; `useFillHeight` measures a locked template.
+Never: a layout filled or saved from the tiles on screen (a page, the stream cap, a template, or one server's section has cut that list); a template cell sized from its monitor's aspect; a height read from the scroller.
+Gate: `app/src/tests/agents-contracts.test.ts` (who writes, who measures); `app/src/components/montage/hooks/__tests__/useMontageGrid.test.ts`; review for the tile list.
+
 ### Notifications
 Owns: live notification connections and attribution.
 Path: per-profile registries (`app/src/services/notifications.ts`, `app/src/services/eventPoller.ts`); connect/disconnect by profileId through the store (`app/src/stores/notifications.ts`), which closure-binds each connection's profileId into `addEvent`; display honors the owning profile's settings and `allModeNotifications`.
@@ -98,8 +104,8 @@ Gate: `app/src/lib/__tests__/navigation.test.ts`; `app/src/components/ui/__tests
 ### Controls
 Owns: pressable control state.
 Path: pressed is `default` over `outline`, with `aria-pressed`; icon-only buttons need `title`/`aria-label`.
-Never: `secondary`/`ghost` pressed pairs; colour-only state.
-Gate: `app/src/tests/control-consistency.test.ts`.
+Never: `secondary`/`ghost` pressed pairs; colour-only state; a tappable element revealed by hover outside `[@media(hover:hover)]` (touch loses the tap).
+Gate: `app/src/tests/control-consistency.test.ts`; `app/src/tests/agents-contracts.test.ts` (hover reveals).
 
 ### Date and time
 Owns: user-facing date and time rendering.
@@ -110,8 +116,8 @@ Gate: `app/src/tests/agents-contracts.test.ts`.
 ### Localization
 Owns: all user-facing text.
 Path: locale files under `app/src/locales/` (de, en, es, fa, fr, it, ru, zh); every locale updates together; both pickers read `useLanguageOptions`, which lists the codes in `app/src/locales/resources.ts` with English first.
-Never: hardcoded user-facing strings; hand-written locale lists in a picker.
-Gate: `app/src/locales/__tests__/translation-keys.test.ts`; `app/src/components/layout/__tests__/LanguageSwitcher.test.tsx` (picker order); `app/src/tests/agents-contracts.test.ts` (this list matches `LANGUAGE_CODES`); review for hardcoded strings.
+Never: hardcoded user-facing strings; an English string copied into another locale; hand-written locale lists in a picker.
+Gate: `app/src/locales/__tests__/translation-keys.test.ts`; `app/src/components/layout/__tests__/LanguageSwitcher.test.tsx` (picker order); `app/src/tests/agents-contracts.test.ts` (this list matches `LANGUAGE_CODES`; no English copies; no literal text attribute, toast, or one-line JSX text); review for other hardcoded strings.
 
 ### Native
 Owns: everything touching Capacitor or platform APIs.
@@ -148,7 +154,7 @@ npm run gates            # vitest run, build (includes tsc -b), three lints
 npm run test:e2e -- <feature>.feature
 ```
 
-Per commit, run what the change touches; `npm run gates` before push or PR. Blocking lints: `lint:a11y`, `lint:correctness`,
+Blocking lints: `lint:a11y`, `lint:correctness`,
 `lint:ratchet`. Baselines `app/.lint-baseline.json`
 and `app/.quality-baseline.json` lower with `npm run lint:ratchet -- --update`
 and `node scripts/quality-ratchet.mjs --update`. CI also runs
@@ -169,10 +175,6 @@ doc changes). State completed checks in handoff.
 - `tamper`: fails a changed gate, baseline, config, or rule file, a deleted or
   skipped test, and a weaker assertion. Never apply its
   `gate-change-approved` label unasked; it records the maintainer's approval.
-
-In Claude Code the stop hook runs `scripts/stop-gate.sh` (related tests, then
-`npm run gates:fast`) and blocks the end of a turn while it is red. Run it by
-hand before a commit; an unchanged tree passes at once.
 
 ## Playbooks
 

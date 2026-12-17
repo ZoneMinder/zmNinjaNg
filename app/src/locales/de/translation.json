@@ -371,7 +371,7 @@
     "max_score_frame": "Frame mit Höchstwertung",
     "alarm_frames_count": "{{count}} von {{total}} Frames mit Alarm",
     "alarm_frame_marker": "Alarm-Frame {{frameId}}",
-    "max_score_marker": "Max Score Frame {{frameId}}",
+    "max_score_marker": "Frame mit Höchstwertung {{frameId}}",
     "marker_jumped": "Gesprungen zu {{text}}",
     "tags": "Tags",
     "frames_title": "Ereignisbilder",

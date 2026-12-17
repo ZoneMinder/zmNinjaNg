@@ -264,7 +264,7 @@ come up:
   reauthentication prompt. Loading states use the shared skeletons in
   ``components/ui/query-state.tsx``. A hand-rolled error div renders the raw
   ``error.message`` in English and tells a logged-out user nothing useful.
-- **Localization contract, all seven locales.** Covered under
+- **Localization contract, every locale.** Covered under
   Internationalization below.
 - **Project rules, ``data-testid``.** The rule requires ``data-testid`` on new
   interactive elements, and the testing playbook fixes the shape: kebab-case,
@@ -308,7 +308,7 @@ miss.
 
 ``Monitors()`` in ``app/src/pages/Monitors.tsx`` renders that key
 through ``EmptyState`` inside the ``monitors-empty-state`` div, on the branch
-where ``allMonitors.length === 0``, and it is defined in all seven
+where ``allMonitors.length === 0``, and it is defined in all the
 ``app/src/locales/<lang>/translation.json`` files. The snippet is simplified
 from that call site, which also passes ``EmptyState``'s required ``icon`` prop
 (``Video``).
@@ -320,8 +320,9 @@ the middle of a German screen.
 ``app/src/locales/__tests__/translation-keys.test.ts`` fails the unit suite on
 this: every ``t()`` key in the source has to resolve in ``en``, and each
 translated locale has to carry every ``en`` key, no extra keys beyond plural
-forms, and every plural category its language needs. Add the key to all seven
-files in the same commit.
+forms, and every plural category its language needs. Add the key to every
+locale file in the same commit, translated: ``agents-contracts.test.ts`` fails on
+an English string of two or more words copied into another locale.
 
 A project rule constrains the translations themselves: "Labels must fit 320px;
 prefer concise translations." Button, tab, and action labels have to stay short
@@ -345,7 +346,7 @@ Each item names the rule or contract that owns it.
 
 - ☐ P1: issue exists and is referenced, unless ``scripts/scope.sh`` calls the change ``small`` or ``docs``
 - ☐ P2/P3: failing test written first; verification sequence run and passing
-- ☐ Localization contract: all seven locale files updated
+- ☐ Localization contract: every locale file updated
 - ☐ Logging contract: ``log.*`` helpers, no ``console``
 - ☐ HTTP contract: ``lib/http.ts``, no raw ``fetch``
 - ☐ C2: no dead code, no commented-out blocks
@@ -385,7 +386,7 @@ Adding a "favorites" star to monitors, in the order the work happens:
    #      (Settings contract: profile-scoped, never a global singleton)
    #    - add the star control to MonitorCard
    #      (src/components/monitors/MonitorCard.tsx), with a data-testid
-   #    - add the i18n keys to all seven locale files
+   #    - add the i18n keys to every locale file
    #
    # 3. Verify: the P3 sequence, plus
    npm run test:e2e -- monitors.feature
