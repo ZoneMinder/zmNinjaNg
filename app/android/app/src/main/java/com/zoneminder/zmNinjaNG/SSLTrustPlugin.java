@@ -23,6 +23,7 @@ import java.net.URL;
 import java.security.KeyStore;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
@@ -250,9 +251,10 @@ public class SSLTrustPlugin extends Plugin {
             HttpsURLConnection.setDefaultHostnameVerifier(new HostnameVerifier() {
                 @Override
                 public boolean verify(String hostname, SSLSession session) {
-                    // Hostname check is relaxed for self-signed certs (they typically
-                    // don't have SANs matching the hostname)
-                    return enabled;
+                    boolean standardMatch = originalHostnameVerifier != null
+                        && originalHostnameVerifier.verify(hostname, session);
+                    String pinned = (hostname != null) ? trustedFingerprints.get(normalizeHost(hostname)) : null;
+                    return hostnameAccepted(enabled, standardMatch, pinned, leafFingerprint(session));
                 }
             });
         } catch (Exception e) {
@@ -303,6 +305,36 @@ public class SSLTrustPlugin extends Plugin {
         } catch (Exception e) {
             throw new CertificateException("Fingerprint check failed", e);
         }
+    }
+
+    /**
+     * Hostname decision for HttpsURLConnection. A certificate whose name matches
+     * passes. A pinned host otherwise needs its pinned certificate, whose name
+     * often does not match (self-signed certs rarely carry the right SAN). A host
+     * with no pin passes, so the trust-on-first-use flow can fetch the cert.
+     */
+    static boolean hostnameAccepted(
+            boolean enabled,
+            boolean standardMatch,
+            String pinnedFingerprint,
+            String leafFingerprint
+    ) {
+        if (standardMatch) return true;
+        if (!enabled) return false;
+        if (pinnedFingerprint == null || pinnedFingerprint.isEmpty()) return true;
+        return pinnedFingerprint.equals(leafFingerprint);
+    }
+
+    private static String leafFingerprint(SSLSession session) {
+        try {
+            Certificate[] peer = session.getPeerCertificates();
+            if (peer.length > 0 && peer[0] instanceof X509Certificate) {
+                return sha256Fingerprint((X509Certificate) peer[0]);
+            }
+        } catch (Exception e) {
+            // No readable peer certificate; a pinned host is then rejected
+        }
+        return null;
     }
 
     /**

@@ -187,7 +187,10 @@ On Android, ``onReceivedSslError`` proceeds for a host with no stored
 fingerprint. For a host with one, it extracts the certificate via
 ``SslCertificate.saveState()``, computes SHA-256, and calls ``proceed()``
 only on a match; HTTP requests go through
-a ``TrustManager`` that validates fingerprints. On iOS, both ``URLProtocol``
+a ``TrustManager`` that validates fingerprints. Its hostname verifier
+(``hostnameAccepted``) passes a certificate whose name matches; for a host
+with a stored fingerprint whose certificate name does not match, it passes
+only the pinned certificate. On iOS, both ``URLProtocol``
 and ``WKNavigationDelegate`` validate with CommonCrypto SHA-256.
 
 Electron gets trust without pinning. ``applyTrustedCertificates`` forwards to
