@@ -20,6 +20,7 @@ import { useMonitorFlag } from '../hooks/useMonitorFlag';
 import { MonitorInfoPopover } from '../components/monitors/MonitorInfoPopover';
 import { FullscreenExitButton } from '../components/ui/fullscreen-exit-button';
 import { useAutoFullscreen } from '../hooks/useAutoFullscreen';
+import { resolveBackNavigation } from '../lib/back-navigation';
 import { useAuthSlice } from '../stores/auth';
 import type { ProfileId } from '../api/types';
 import { useSettingsStore } from '../stores/settings';
@@ -102,8 +103,15 @@ export default function MonitorDetail() {
 
   // Navigation state
   const referrer = location.state?.from as string | undefined;
-  const canGoBack = referrer || window.history.length > 1;
-  const goBack = () => referrer ? navigate(referrer) : canGoBack ? navigate(-1) : navigate('/monitors');
+  const goBack = () => {
+    // React Router numbers its own entries in history.state.idx. history.length
+    // also counts whatever the tab showed before the app, and popping to that
+    // would leave the app.
+    const historyLength = (window.history.state?.idx ?? 0) + 1;
+    const action = resolveBackNavigation({ referrer, historyLength, fallback: '/monitors' });
+    if (action.type === 'pop') navigate(-1);
+    else navigate(action.to);
+  };
 
   // Profile and settings: routeProfileId when present (All-mode deep route),
   // else the current profile - useProfileById already implements that
@@ -117,7 +125,7 @@ export default function MonitorDetail() {
   const { settings: selectionSettings } = useCurrentProfile();
   const [isMuted, setMuted] = useMonitorMuted(ownerProfile?.id, id ?? '');
   const [openFullscreen] = useMonitorFlag(ownerProfile?.id, id ?? '', 'fullscreenMonitorIds');
-  const [isFullscreen, setFullscreen] = useAutoFullscreen({
+  const [isFullscreen, setFullscreen, openedBySetting] = useAutoFullscreen({
     startFullscreen: selectionSettings.monitorDetailFullscreen || openFullscreen,
     resetKey: id,
     landscape: selectionSettings.landscapeFullscreen,
@@ -422,7 +430,12 @@ export default function MonitorDetail() {
 
       {/* Fullscreen exit control, floating over the feed */}
       {isFullscreen && (
-        <FullscreenExitButton title={monitor.Monitor.Name} onExit={handleToggleFullscreen} testIdPrefix="monitor-detail" />
+        <FullscreenExitButton
+          title={monitor.Monitor.Name}
+          onExit={openedBySetting ? goBack : handleToggleFullscreen}
+          onShowPage={openedBySetting ? handleToggleFullscreen : undefined}
+          testIdPrefix="monitor-detail"
+        />
       )}
 
       {/* nph-zms refused the stream path probe (refs #603) */}

@@ -26,4 +26,11 @@ describe('resolveBackNavigation', () => {
   it('pushes to /events when there is no history and no referrer', () => {
     expect(resolveBackNavigation({ historyLength: 1 })).toEqual({ type: 'push', to: '/events' });
   });
+
+  it('pushes to the given fallback when there is no history and no referrer (refs #633)', () => {
+    expect(resolveBackNavigation({ historyLength: 1, fallback: '/monitors' })).toEqual({
+      type: 'push',
+      to: '/monitors',
+    });
+  });
 });

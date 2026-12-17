@@ -161,6 +161,32 @@ When('I maximize the monitor feed', async ({ page }) => {
   await expect(exitButton).toBeVisible({ timeout: testConfig.timeouts.transition });
 });
 
+When('I open the first montage monitor in fullscreen', async ({ page }) => {
+  const cell = page.locator('[data-testid^="montage-monitor-"]').first();
+  await expect(cell).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+  await cell.click();
+  await expect(page.getByTestId('monitor-detail-exit-fullscreen')).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+});
+
+When('I close the fullscreen monitor view', async ({ page }) => {
+  await page.getByTestId('monitor-detail-exit-fullscreen').click();
+});
+
+When('I show the page behind the fullscreen monitor view', async ({ page }) => {
+  await page.getByTestId('monitor-detail-show-page').click();
+});
+
+Then('I should be on the montage page', async ({ page }) => {
+  await expect(page).toHaveURL(/#\/montage$/, { timeout: testConfig.timeouts.transition });
+  await expect(page.locator('[data-testid^="montage-monitor-"]').first()).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+});
+
+Then('I should see the monitor detail controls', async ({ page }) => {
+  await expect(page).toHaveURL(/#\/monitors\/\d+$/);
+  await expect(page.getByTestId('monitor-detail-name')).not.toBeEmpty();
+  await expect(page.getByTestId('monitor-detail-maximize')).toBeVisible();
+});
+
 // The feed card sat in a flex item whose min-height defaulted to its content,
 // so in landscape it grew past the screen and the frame lost its bottom. The
 // card has to be the screen for object-fit contain to mean anything.

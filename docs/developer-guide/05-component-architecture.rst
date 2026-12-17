@@ -166,9 +166,14 @@ reports through ``onMutedChange``. A change that lands on the value the hook
 itself just wrote from the ``muted`` option is skipped, so only the user's
 clicks reach the setting.
 
-``FullscreenExitBar`` (``components/ui/fullscreen-exit-bar.tsx``) is the strip
-along the top of an app-level fullscreen page: subject name and the Exit
-button, shared by ``MonitorDetail`` and ``EventDetail``. The event page goes
+``FullscreenExitButton`` (``components/ui/fullscreen-exit-button.tsx``) floats
+the subject name and a close button over an app-level fullscreen page, shared
+by ``MonitorDetail`` and ``EventDetail``. When the page passes ``onShowPage``,
+a second button appears beside close. ``MonitorDetail`` passes it when a
+setting opened fullscreen: close then runs the page's ``goBack``, and the
+second button drops fullscreen and stays. Without that button, a user with
+the setting on could not reach the PTZ, alarm and event controls (refs #633).
+``EventDetail`` never passes it. The event page goes
 fullscreen the way Monitor Detail does for both players: ``ZmsEventPlayer``
 takes a ``fullscreen`` prop that swaps its 16:9 box for the height the page
 gives it, transport controls kept below, and ``Mp4EventPlayer`` takes
@@ -179,7 +184,7 @@ the two player pages, ``MonitorDetail`` (seeded by the monitor's
 ``fullscreenMonitorIds`` entry, the "Open in fullscreen" switch in
 ``MonitorAppPreferences``) and ``EventDetail`` (seeded by
 ``eventPlaybackFullscreen``, "Open events in fullscreen" in
-``EventsPlaybackSection``). It returns ``[isFullscreen, setFullscreen]``.
+``EventsPlaybackSection``). It returns ``[isFullscreen, setFullscreen, openedBySetting]``.
 ``isFullscreen`` is true when the setting is on, when a touch device is in
 landscape and the ``landscape`` option is true, or when the page's own
 maximize/exit button set a session override through ``setFullscreen``. The
@@ -197,12 +202,13 @@ The orientation comes from ``screen.orientation`` where it exists, with the
 that media query against the zoomed visual viewport, so a pinch briefly read
 as portrait and bounced the page out of fullscreen and back.
 
-The hook itself writes no setting; the pages do, and only on enter:
-maximizing writes the monitor into ``fullscreenMonitorIds``, entering
-fullscreen on the event player sets ``eventPlaybackFullscreen``. Exit is
-session-only. Exit is the only way off a fullscreen page, so saving it would
-turn the setting off every time the user leaves; the settings switches are
-the off switches. ``monitorDetailFullscreen`` (Settings > Live Streaming)
+``openedBySetting`` is true while the setting alone holds the page in
+fullscreen. It is false for a rotation and after any ``setFullscreen`` call,
+so a maximize pressed after the second button above closes back to the page.
+
+Neither the hook nor the pages write a setting: the maximize, close and
+show-page buttons change the session only, and the settings switches are the
+only place the preference changes (refs #476). ``monitorDetailFullscreen`` (Settings > Live Streaming)
 is the every-monitor form and ORs in beside the per-monitor entry. The
 override lasts until the next rotation or until ``resetKey`` (the monitor id)
 changes, since the detail page stays mounted across monitors (refs #462,

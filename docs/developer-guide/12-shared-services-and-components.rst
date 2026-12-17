@@ -1641,9 +1641,9 @@ offset, and runs once per entry so a later user scroll is not clobbered.
 Because restoration is keyed by the history entry, every "back" affordance must
 **pop** history rather than push a path. Esc (``KeyboardShortcuts``) and the
 Android hardware back button (``useAndroidBackButton``) call ``navigate(-1)``.
-The event detail back arrow routes through ``resolveBackNavigation``
+The event and monitor detail back arrows route through ``resolveBackNavigation``
 (``lib/back-navigation.ts``), which returns ``pop`` whenever a prior entry
-exists and pushes (to the referrer, or ``/events``) only on a cold deep-link
+exists and pushes (to the referrer, else ``/events`` or ``/monitors``) only on a cold deep-link
 with no history behind it. A plain ``navigate(referrer)`` push would mint a new
 key and lose the position (refs #197).
 

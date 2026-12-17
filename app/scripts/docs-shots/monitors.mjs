@@ -84,4 +84,15 @@ export default [
     crop: (page) => page.getByRole('menu'),
     settleMs: 1000,
   },
+  {
+    // Last: it leaves "Open live view in fullscreen" on for this session.
+    name: 'fullscreen',
+    open: async (page, go) => {
+      await go('/settings');
+      await page.getByTestId('settings-live-fullscreen-switch').click();
+      await go('/monitors/45');
+      await page.getByTestId('monitor-detail-show-page').waitFor();
+    },
+    settleMs: 5000,
+  },
 ];
