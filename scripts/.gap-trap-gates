@@ -7,4 +7,4 @@ f7585bef4ef2c9c07455546fcf4cef51a996255d flake-check.sh
 5647808962cd9fe7e9f1a2f8d9a4e73dc14cba00 run-ledger.sh
 3a881faf381d0f4199cd167cc536816a198c22e5 scope.sh
 68be4cb2e483864ff33df1adfb81c37c97eb6083 stop-gate.sh
-3dbfc7abce7acb2663a6c31722227e48d45af232 tamper-gate.sh
+b6a2f611ea452de901b7c673e8294026b603da1b tamper-gate.sh
