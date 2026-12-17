@@ -185,6 +185,17 @@ export async function handleProfileRehydration(
     currentProfileId: state?.currentProfileId,
   });
 
+  // Older versions copied the refresh token into each saved profile. The auth
+  // store keeps it in secure storage, so drop the copy and let persist rewrite.
+  if (state?.profiles.some((p) => 'refreshToken' in p)) {
+    storeSet({
+      profiles: state.profiles.map((p) => {
+        const { refreshToken: _legacy, ...rest } = p as Profile & { refreshToken?: unknown };
+        return rest;
+      }),
+    });
+  }
+
   // Case 1: No profile exists - just mark as initialized
   if (!state?.currentProfileId) {
     safeLog('No current profile found on app load', LogLevel.INFO, { state });

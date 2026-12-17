@@ -835,18 +835,3 @@ registerServerResolverGate({
 // cycling (services/sessions -> api/store-gates -> stores/auth). This module
 // already imports both, so it wires them together. Refs #337.
 registerAuthClientResolver((profileId) => getSession(profileId).client);
-
-// Subscribe to auth store to update refresh token in profile
-useAuthStore.subscribe((state) => {
-  const { currentProfileId, updateProfile, profiles } = useProfileStore.getState();
-  if (!currentProfileId) return;
-
-  const refreshToken = state.slices[currentProfileId]?.refreshToken;
-  if (currentProfileId && refreshToken) {
-    const profile = profiles.find(p => p.id === currentProfileId);
-    if (profile && profile.refreshToken !== refreshToken) {
-      log.profileService('Updating profile with new refresh token', LogLevel.INFO, { profileId: currentProfileId });
-      updateProfile(currentProfileId, { refreshToken });
-    }
-  }
-});

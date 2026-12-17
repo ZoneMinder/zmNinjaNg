@@ -111,20 +111,25 @@ comes from ``api/client.ts`` (CapacitorHttp on native, fetch on web and
 Electron), and nothing calls raw ``fetch()``.
 
 Only the refresh token is persisted, and never in plain localStorage. The
-custom persist adapter in ``stores/auth.ts`` strips ``refreshToken`` out of the
-serialized blob and writes it through ``setSecureValue`` from
+custom persist adapter in ``stores/auth.ts`` strips ``refreshToken`` out of
+each profile's slice in the serialized blob and writes the tokens, as one JSON
+map keyed by profile id, through ``setSecureValue`` from
 ``lib/security/secureStorage.ts`` (native Keychain/Keystore, AES-GCM on web)
 under ``STORAGE_KEYS.authRefreshToken``:
 
 .. code:: tsx
 
-   // stores/auth.ts, persist storage adapter, trimmed
-   const toStore = { ...value, state: { ...value.state, refreshToken: null } };
-
-   if (value.state.refreshToken) {
-     await setSecureValue(AUTH_REFRESH_TOKEN_KEY, value.state.refreshToken);
+   // stores/auth.ts, encryptedAuthStorage.setItem, trimmed
+   for (const [id, slice] of Object.entries(value.state.slices)) {
+     if (slice.refreshToken) tokenMap[id] = slice.refreshToken;
+     strippedSlices[id] = { ...slice, refreshToken: null };
    }
+   await setSecureValue(AUTH_REFRESH_TOKEN_KEY, JSON.stringify(tokenMap));
    storage.setItem(name, JSON.stringify(toStore));
+
+No other store keeps a copy. ``Profile`` has no token field, and on load
+``handleProfileRehydration`` (``services/profile-initialization.ts``) removes
+the ``refreshToken`` that older versions saved in each profile.
 
 If secure storage is unavailable (no Web Crypto), the token is dropped rather
 than written in plaintext, and the user re-authenticates. The access token is

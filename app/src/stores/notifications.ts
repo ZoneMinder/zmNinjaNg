@@ -745,7 +745,14 @@ export const useNotificationStore = create<NotificationState>()(
       // Only persist settings and events, not connection state
       partialize: (state) => ({
         profileSettings: state.profileSettings,
-        profileEvents: state.profileEvents,
+        // ImageUrl can carry an access token in its query string; it is
+        // rebuilt when needed and only kept in memory.
+        profileEvents: Object.fromEntries(
+          Object.entries(state.profileEvents).map(([id, events]) => [
+            id,
+            events.map(({ ImageUrl: _imageUrl, ...event }) => event),
+          ])
+        ),
       }),
       onRehydrateStorage: () => (state) => {
         if (state) {

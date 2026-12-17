@@ -118,8 +118,8 @@ const AUTH_REFRESH_TOKEN_KEY = STORAGE_KEYS.authRefreshToken;
  *
  * A persisted blob from before per-profile slices (a top-level `refreshToken`
  * key) is discarded entirely on read - no shape converter. Bootstrap
- * re-authenticates each profile from `Profile.refreshToken`/credentials the
- * same way cold start already does.
+ * re-authenticates each profile from its stored credentials the same way
+ * cold start already does.
  */
 export const encryptedAuthStorage: PersistStorage<PersistedAuthState> = {
   getItem: async (name: string): Promise<StorageValue<PersistedAuthState> | null> => {
@@ -140,7 +140,7 @@ export const encryptedAuthStorage: PersistStorage<PersistedAuthState> = {
 
     // Legacy single-slice shape: a top-level `refreshToken` key. Discard
     // entirely rather than converting; bootstrap re-auths from the profile's
-    // stored refresh token/credentials exactly as cold start does today.
+    // stored credentials exactly as cold start does today.
     if (parsedState && 'refreshToken' in parsedState) {
       log.auth('Discarding legacy single-slice auth persistence', LogLevel.INFO);
       return null;
