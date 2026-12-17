@@ -93,7 +93,7 @@ function createMockProviders() {
 
 function createMockWebSocketConstructor() {
   const instances: MockWebSocket[] = [];
-  const ctor = vi.fn(() => {
+  const ctor = vi.fn(function () {
     const ws = new MockWebSocket();
     instances.push(ws);
     return ws;
@@ -329,7 +329,7 @@ describe('ZMNotificationService', () => {
     });
 
     it('schedules a reconnect when the WebSocket constructor throws', async () => {
-      (wsCtor as unknown as ReturnType<typeof vi.fn>).mockImplementationOnce(() => {
+      (wsCtor as unknown as ReturnType<typeof vi.fn>).mockImplementationOnce(function () {
         throw new Error('SecurityError: blocked scheme');
       });
 

@@ -33,6 +33,7 @@ function seedVirtualProfileFixture(profiles = [HOME, OFFICE]) {
 
 describe('VirtualProfileDialog', () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     seedVirtualProfileFixture();
   });
 

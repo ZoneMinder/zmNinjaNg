@@ -81,7 +81,7 @@ afterEach(() => {
 });
 
 function expectsNoRenderLoop(onError: ReturnType<typeof vi.spyOn>) {
-  const looped = onError.mock.calls.some((args) =>
+  const looped = onError.mock.calls.some((args: unknown[]) =>
     args.some((a) => typeof a === 'string' && a.includes('Maximum update depth exceeded'))
   );
   expect(looped).toBe(false);

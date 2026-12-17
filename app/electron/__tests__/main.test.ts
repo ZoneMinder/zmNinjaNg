@@ -89,7 +89,7 @@ const fakeElectron = {
     requestSingleInstanceLock: mockRequestSingleInstanceLock,
   },
   BrowserWindow: Object.assign(
-    vi.fn().mockImplementation(() => makeFakeBrowserWindow()),
+    vi.fn(function () { return makeFakeBrowserWindow(); }),
     { getAllWindows: vi.fn().mockReturnValue([]) }
   ),
   Menu: { buildFromTemplate: vi.fn().mockReturnValue({ popup: vi.fn() }) },
