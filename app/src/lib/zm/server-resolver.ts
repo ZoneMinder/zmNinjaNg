@@ -231,7 +231,7 @@ export function resolveMonitorUrls(
  */
 export function getApiUrlForMonitor(
   serverId: string | null | undefined,
-  profileId?: ProfileId | null,
+  profileId: ProfileId | null | undefined,
 ): string | undefined {
   if (!serverId || serverId === '0') return undefined;
   return getServerMap(profileId).get(serverId)?.apiBaseUrl;
@@ -246,7 +246,7 @@ export function getApiUrlForMonitor(
 export function getPortalUrlForMonitor(
   serverId: string | null | undefined,
   profilePortalUrl: string,
-  profileId?: ProfileId | null,
+  profileId: ProfileId | null | undefined,
 ): string {
   const map = getServerMap(profileId);
   if (!serverId || serverId === '0' || map.size === 0) {
@@ -268,7 +268,7 @@ export function getPortalUrlForEvent(
   monitorId: string,
   monitors: Array<{ Monitor: { Id: string; ServerId: string | null } }>,
   profilePortalUrl: string,
-  profileId?: ProfileId | null,
+  profileId: ProfileId | null | undefined,
 ): string {
   const monitor = monitors.find((m) => m.Monitor.Id === monitorId);
   if (!monitor) {

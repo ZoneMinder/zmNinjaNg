@@ -34,9 +34,9 @@ Read before tests, UI work, navigation work, or platform checks.
   against a scratch violation, then the scratch is removed in the same
   commit; proven-red classifies that directory as gate work and does not
   demand a red run against the previous commit.
-- `npm run test:mutation` flips one branch in auth, sessions, url-builder
-  and schema-tolerance and expects each module's tests to go red. CI runs
-  it on every PR (about seven seconds); locally, run it when touching those
+- `npm run test:mutation` makes one change in auth, sessions, url-builder,
+  schema-tolerance and the montage `rescaleLayout` and expects each module's tests to go red. CI runs
+  it on every PR (about nine seconds); locally, run it when touching those
   modules or their tests. It is not in `npm run gates` because it runs each
   suite once per mutation.
 - proven-red fails when no changed test file goes red on the old code. It names

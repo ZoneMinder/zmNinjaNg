@@ -432,7 +432,7 @@ outright. Calls that predate the rule still sit in several step files, so
 copying a neighbouring step is not a safe way to learn the convention.
 
 Selectors come from ``data-testid``, never from visible text. Text is
-translated into seven languages, so ``getByText('Delete')`` fails the moment the
+translated into eight languages, so ``getByText('Delete')`` fails the moment the
 locale changes, and it is not unique. Every interactive element gets one:
 
 .. code:: tsx

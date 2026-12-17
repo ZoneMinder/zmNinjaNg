@@ -67,8 +67,29 @@ matching reality, fixing it is a protocol change like any rule edit.
   can outlive the row it describes and a PUT to that id answers 404. Treat
   that as the event being gone and refresh the list, not as a failed write
   (8002b74c). `isNotFound` lives beside `createHttpError`.
+- `Frames` has an index on `EventId` and none on `TimeStamp`, so a time filter
+  scans the whole table and times out on a server with months of events.
+  Filter by event id range, in small blocks, two requests at a time: every
+  request still reads all frame rows of its events (e30137bc9, 42d236b93).
+- `DiskUsedSpace` is total minus available, so it counts the blocks ext4
+  reserves for root. Show free space, which matches `df`. `getDiskPercent`
+  measures the disk that holds `ZM_DIR_EVENTS`, not the storage areas
+  (2bff0009e).
+- `POST /notifications.json` is not an upsert: the token is unique, and a
+  second POST answers 500. Register a token once and PUT after that. FCM
+  registration is native-only; off native, direct mode is the event poller.
+  Four fixes on one badge came from showing the toggle instead of the
+  registration or poller state (0bf1caf77, 9e00f0ee1, 1a4ceadb9, 6b890bbe1).
 
 ## Streaming and media
+
+- A live connkey belongs to one profile, host and token. When any of them
+  changes, mint a new key and remount the player: a second request on the old
+  key waits for seconds to minutes. An `<img>` removed from the page keeps its
+  MJPEG request open, and Chromium holds the next request for that URL for
+  about 20s, so clear its `src` on detach (9038e70b4, 5eb2346b2, 1b3cd76f5,
+  47a5b0cff). Event playback is the opposite: a token refresh must keep the
+  stream and position (42933938e, 422a9f921).
 
 - Multipart MJPEG renders fine inside `<img>` on WKWebView (iOS and macOS)
   and Chromium. The data-URL rendering workaround exists only for
@@ -158,14 +179,8 @@ matching reality, fixing it is a protocol change like any rule edit.
   own request is in flight (`snapshotInFlightCeilingMs` bounds the wait). #507.
 - The bound on how many tiles compete for those six connections is a page
   (`monitorsPerPage`, `lib/monitor/paging.ts`), not anything derived from where
-  a tile sits. Position-based gating was built, fixed twice and removed: an
-  IntersectionObserver needs the page's layout geometry readable at the moment
-  it is built, and the montage's grid container declares `overflow-auto` while
-  its height stays content-driven, so it never clips and reports every tile as
-  in view. Four rounds of device logs read `gated:0` with nothing on screen.
-  A slice needs no geometry and is provable in a unit test, which is the
-  difference that matters: every gating test passed in jsdom while the device
-  failed. #507, #512-#515.
+  a tile sits. Position-based gating
+  was built and removed; `out-of-scope.md` says why (#507, #512-#515).
 - `visibilitychange` alone is not a reliable resume signal on native: the
   WebView suspends with the app and is not obliged to report an app state
   change as a visibility change. Pair it with Capacitor `appStateChange`.
@@ -204,8 +219,20 @@ matching reality, fixing it is a protocol change like any rule edit.
   different callback, which React treats as a new ref: detach, delete,
   re-attach, forever. StrictMode's own attach/detach/attach on mount
   starts it (c8d0d833).
+- Four fixes came from using the rendered tiles as the montage's monitors.
+  That list is cut by the page, the stream cap, the applied template and the
+  server section. Fill from the visible monitors, and merge a section's drag
+  into the stored layout (df52d8e0d, f663e484b, b155ef687, 45cc8a6fd).
+- Outside fullscreen the montage scroller is as tall as its content. A height
+  read from it grows without end, or stays 0 when the grid loads empty.
+  Measure from its top to the window bottom, and again when a banner above it
+  appears (2c7761817, 297ce98c8, ff9aa18a7).
 
 ## Auth and tokens
+
+- A refused login carries status 401; a login that never reached the server
+  carries no status. 401 is never retried and reads "Authentication required",
+  so one swallowed network error leaves the page stuck (dede0ba6f, e0f74fd69).
 
 - Dedupe, no-credentials-in-URLs, and secure-storage rules live in the
   Auth tokens contract. Incidents behind them: independent refresh
@@ -288,8 +315,30 @@ matching reality, fixing it is a protocol change like any rule edit.
   `status` never received a response, and take the host from the request
   URL, never from the message; matching wording would encode four
   platforms' prose (65f7a963).
+- On touch, WebKit counts a tap that reveals content as a hover and drops its
+  click. The sidebar handle was `opacity-0` until hover, and the first tap on
+  any menu item only highlighted it (78b336892).
+- Native HTTP accepts any certificate once self-signed trust is on; the
+  WebView refuses one that is not pinned. A stream check over native HTTP
+  passed while every tile was blank, so check with an image load (c94fe3c23).
+- In landscape an iPhone reports side insets, and taps under the island reach
+  no element. Anything fixed to a screen edge subtracts `--sai-left` and
+  `--sai-right` (b975ef8f8, 290c5d76d). Android reports none there, so corner
+  buttons need their own padding (4c02bfb17).
+- `@capacitor-firebase/messaging` drops the delivery time of tray
+  notifications. The app's `DeliveredNotifications` plugin reads it
+  (dd6f3f2ae).
 
 ## Libraries and state
+
+- A changed query key arrives pending with no rows. If the page then returns
+  its skeleton, open popovers and focused fields unmount. `useQueries` builds
+  an observer per key, so `keepPreviousData` has nothing to keep; hold the
+  last page yourself, as `useScopedEvents` does. Typed values stay local until
+  Apply (71aa8e3a3, 1876a0bc4, 00b3bcdfc).
+- A quick range means "until now". Store the range's hours beside its dates
+  and pass a restored filter through `withFreshQuickRange`, or new events fall
+  past the saved end (84c7fa45f, 3628ca21d, 8c2911497).
 
 - React Query v5: disabled queries report `isLoading: false`. Gate
   self-heal and reset effects on `isSuccess`, never on `isLoading`.
@@ -391,5 +440,6 @@ contract. Remaining code-path facts:
   the empty auth slice and a stream never starts; `useProfileScope().settings`
   reads a bucket nothing writes server-scoped keys into. Every multi-server
   read takes the owning `profileId` as a required prop with no default
-  (c4a68a72, 93b56b7b, 9be0f2ef); two of those were the same component in
-  two branches.
+  (c4a68a72, 93b56b7b, 9be0f2ef, c64533359, 92de277cd). The last two came
+  through an optional argument in `server-resolver.ts`; it is now required, so
+  `tsc` finds the next one.

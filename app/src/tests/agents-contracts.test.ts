@@ -523,6 +523,41 @@ describe('contract Never clauses a grep can decide', () => {
     // wrapped; the helper checks the name, which is the part that holds.
     expect(offenders(/instanceof\s+DOMException/, (f) => f === 'lib/is-abort-error.ts')).toEqual([]);
   });
+
+  it('Montage layout: only useMontageGrid writes a workingLayout, and only useFillHeight measures', () => {
+    // useMontageGrid stamps sizedAt on every write; a write from elsewhere
+    // loses the size, and the next open rebuilds a template out of shape.
+    const isMontage = (f: string) => f === 'pages/Montage.tsx' || f.startsWith('components/montage/');
+    const writers = codeFiles().filter(([, code]) => /\bworkingLayout\s*:/.test(code)).map(([rel]) => rel);
+    expect(writers.sort()).toEqual(['components/montage/hooks/useMontageGrid.ts', 'stores/settings.ts']);
+    // The montage scroller is as tall as its content, so a height read from it
+    // feeds back into itself.
+    const measures = codeFiles()
+      .filter(([rel, code]) => isMontage(rel) && /\b(?:(?:client|offset|scroll)Height|getBoundingClientRect)\b/.test(code))
+      .map(([rel]) => rel);
+    expect(measures).toEqual(['components/montage/hooks/useFillHeight.ts']);
+  });
+
+  it('Controls: a hover reveal applies only where the screen can hover', () => {
+    // On touch, WebKit counts a tap that reveals content as a hover and drops
+    // its click. A pointer-events-none overlay takes no tap, so it may reveal.
+    const reveals = codeFiles().flatMap(([rel, code]) =>
+      code
+        .split('\n')
+        .filter((line) => /(?<![\w\])]:)(?:group-|peer-)?hover(?:\/[\w-]+)?:(?:opacity-100|visible|block|flex|inline-flex)\b/.test(line))
+        .filter((line) => /(?<![\w:-])(?:opacity-0|invisible|hidden)\b/.test(line) && !line.includes('pointer-events-none'))
+        .map((line) => `${rel}: ${line.trim()}`),
+    );
+    expect(reveals).toEqual([]);
+  });
+
+  it('Localization: no English literal in a text attribute, a toast, or one-line JSX text', () => {
+    expect(
+      offenders(
+        /\s(?:title|placeholder|aria-label|alt|label)="[A-Z][a-z]+[^"]*"|\btoast(?:\.\w+)?\(\s*['"`][A-Z]|<[a-z]\w*(?:\s[^<>]*)?>\s*[A-Z][a-z]+(?:\s+[A-Za-z]+)*[.!?:]?\s*<\//,
+      ),
+    ).toEqual([]);
+  });
 });
 
 describe('Sessions contract', () => {
@@ -820,5 +855,33 @@ describe('Localization contract', () => {
     }
 
     expect(mismatches, `Placeholder drift against en:\n${mismatches.join('\n')}`).toEqual([]);
+  });
+
+  it('no locale holds an English string copied over', () => {
+    // Key parity passes on a copy of the English file, and two branches came in
+    // that way (6c4005000, cf83f5c39). One-word strings are often the same word.
+    const sameOnPurpose = new Set([
+      ...LANGUAGE_CODES.flatMap((code) => [`${code}: assistant.title`, `${code}: notification_settings.mode_es`]),
+      // Spelled the same in that language.
+      'de: monitors.alarm_max_fps',
+      'de: settings.app_version',
+      'de: settings.zm_version',
+      'it: settings.all_mode_streaming_per_server',
+      // The feature's name.
+      'it: monitor_detail.pip',
+      'ru: live_activity.title',
+      'ru: sidebar.live_activity',
+    ]);
+    const en = load('en');
+    const words = (text: string) =>
+      text.replace(/\{\{.*?\}\}/g, '').split(/\s+/).filter((w) => /[a-z]{2}/.test(w)).length;
+    const long = [...en].filter(([, text]) => words(text) >= 2);
+    expect(long.length).toBeGreaterThan(500);
+
+    const copied = LANGUAGE_CODES.filter((code) => code !== 'en').flatMap((code) => {
+      const locale = load(code);
+      return long.filter(([key, text]) => locale.get(key) === text).map(([key]) => `${code}: ${key}`);
+    });
+    expect(copied.filter((c) => !sameOnPurpose.has(c))).toEqual([]);
   });
 });

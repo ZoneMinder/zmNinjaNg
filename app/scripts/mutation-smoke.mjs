@@ -40,6 +40,13 @@ const targets = [
     to: 'out[key] = field;',
     testGlobs: ['src/api/__tests__/types.test.ts'],
   },
+  {
+    desc: 'tileHeights.ts: rescaleLayout keeps the old height of a template cell',
+    file: 'src/components/montage/hooks/tileHeights.ts',
+    from: 'Math.round(item.h * scale);',
+    to: 'item.h;',
+    testGlobs: ['src/components/montage/hooks/__tests__/useMontageGrid.test.ts'],
+  },
 ];
 
 function runVitest(globs) {
