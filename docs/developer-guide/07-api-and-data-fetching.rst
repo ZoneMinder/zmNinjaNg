@@ -1222,8 +1222,10 @@ production builds talk to the server directly.
 
 The client rewrites ``https://server.com/api`` to
 ``http://localhost:3001/proxy/api`` and adds an ``X-Target-Host:
-https://server.com`` header (``lib/http.ts``). The proxy forwards and returns
-the response.
+https://server.com`` header (``lib/http.ts``). The proxy
+(``app/proxy-server.js``) listens on ``127.0.0.1`` only, drops that header,
+forwards the request, and returns the response. A failed upstream comes back
+as a JSON 500.
 
 Pick a response type by platform
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
