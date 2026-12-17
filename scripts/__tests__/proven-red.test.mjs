@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { classify, classifyFailures, readFailures, skipReason, proveRed } from '../proven-red.mjs';
+import { classify, classifyFailures, readFailures, skipReason, proveRed, titleOf } from '../proven-red.mjs';
 
 test('classify separates unit tests, test support, source, and non-code', () => {
   const split = classify([
@@ -206,6 +206,20 @@ test('proveRed reads the changed tests from the head commit, not the working tre
       return 1;
     };
     assert.equal(proveRed({ base, head, repo: dir, title: 'fix(sum): add', runTests, log: () => {} }), 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('titleOf reads the PR title from a GitHub merge commit, and the subject from any other commit', () => {
+  const { dir, base, head, git } = repo();
+  try {
+    assert.equal(titleOf(head, dir), 'fix(sum): add, not subtract');
+    git('checkout', '-q', base);
+    git('merge', '-q', '--no-ff', head, '-m', 'Merge pull request #1 from org/branch', '-m', 'build(deps): bump x');
+    assert.equal(titleOf('HEAD', dir), 'build(deps): bump x');
+    git('commit', '-q', '--amend', '-m', 'Merge pull request #1 from org/branch');
+    assert.equal(titleOf('HEAD', dir), 'Merge pull request #1 from org/branch');
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

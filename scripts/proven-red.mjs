@@ -200,13 +200,17 @@ export function readFailures(report) {
   return failures;
 }
 
+/** The title for a push event, which carries no PR title. GitHub puts it in the body of the merge commit. */
+export function titleOf(head, repo) {
+  const [subject, prTitle] = git(['log', '-1', '--format=%s%n%b', head], repo).split('\n');
+  return (/^Merge pull request #\d+ /.test(subject) && prTitle) || subject;
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [base, head] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   const titleIndex = process.argv.indexOf('--title');
   const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  // An empty --title (a push event has no PR title) falls back to the head subject.
-  const title =
-    (titleIndex > -1 && process.argv[titleIndex + 1]) || git(['log', '-1', '--format=%s', head], repo);
+  const title = (titleIndex > -1 && process.argv[titleIndex + 1]) || titleOf(head, repo);
   if (!base || !head) {
     console.error('usage: proven-red.mjs <base> <head> [--title "<title>"]');
     process.exit(2);
