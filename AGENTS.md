@@ -31,16 +31,23 @@ tier; docs reference IDs, never copied text.
   writing a second fix); land through an issue-linked PR whose body quotes the
   issue's acceptance lines. Commits reference the issue; closing keywords
   only after the user confirms. If instructed to push directly to the default branch,
-  do so and verify the issue timeline. Typo-level fixes and doc
-  corrections with no behavior change need no issue.
+  do so and verify the issue timeline. A change `scripts/scope.sh` calls
+  `small` or `docs` needs no issue; its PR body carries the lines.
+  Each acceptance line carries an ID that a test in the PR names. Gate:
+  the pr-acceptance CI job and the acceptance-trace gate.
 - P2. Test first: a failing test precedes the implementation of every
-  feature and bugfix. A test that has never failed does not demonstrate it
+  feature and bugfix, and the two land in one commit. A test that has never failed does not demonstrate it
   can catch the bug. Changes an existing gate already covers fully rely on
   that gate instead of a bespoke new test. Gate: the proven-red CI job runs
   each change's tests against the pre-change code, fails when they pass, and
   says whether the red was an assertion or only a missing symbol.
-- P3. Run the gates covering the change before every commit; run the full
-  suite before push or PR. Never commit after a failed or unrun gate.
+- P3. Before every commit and before handing off, run the gates covering
+  the change with `sh scripts/stop-gate.sh`. Run the full suite and build
+  once, before push or PR, not after every change. Never commit after a
+  failed or unrun gate. Gate: the stop hook runs the same script when an
+  agent ends its turn and blocks the stop while a gate is red; on content
+  unchanged since a green run, committed or not, it passes at once. Pre-commit and CI repeat
+  the gates.
 - P4. Read failures and fix the cause. Never blindly retry.
 - P5. One logical change per conventional commit.
 - P6. Verification runs direct commands. Tooling that transforms output,
@@ -70,7 +77,8 @@ tier; docs reference IDs, never copied text.
   user-visible outcomes, never element existence or child count. Gate: the
   quality ratchet.
 - C7. The lint ratchet baseline shrinks or holds, never grows. Raising a
-  number by hand needs a reason in the commit message.
+  number by hand needs a reason in the commit message and a code owner's
+  approval; lowering one needs neither.
 
 ## Meta (governs this file)
 

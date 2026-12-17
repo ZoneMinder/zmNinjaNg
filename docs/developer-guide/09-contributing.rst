@@ -60,7 +60,8 @@ Development workflow
 1. Pick or create an issue
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-P1 requires an issue before any code. Search the tracker first; if
+P1 requires an issue before any code, except for a change that
+``scripts/scope.sh`` calls ``small`` or ``docs``. Search the tracker first; if
 nothing covers your change, open one. Blank issues are disabled, so bug reports
 go through the bug report template and questions go to
 `Discussions <https://github.com/ZoneMinder/zmNinjaNg/discussions>`__.
@@ -342,7 +343,7 @@ Before you ask for review
 
 Each item names the rule or contract that owns it.
 
-- ☐ P1: issue exists and is referenced
+- ☐ P1: issue exists and is referenced, unless ``scripts/scope.sh`` calls the change ``small`` or ``docs``
 - ☐ P2/P3: failing test written first; verification sequence run and passing
 - ☐ Localization contract: all seven locale files updated
 - ☐ Logging contract: ``log.*`` helpers, no ``console``

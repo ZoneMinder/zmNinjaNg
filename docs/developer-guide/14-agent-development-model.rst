@@ -285,7 +285,8 @@ could delete the test, skip it, or raise a baseline, and the rest of CI would
 go green. The job fails when a pull request:
 
 - changes a gate script, a ratchet baseline, a lint, test, or type-check
-  config, a workflow, or an instruction file
+  config, a workflow, or an instruction file (a baseline whose counts only
+  fall is fine)
 - deletes a test file, or adds a skip or focus marker
 - removes more assertions from a test file than it adds
 - adds an assertion that only proves a value exists, such as ``toBeDefined()``
@@ -310,8 +311,14 @@ remote, the stop hook runs ``scripts/stop-gate.sh``. The script runs the tests
 related to the changed files, then ``npm run gates:fast`` (the instruction
 tests, the type check, and the lint ratchet). If one fails, the hook sends the
 output back and the agent has to continue. After three failures in a row it lets
-the turn end and says the gates are still red. A second run on an unchanged
-tree passes at once, so agents also run the script by hand before a commit.
+the turn end and says the gates are still red. After a green run, the script
+passes at once until a changed file changes again, even after a commit. Agents
+run the script by hand before a commit (rule P3). A change to documentation and
+instruction files alone runs only the four test files that read them.
+
+The settings of these shell scripts are in ``scripts/gap-trap.conf``: which
+paths are tests, which need a person, and which commands run. The scripts are
+unedited copies from gap-trap, so an update can replace them.
 
 The prompt hook runs ``scripts/auto.sh``. It does nothing until someone turns
 auto mode on in their clone with ``sh scripts/auto.sh on``. From then on a
@@ -321,7 +328,8 @@ request to look at a pull request runs through its ``review`` steps (see
 
 Those two modes use two more scripts. ``scope.sh`` reads the size of a change
 and the paths it touches, and prints which steps it needs. ``run-ledger.sh``
-keeps a local log of the runs and of what their reviews found.
+keeps a local log of the runs and of what their reviews found. It also gets a
+line each time the stop hook starts to block an agent.
 
 Quality ratchet
 ~~~~~~~~~~~~~~~
@@ -457,7 +465,10 @@ describes the feature, the developer guide describes the new components, and
 :doc:`call-flows`, which traces user actions step by step through the code,
 gets a trace for the feature.
 
-A smaller change skips most of this. A typo fix needs no issue. An edit fully
+A smaller change skips most of this. It needs no issue when ``scope.sh`` rates
+it ``docs`` or ``small`` (at most 15 code files and 150 changed lines in them,
+and no protected path, new dependency, or path that needs a person). The pull
+request body then holds the acceptance lines. An edit fully
 covered by a gate is made directly by the main session, without a subagent.
 A cosmetic UI change relies on the existing tests.
 
