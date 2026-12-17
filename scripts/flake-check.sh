@@ -7,21 +7,33 @@
 #
 #   sh flake-check.sh <base> <head>
 #
-# Repeat runs in the same order hide order-dependent tests, so each run is
-# shuffled.
+# Repeat runs in the same order hide order-dependent tests. Where the runner
+# can shuffle, put it in run_tests:
+#   vitest   npx vitest run --sequence.shuffle "$1"
+#   pytest   python -m pytest -p randomly "$1"     (needs pytest-randomly)
+#   go       go test -shuffle=on "$(dirname "./$1")"
+#   cargo    no shuffle; repeat runs only catch timing flakes
 #
 # Exit codes: 0 every run passed or no test changed, 1 a test failed at least
 # one run, 2 the gate could not run.
 set -u
 
 # ---- config ---------------------------------------------------------------
-APP_DIR=${GT_APP_DIR:-app}                          # where vitest runs
-# Which changed paths are unit tests that vitest runs.
-UNIT_TEST_RE=${GT_UNIT_TEST_RE:-'^app/(src|electron)/.*\.test\.tsx?$'}
+# This repo's settings. A value there wins over the defaults below.
+conf="$(dirname "$0")/gap-trap.conf"
+[ -f "$conf" ] && . "$conf"
+APP_DIR=${GT_APP_DIR:-.}                            # ADAPT: where the test command runs
+# ADAPT: which changed paths are unit tests. Keep it the same as proven-red.sh.
+UNIT_TEST_RE=${GT_UNIT_TEST_RE:-'(_test\.go|_test\.py|/test_[^/]+\.py|\.(test|spec)\.[cm]?[jt]sx?|_spec\.rb|Test\.java|Tests?\.cs|_test\.rs)$'}
 RUNS=${GT_FLAKE_RUNS:-5}
+# ADAPT: run one test file. Go tests run by package, so map the file to its dir.
 run_tests() {   # $1 = one changed unit test path relative to APP_DIR
   npx vitest run --sequence.shuffle "$1"
+  # go test -count=1 -shuffle=on "$(dirname "./$1")"   # -count=1: no cached result
+  # python -m pytest "$1"
+  # cargo test            # rust: cannot select by file; runs all
 }
+command -v flake_check_run_tests >/dev/null && run_tests() { flake_check_run_tests "$@"; }
 # ---- end config -----------------------------------------------------------
 
 [ "$#" -eq 2 ] || { echo "usage: sh flake-check.sh <base> <head>"; exit 2; }
@@ -42,7 +54,7 @@ fi
 worktree=$(mktemp -d "${TMPDIR:-/tmp}/flake-check-XXXXXX") || { echo "flake-check: cannot make a worktree dir"; exit 2; }
 trap 'git worktree remove --force "$worktree" 2>/dev/null || rm -rf "$worktree"' EXIT
 git worktree add --detach -q "$worktree" "$head" || { echo "flake-check: git worktree add failed; the gate cannot run."; exit 2; }
-# Share installed dependencies with the worktree instead of reinstalling.
+# ADAPT: share installed dependencies with the worktree instead of reinstalling.
 mkdir -p "$worktree/$APP_DIR"
 for d in node_modules .venv vendor; do
   [ -e "$APP_DIR/$d" ] && ln -s "$(cd "$APP_DIR" && pwd)/$d" "$worktree/$APP_DIR/$d"
