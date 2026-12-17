@@ -1686,17 +1686,16 @@ before they enter the key, because React Query hashes the key structurally and
 ``getEventTags`` is a forward lookup (event IDs to their tags) used to show tag
 chips on the events already on screen. Filtering the list *by* tag is the
 reverse, and is done server-side: ``getEvents`` accepts ``tagIds`` and queries
-``/events/index/Tags.Id:<id>.json``, so tagged events past the first page stay
+``/events/index/TagId:<id,id>.json``, so tagged events past the first page stay
 reachable and ``totalCount`` is accurate (same pagination concern as favorites,
 refs #205).
 
-ZoneMinder rejects ``Tags.Id IN:`` and cannot combine ``Tags.Id:`` with the
-favorites ``Id IN:`` filter in one query, so:
+``TagId:`` takes a comma-separated list. It matches an event that carries any of
+the listed tags and returns that event once. Two details to know:
 
-- Each selected tag is a separate ``Tags.Id:<id>`` request; the results are
-  merged by ``fetchEventsByVariants`` (the same merge used for favorites
-  chunks). "All tags" expands to every available tag ID.
-- When the favorites toggle is also on, tags are not sent to the server.
+- "All tags" expands to every available tag ID and is still one query.
+- ZoneMinder cannot combine ``TagId:`` with the favorites ``Id IN:`` filter.
+  When the favorites toggle is also on, tags are not sent to the server.
   ``Events.tsx`` filters the (fully fetched) favorite set by tag client-side
   instead, which is accurate because the whole favorite set is in hand.
 

@@ -57,8 +57,7 @@ function buildEventsResponse(
  * Fetch events for each of several filter variants, then merge them into one
  * paginated result. A "variant" is one extra ZM filter segment that the server
  * cannot express in a single query alongside the others: an "Id IN:<chunk>"
- * (favorites, chunked for URL length) or a "Tags.Id:<id>" (one per selected
- * tag, since ZM rejects "Tags.Id IN:"). Each variant is fetched in full, then
+ * (favorites, chunked for URL length). Each variant is fetched in full, then
  * the variants are merged, de-duplicated, ordered by StartDateTime, and sliced
  * to the caller's limit. totalCount reflects the merged match set, so the result
  * composes with pagination instead of being filtered client-side after a server
@@ -195,8 +194,8 @@ export async function getEvents(client: ApiClient, profileId: ProfileId, filters
     return fetchEventsByVariants(client, profileId, filterSegments, variants, filters);
   }
 
-  // Tags filter server-side via one "Tags.Id:" query per selected tag (ZM
-  // rejects "Tags.Id IN:"), merged so it composes with pagination (refs #205).
+  // Tags filter server-side via "TagId:<id,id>", which matches an event carrying
+  // any of them and returns it once, so it composes with pagination (refs #205).
   // An empty list means the caller HAS a tag filter that this server matches
   // nothing for - All mode resolves a selected tag name into each server's own
   // ids, and a server without that tag resolves to none (refs #337). Falling
@@ -206,8 +205,7 @@ export async function getEvents(client: ApiClient, profileId: ProfileId, filters
     if (filters.tagIds.length === 0) {
       return buildEventsResponse([], filters.limit || API_PAGINATION.eventsPerPage, 0);
     }
-    const variants = filters.tagIds.map(tagId => `Tags.Id:${tagId}`);
-    return fetchEventsByVariants(client, profileId, filterSegments, variants, filters);
+    addFilterSegment(`TagId:${filters.tagIds.join(',')}`);
   }
 
   const filterPath = filterSegments.join('');

@@ -529,7 +529,7 @@ describe('Events Page', () => {
       expect(cards[1]).not.toHaveTextContent('person');
     });
 
-    // ZoneMinder cannot combine its Tags.Id: filter with the favorites Id IN:
+    // ZoneMinder cannot combine its TagId: filter with the favorites Id IN:
     // query, so that one combination falls to a client-side pass. In All mode
     // the selection is tag NAMES (ids differ per server), and matching them
     // against tag.Id there drops every row.

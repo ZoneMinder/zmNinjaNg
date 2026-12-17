@@ -426,40 +426,30 @@ describe('Events API', () => {
     });
   });
 
-  describe('tagIds (Tags.Id: filter)', () => {
-    it('sends one Tags.Id: query per tag and reports the merged count', async () => {
-      mockGet
-        .mockResolvedValueOnce({
-          data: {
-            events: [buildEventData(10), buildEventData(11)],
-            pagination: {
-              pageCount: 1, page: 1, current: 1, count: 2,
-              prevPage: false, nextPage: false, limit: 100,
-            },
+  describe('tagIds (TagId: filter)', () => {
+    it('matches every selected tag in one query and stops once the limit is filled', async () => {
+      mockGet.mockResolvedValue({
+        data: {
+          events: [buildEventData(12), buildEventData(11)],
+          pagination: {
+            pageCount: 390, page: 1, current: 1, count: 780,
+            prevPage: false, nextPage: true, limit: 2,
           },
-        })
-        .mockResolvedValueOnce({
-          data: {
-            events: [buildEventData(11), buildEventData(12)],
-            pagination: {
-              pageCount: 1, page: 1, current: 1, count: 2,
-              prevPage: false, nextPage: false, limit: 100,
-            },
-          },
-        });
+        },
+      });
 
-      const response = await getEvents(mockClient, pid, { tagIds: ['1', '2'], limit: 100 });
+      const response = await getEvents(mockClient, pid, { tagIds: ['1', '2', '16'], limit: 2 });
 
-      // One request per tag.
-      expect(mockGet).toHaveBeenCalledTimes(2);
-      expect((mockGet.mock.calls[0][0] as string)).toContain('Tags.Id%3A1');
-      expect((mockGet.mock.calls[1][0] as string)).toContain('Tags.Id%3A2');
-      // Union, de-duplicated (event 11 appears in both tags).
-      expect(response.events.map((e) => e.Event.Id).sort()).toEqual(['10', '11', '12']);
-      expect(response.pagination.totalCount).toBe(3);
+      expect(mockGet.mock.calls.map((c) => c[0])).toEqual([
+        `/events/index/${encodeURIComponent('TagId:1,2,16')}.json`,
+      ]);
+      expect(response.events.map((e) => e.Event.Id)).toEqual(['12', '11']);
+      // The server's full match size, so "Load More" knows there is more.
+      expect(response.pagination.totalCount).toBe(780);
+      expect(response.pagination.nextPage).toBe(true);
     });
 
-    it('combines the Tags.Id: segment with other server filters', async () => {
+    it('combines the TagId: segment with other server filters', async () => {
       mockGet.mockResolvedValue({
         data: {
           events: [buildEventData(10, '2')],
@@ -474,7 +464,7 @@ describe('Events API', () => {
 
       const call = mockGet.mock.calls[0][0] as string;
       expect(call).toContain('MonitorId%3A2');
-      expect(call).toContain('Tags.Id%3A1');
+      expect(call).toContain('TagId%3A1');
     });
 
     it('an empty tagIds array matches nothing instead of falling through unfiltered', async () => {

@@ -11,7 +11,9 @@ matching reality, fixing it is a protocol change like any rule edit.
 
 - `/monitors/alarm/id:N/command:*` runs `zmu` on the host that gets the call, and `zmu` needs `/dev/shm/zm.mmap.N`, which only exists on monitor N's own server. On a multi-server cluster, send it to `getApiUrlForMonitor(ServerId, profileId)`; the wrong host logs `Can't connect to capture daemon` in ZM and returns `{status:"false",code:255}` with HTTP 200 (refs #585).
 - Events index filters: `Id IN (...)` works; the `Id:csv` form does not.
-  `Tags.Id` accepts a single value only and cannot combine with `Id IN`.
+  For tags use `TagId:1,2,3` (1.38.0+, the first release with tags): any of
+  the listed tags, each event once, correct count. `Tags.Id` accepts a single
+  value only. Neither combines with `Id IN`.
   Repeating `MonitorId` params ORs them. Filter URLs cap out near 8KB;
   batch long id lists.
 - `/logs.json` and `/logs/index/<segments>.json` ignore filter segments
