@@ -155,11 +155,13 @@ vi.mock('@capacitor/network', () => ({
 
 // Mock html5-qrcode for QR scanner tests
 vi.mock('html5-qrcode', () => ({
-  Html5Qrcode: vi.fn().mockImplementation(() => ({
-    start: vi.fn().mockResolvedValue(undefined),
-    stop: vi.fn().mockResolvedValue(undefined),
-    getState: vi.fn().mockReturnValue(0), // NOT_STARTED
-  })),
+  Html5Qrcode: vi.fn(function () {
+    return {
+      start: vi.fn().mockResolvedValue(undefined),
+      stop: vi.fn().mockResolvedValue(undefined),
+      getState: vi.fn().mockReturnValue(0), // NOT_STARTED
+    };
+  }),
   Html5QrcodeScannerState: {
     NOT_STARTED: 0,
     SCANNING: 1,

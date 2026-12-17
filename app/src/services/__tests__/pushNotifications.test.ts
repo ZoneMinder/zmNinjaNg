@@ -90,11 +90,13 @@ const mockConnect = vi.fn().mockResolvedValue(undefined);
 const mockDeregisterPushTokenOnService = vi.fn().mockResolvedValue(undefined);
 const mockDisconnect = vi.fn();
 vi.mock('../notifications', () => ({
-  ZMNotificationService: vi.fn().mockImplementation(() => ({
-    connect: mockConnect,
-    deregisterPushToken: mockDeregisterPushTokenOnService,
-    disconnect: mockDisconnect,
-  })),
+  ZMNotificationService: vi.fn(function () {
+    return {
+      connect: mockConnect,
+      deregisterPushToken: mockDeregisterPushTokenOnService,
+      disconnect: mockDisconnect,
+    };
+  }),
 }));
 
 function makeSettings(overrides: Partial<NotificationSettings> = {}): NotificationSettings {

@@ -218,6 +218,7 @@ describe('Web Download Logic', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         (Platform as any).isNative = false;
+        vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:mock-url');
         vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     });
 

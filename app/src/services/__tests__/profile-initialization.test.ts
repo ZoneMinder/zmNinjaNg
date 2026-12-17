@@ -44,7 +44,7 @@ vi.mock('../profile-bootstrap', () => ({
 
 describe('handleProfileRehydration', () => {
   beforeEach(() => {
-    logSpy.mockClear();
+    vi.clearAllMocks();
   });
 
   afterEach(() => {
