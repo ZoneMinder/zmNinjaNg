@@ -39,6 +39,9 @@ Read before tests, UI work, navigation work, or platform checks.
   it on every PR (about seven seconds); locally, run it when touching those
   modules or their tests. It is not in `npm run gates` because it runs each
   suite once per mutation.
+- proven-red fails when no changed test file goes red on the old code. It names
+  in a warning each new test that passed there while another went red: keep
+  one that guards behavior the change had to keep, rewrite any other.
 - The proven-red log says whether the changed tests went red by assertion
   or only by a missing symbol. A test for a new export can only give the
   second kind against the fork point, so it gets a warning, not a failure;

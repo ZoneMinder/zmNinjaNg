@@ -26,7 +26,7 @@ Skip the root `npm install` and the pre-commit hook never runs. It blocks a comm
 2. Write the failing test first (P2). UI behavior changes also need an e2e scenario.
 3. Keep the PR to one change (P5). Fixes you ran into along the way go in their own PR.
 4. Run `npm run gates` from `app/` and get it green. If a test fails on a clean checkout of `main`, say so in the PR. Don't edit the test to match your machine.
-5. Fill in the PR template: `Refs #<issue>`, the issue's acceptance lines, the spec for a `feat`, and the checks you ran.
+5. Fill in the PR template: `Refs #<issue>`, the issue's acceptance lines, the spec for a `feat`, and the checks you ran. Give each acceptance line an ID such as `[A1]` and use it in the name of the test that checks the line.
 
 If a rule looks wrong, propose a change to it in the PR instead of working around it.
 
