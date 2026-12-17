@@ -60,7 +60,9 @@ stored. It works mostly by field name, which is why values belong in the
 context object rather than interpolated into the message: a key named
 ``password`` is redacted wherever it appears, while the same secret pasted
 into a sentence is only found if it happens to match one of the string
-rules.
+rules. Those rules cover URLs (percent-encoded ones are decoded first),
+``key=value`` form text, and quoted keys in JSON text, such as
+``"access_token":"..."`` in a server reply that failed to parse.
 
 Pass details as the object they are. Serializing them yourself flattens away
 the keys the sanitizer matches on, and the secrets inside survive redaction.

@@ -218,6 +218,23 @@ function isRedactionDisabled(): boolean {
     return false;
 }
 
+/** A quoted JSON key and its quoted string value. */
+const JSON_STRING_PAIR = /("([^"\\]*)"\s*:\s*")((?:[^"\\]|\\.)*)"/g;
+
+/**
+ * Redacts string values of quoted sensitive keys inside JSON-like text, such
+ * as a server reply logged whole because it did not parse. Only quoted keys
+ * match, so plain prose is left alone.
+ */
+function redactJsonSecrets(text: string): string {
+    if (!text.includes('"')) return text;
+    return text.replace(JSON_STRING_PAIR, (match, prefix: string, key: string, value: string) => {
+        const lowerKey = key.toLowerCase();
+        if (!SENSITIVE_KEYS.some(sk => lowerKey.includes(sk))) return match;
+        return `${prefix}${isFullRedactKey(lowerKey) ? redactPassword(value) : redactToken(value)}"`;
+    });
+}
+
 /**
  * Sanitizes one string value, wherever it appears: a bare argument, an object
  * value, or a nested one. Both callers used to carry their own copy of these
@@ -230,10 +247,20 @@ function isRedactionDisabled(): boolean {
  * rather than being percent-encoded into one flat blob.
  */
 function sanitizeString(value: string): string {
-    const text = maskUrlCredentials(value, '[REDACTED]');
+    const text = redactJsonSecrets(maskUrlCredentials(value, '[REDACTED]'));
 
     if (text.startsWith('http://') || text.startsWith('https://')) {
         return sanitizeUrl(text);
+    }
+
+    // A percent-encoded URL (push payloads carry image URLs this way) is
+    // decoded so its query parameters go through the URL check above.
+    if (/^https?%3A/i.test(text)) {
+        try {
+            return sanitizeUrl(maskUrlCredentials(decodeURIComponent(text), '[REDACTED]'));
+        } catch {
+            return text;
+        }
     }
 
     // URL-encoded form data. A single-field body ('pass=secret') has no '&' to
@@ -327,7 +354,7 @@ export function sanitizeLogMessage(message: string): string {
     // Userinfo credentials first: they appear under schemes the URL pass below
     // never looks at (rtsp://, rtmp://), which is how a camera password used to
     // reach the log intact (refs #307).
-    const withoutCredentials = maskUrlCredentials(message, '[REDACTED]');
+    const withoutCredentials = redactJsonSecrets(maskUrlCredentials(message, '[REDACTED]'));
 
     // Only sanitize complete URLs in the message
     // Don't try to sanitize standalone IPs/domains as they might be part of paths

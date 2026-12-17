@@ -547,3 +547,40 @@ describe('camera credentials (refs #307)', () => {
     expect(result.url).toContain('connkey=1');
   });
 });
+
+describe('secrets inside JSON text and encoded URLs', () => {
+  beforeEach(() => {
+    setLogRedactionGate({ isRedactionDisabled: () => false });
+  });
+
+  it('[A4] redacts token values in JSON text that follows other output', () => {
+    const body = '<br />\n<b>Notice</b>: x<br />\n{"access_token":"abcdef123456SECRET","refresh_token":"zyxwvu987654SECRET","credentials":"auth=1"}';
+    const result = sanitizeObject({ receivedData: body }) as { receivedData: string };
+
+    expect(result.receivedData).not.toContain('123456SECRET');
+    expect(result.receivedData).not.toContain('987654SECRET');
+    expect(result.receivedData).toContain('<b>Notice</b>');
+  });
+
+  it('[A5] redacts a password in JSON text, in arguments and in messages', () => {
+    const text = '{"user":"admin","password":"Hunter2Pass"}';
+
+    expect(sanitizeObject(text)).toBe('{"user":"admin","password":"[REDACTED]"}');
+    expect(sanitizeLogMessage(`login reply ${text}`)).not.toContain('Hunter2Pass');
+  });
+
+  it('[A6] redacts the token in a percent-encoded URL', () => {
+    const encoded = encodeURIComponent('https://zm.example.com/zm/index.php?view=image&eid=5&token=tok123456SECRET');
+    const result = sanitizeObject({ image: encoded }) as { image: string };
+
+    expect(result.image).not.toContain('123456SECRET');
+    expect(result.image).not.toContain('example.com');
+    expect(result.image).toContain('eid=5');
+  });
+
+  it('[A7] leaves JSON text with no sensitive key unchanged', () => {
+    const text = '{"monitor":"Front","Cause":"Motion","eid":"42"}';
+    expect(sanitizeObject(text)).toBe(text);
+    expect(sanitizeLogMessage(text)).toBe(text);
+  });
+});
