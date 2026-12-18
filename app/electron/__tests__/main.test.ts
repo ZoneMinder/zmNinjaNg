@@ -408,6 +408,7 @@ describe('app lifecycle wiring', () => {
   });
 
   it('quits on window-all-closed for non-macOS platforms', () => {
+    mockAppQuit.mockClear();
     const originalPlatform = process.platform;
     Object.defineProperty(process, 'platform', { value: 'win32' });
     try {
