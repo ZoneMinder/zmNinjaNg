@@ -216,7 +216,13 @@ a drop into a native plugin only where the web API has nothing to offer. Per
 the Native contract in ``AGENTS.project.md``, those plugins are loaded with
 dynamic ``import()`` behind a platform check, never a static import, because a
 static import of a native-only plugin breaks the web and Electron builds at
-bundle time.
+bundle time. The rule covers every plugin package in ``app/package.json``,
+whatever its scope (``@capacitor``, ``@capacitor-community``, ``@aparajita``,
+``@capawesome``), and ``agents-contracts.test.ts`` reads that list. Bind the
+plugin by destructuring the awaited module, as in
+``const { SecureStorage } = await import('@aparajita/capacitor-secure-storage')``.
+Returning the plugin from an ``async`` function resolves a promise with the
+plugin proxy, and that promise never settles on iOS.
 
 Internationalization
 --------------------

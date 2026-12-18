@@ -461,9 +461,26 @@ describe('contract Never clauses a grep can decide', () => {
     );
   });
 
-  it('Native: Capacitor plugins are imported dynamically, never statically', () => {
-    // @capacitor/core holds Capacitor/registerPlugin themselves, not a plugin.
-    expect(offenders(/^import\s[^;]*?from\s+['"]@capacitor\/(?!core)/m)).toEqual([]);
+  // Every Capacitor plugin the app depends on, whatever its scope
+  // (@capacitor, @capacitor-community, @aparajita, @capawesome, ...), read
+  // from package.json so a new plugin is covered without a gate edit.
+  // @capacitor/core holds Capacitor/registerPlugin themselves, not a plugin.
+  const pluginSpecifier = (() => {
+    const pkg = JSON.parse(read(path.join(repoRoot, 'app/package.json'))) as {
+      dependencies: Record<string, string>;
+    };
+    const names = Object.keys(pkg.dependencies).filter(
+      (name) => /capacitor|capawesome/.test(name) && name !== '@capacitor/core',
+    );
+    return names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  })();
+
+  it('[A73] Native: Capacitor plugins are imported dynamically, never statically', () => {
+    expect(pluginSpecifier.split('|')).toContain('@aparajita/capacitor-secure-storage');
+    // A type-only import is erased and loads nothing at runtime.
+    expect(
+      offenders(new RegExp(String.raw`^import\s+(?!type\b)[^;]*?from\s+['"](?:${pluginSpecifier})['"/]`, 'm')),
+    ).toEqual([]);
   });
 
   it('Native: no promise resolves with a registerPlugin proxy', () => {
@@ -475,7 +492,7 @@ describe('contract Never clauses a grep can decide', () => {
     // Resolve with an object the plugin sits inside and destructure after the
     // await. Unit tests cannot see this - a mock plugin is a plain object,
     // which is not a thenable - so the shapes are caught here instead.
-    const plugin = String.raw`['"](?:@capacitor(?:-\w+)*\/(?!core)[^'"]+|[^'"]*\/plugins\/[^'"]+)['"]`;
+    const plugin = String.raw`['"](?:@capacitor(?:-\w+)*\/(?!core)[^'"]+|(?:${pluginSpecifier})[^'"]*|[^'"]*\/plugins\/[^'"]+)['"]`;
     const shapes = [
       // .then((m) => m.App), whether the import is inline or ref-cached.
       // A plugin export is capitalized, which keeps a data-shaped

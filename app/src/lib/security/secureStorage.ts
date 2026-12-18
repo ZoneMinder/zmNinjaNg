@@ -6,7 +6,9 @@
  * 
  * Implementation Details:
  * - Mobile (iOS/Android): Uses @aparajita/capacitor-secure-storage to access
- *   native hardware-backed storage (Keychain/Keystore).
+ *   native hardware-backed storage (Keychain/Keystore). The plugin is imported
+ *   inside each native branch (Native contract) and destructured after the
+ *   await: a promise resolved with the plugin proxy never settles.
  * - Web/Desktop: Uses AES-GCM encryption (via Web Crypto API) and stores
  *   the encrypted blob in localStorage.
  * 
@@ -20,7 +22,6 @@
  */
 
 import { Capacitor } from '@capacitor/core';
-import { SecureStorage } from '@aparajita/capacitor-secure-storage';
 import { Platform } from '../platform';
 import {
   encrypt,
@@ -86,6 +87,7 @@ export async function setSecureValue(key: string, value: string): Promise<void> 
       key,
       platform: Capacitor.getPlatform(),
     });
+    const { SecureStorage } = await import('@aparajita/capacitor-secure-storage');
     await SecureStorage.set(fullKey, value);
   } else {
     // Electron: prefer OS-backed safeStorage (key held by the OS keychain).
@@ -135,6 +137,7 @@ export async function getSecureValue(key: string): Promise<string | null> {
       platform: Capacitor.getPlatform(),
     });
     try {
+      const { SecureStorage } = await import('@aparajita/capacitor-secure-storage');
       const value = await SecureStorage.get(fullKey);
       // We only store strings, so cast DataType to string
       return value as string | null;
@@ -209,6 +212,7 @@ export async function removeSecureValue(key: string): Promise<void> {
       platform: Capacitor.getPlatform(),
     });
     try {
+      const { SecureStorage } = await import('@aparajita/capacitor-secure-storage');
       await SecureStorage.remove(fullKey);
     } catch {
       // Key might not exist, which is fine
@@ -230,6 +234,7 @@ export async function hasSecureValue(key: string): Promise<boolean> {
 
   if (isNativePlatform()) {
     try {
+      const { SecureStorage } = await import('@aparajita/capacitor-secure-storage');
       const value = await SecureStorage.get(fullKey);
       return value !== null && value !== undefined;
     } catch {
@@ -250,6 +255,7 @@ export async function clearSecureStorage(): Promise<void> {
     try {
       // SecureStorage.clear() removes ALL keys, not just ours with prefix
       // So we use keys() to get all keys and filter for our prefix
+      const { SecureStorage } = await import('@aparajita/capacitor-secure-storage');
       const allKeys = await SecureStorage.keys();
       const ourKeys = allKeys.filter((key) => key.startsWith(STORAGE_PREFIX));
 
