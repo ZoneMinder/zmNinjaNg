@@ -739,10 +739,6 @@ existing workflows instead of adding new ones.
    * - ``create-release.yml``
      - ``zmNinjaNg-*`` tag push
      - creates the GitHub release with a generated changelog
-   * - ``test.yml``
-     - release published
-     - runs the unit tests with coverage, and the web e2e tests, against the
-       released code
    * - ``deploy-pages.yml``
      - push to main touching ``site/**``
      - deploys the project site
