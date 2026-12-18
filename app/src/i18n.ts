@@ -5,6 +5,13 @@ import LanguageDetector from 'i18next-browser-languagedetector';
 // Translations are bundled rather than fetched; the map lives in locales/resources.ts
 import { LANGUAGE_RESOURCES } from './locales/resources';
 
+// Screen readers pick a voice from <html lang>. i18next emits this event on
+// init as well as on every change. The layout is not mirrored for Persian, so
+// `dir` stays ltr.
+i18n.on('languageChanged', (lng) => {
+  document.documentElement.lang = i18n.resolvedLanguage ?? lng;
+});
+
 i18n
   // detect user language
   // learn more: https://github.com/i18next/i18next-browser-languagedetector
