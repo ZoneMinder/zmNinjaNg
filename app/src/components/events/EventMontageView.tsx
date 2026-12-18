@@ -45,6 +45,8 @@ import { useDeleteSelectionStore, eventSelectionKey } from '../../stores/deleteS
 import { cn } from '../../lib/utils';
 import type { ScopedEventItem } from './EventListView';
 import { scopedEventKey } from '../../lib/event/scoped-event-key';
+import { ownEventFilters } from '../../hooks/useScopedEvents';
+import { eventPath } from '../../lib/navigation';
 
 interface EventMontageTileProps {
   event: Event;
@@ -142,7 +144,9 @@ const EventMontageTile = memo(function EventMontageTile({
 
   const openEvent = () => {
     markViewed(event.Id);
-    navigate(`/events/${event.Id}`, { state: { from: '/events', eventFilters } });
+    navigate(eventPath(event.Id, profileId), {
+      state: { from: '/events', eventFilters: ownEventFilters(eventFilters, ownerProfileId) },
+    });
   };
 
   return (

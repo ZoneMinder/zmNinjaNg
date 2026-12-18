@@ -25,6 +25,12 @@ vi.mock('sonner', () => ({
   toast: vi.fn(),
 }));
 
+const mockNavigate = vi.fn();
+vi.mock('react-router-dom', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router-dom')>()),
+  useNavigate: () => mockNavigate,
+}));
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, params?: Record<string, unknown>) =>
@@ -333,4 +339,26 @@ describe('useNotificationAllModeToasts (refs #337)', () => {
     expect(toast).toHaveBeenCalledTimes(1);
     expect(vi.mocked(toast).mock.calls[0][0]).toContain('notifications.all_mode_burst_summary');
   });
+
+  it('[A22] the single-event toast opens the event on its own server', async () => {
+    mockScope.mockReturnValue({
+      mode: 'all',
+      profile: null,
+      profiles: [{ id: PROFILE_A, name: 'Home' }, { id: PROFILE_B, name: 'Work' }],
+      settings: scopeSettings('live'),
+    });
+    useNotificationStore.getState().updateProfileSettings(PROFILE_B, { enabled: true, showToasts: true });
+    mockNavigate.mockClear();
+    renderIt();
+
+    act(() => {
+      useNotificationStore.getState().addEvent(PROFILE_B, makeEvent({ EventId: 77 }));
+    });
+    await flushBurst();
+
+    const options = vi.mocked(toast).mock.calls[0][1] as unknown as { action: { onClick: () => void } };
+    options.action.onClick();
+    expect(mockNavigate).toHaveBeenCalledWith('/all/events/profile-b/77');
+  });
 });
+

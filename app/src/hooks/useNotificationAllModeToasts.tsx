@@ -32,6 +32,7 @@ import { useProfileScope } from './useProfileScope';
 import { getEventCauseIcon } from '../lib/event/event-icons';
 import { playNotificationSound } from '../lib/event/notification-sound';
 import { log, LogLevel } from '../lib/logger';
+import { eventPath } from '../lib/navigation';
 
 interface BurstEntry {
   profileId: string;
@@ -67,7 +68,7 @@ export function useNotificationAllModeToasts(): void {
     if (collected.length === 0) return;
 
     if (collected.length === 1) {
-      const { event, profileName } = collected[0];
+      const { event, profileName, profileId } = collected[0];
       // ponytail: no thumbnail here (would need a fresh access token for
       // the OWNING profile, not the app's current one); ceiling: wire a
       // per-profile token lookup if this turns out to matter in practice.
@@ -93,7 +94,7 @@ export function useNotificationAllModeToasts(): void {
         {
           duration: 5000,
           action: event.EventId
-            ? { label: t('common.view'), onClick: () => navigate(`/events/${event.EventId}`) }
+            ? { label: t('common.view'), onClick: () => navigate(eventPath(event.EventId, profileId)) }
             : undefined,
         }
       );

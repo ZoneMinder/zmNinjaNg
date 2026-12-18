@@ -77,6 +77,21 @@ export function resolveOwnMonitorIds(monitorId: string | undefined, profileId: P
 }
 
 /**
+ * The event filters an opened event carries for prev/next, cut down to the
+ * owning profile's own bare monitor ids. Composite tokens sent to one server
+ * would become a bogus `MonitorId:profile-b:3` segment. A bare single-mode
+ * monitorId passes through unchanged.
+ */
+export function ownEventFilters(
+  eventFilters: EventFilters | undefined,
+  ownerProfileId: ProfileId | undefined,
+): EventFilters | undefined {
+  return eventFilters && ownerProfileId
+    ? { ...eventFilters, monitorId: resolveOwnMonitorIds(eventFilters.monitorId, ownerProfileId) }
+    : eventFilters;
+}
+
+/**
  * One profile's share of the id-shaped filters.
  *
  * `monitorId` and `eventIds` interact: a profile that owns NONE of the

@@ -1097,6 +1097,21 @@ weeks later straight into a transient event playback screen.
 **Used by:** ``services/pushNotifications.ts``,
 ``components/NotificationHandler.tsx``.
 
+The same file builds every route to one event or monitor.
+``eventPath(id, profileId?)`` and ``monitorPath(id, profileId?)`` return the
+``/all/events/:profileId/:id`` or ``/all/monitors/:profileId/:id`` deep route
+when given the owning profile, and the bare ``/events/:id`` or
+``/monitors/:id`` route otherwise. Pass the owning profile whenever an
+aggregate can be selected: EventDetail and MonitorDetail read their server
+from that route segment, and on a bare route they look up the aggregate,
+find no server and show the error state. ``agents-contracts.test.ts`` fails a
+hand-built ``/all/`` template outside this file and ``App.tsx``.
+
+An event opened from a list also carries the page's filters for prev/next.
+``ownEventFilters`` (``hooks/useScopedEvents.ts``) cuts the composite
+``profileId:monitorId`` tokens down to the owning profile's bare ids first,
+so the list and grid views hand EventDetail the same state.
+
 Kiosk PIN (``lib/kioskPin.ts``)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

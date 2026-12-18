@@ -328,4 +328,51 @@ describe('grid/list view parity (refs #494)', () => {
     expect(decodeURIComponent(screen.getByTestId('event-thumbnail').getAttribute('data-url') ?? '')).toContain('fid=snapshot');
     unmount(grid);
   });
+
+  it('[A22] opens the event on its own server with the same filter from both views while a group is selected', () => {
+    seedProfiles([makeProfile('home'), makeProfile('shed')], { current: 'home' });
+    const home = asProfileId('home');
+    const group = useProfileStore.getState().addVirtualProfile('Both', [home, asProfileId('shed')]);
+    useProfileStore.setState({ currentProfileId: group });
+    const eventFilters = { monitorId: 'home:1,shed:2' };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    const list = render(
+      <QueryClientProvider client={client}>
+        <EventCard
+          event={sharedEvent}
+          monitorName="Front Door"
+          profileId={home}
+          thumbnailUrls={['https://example.test/thumb.jpg']}
+          thumbnailWidth={160}
+          thumbnailHeight={120}
+          eventFilters={eventFilters}
+        />
+      </QueryClientProvider>
+    );
+    fireEvent.click(screen.getByTestId('event-card'));
+    unmount(list);
+
+    const grid = render(
+      <QueryClientProvider client={client}>
+        <EventMontageView
+          events={[{ Event: sharedEvent, profileId: home } as ScopedEventItem]}
+          monitors={[]}
+          gridCols={3}
+          showThumbnailLabels
+          portalUrl="https://zm.example.test"
+          batchSize={20}
+          onLoadMore={vi.fn()}
+          eventFilters={eventFilters}
+        />
+      </QueryClientProvider>
+    );
+    fireEvent.click(screen.getByTestId('event-montage-tile'));
+    unmount(grid);
+
+    expect(navigate).toHaveBeenCalledTimes(2);
+    expect(navigate.mock.calls[0][0]).toBe('/all/events/home/701');
+    expect(navigate.mock.calls[1]).toEqual(navigate.mock.calls[0]);
+  });
 });
+
