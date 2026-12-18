@@ -288,12 +288,34 @@ class SSLTrustURLProtocol: URLProtocol, URLSessionDelegate, URLSessionDataDelega
         }
         // Mark request as handled to prevent recursion
         URLProtocol.setProperty(true, forKey: SSLTrustURLProtocol.handledKey, in: mutableRequest)
+        // A protocol sees a POST body as a stream, which can be read only once.
+        // Read it into memory so a 307/308 redirect can send the body again;
+        // the redirected request otherwise carries a spent stream and hangs.
+        if mutableRequest.httpBody == nil, let stream = mutableRequest.httpBodyStream {
+            // Setting httpBody replaces the stream: the request holds one body.
+            mutableRequest.httpBody = SSLTrustURLProtocol.readAll(stream)
+        }
 
         let config = URLSessionConfiguration.default
         let newSession = URLSession(configuration: config, delegate: self, delegateQueue: nil)
         session = newSession
         dataTask = newSession.dataTask(with: mutableRequest as URLRequest)
         dataTask?.resume()
+    }
+
+    private static func readAll(_ stream: InputStream) -> Data {
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 16384)
+        stream.open()
+        defer { stream.close() }
+        // Read until end (0) or error (-1); hasBytesAvailable can be false
+        // right after open() on a stream that still holds data.
+        while true {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 { break }
+            data.append(buffer, count: count)
+        }
+        return data
     }
 
     override func stopLoading() {
