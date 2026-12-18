@@ -80,8 +80,14 @@ public class SSLTrustPlugin: CAPPlugin, CAPBridgedPlugin {
         }
 
         let config = URLSessionConfiguration.ephemeral
+        // Match Android's 10 s connect timeout so a silent server rejects in time.
+        config.timeoutIntervalForRequest = 10
         let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
-        let task = session.dataTask(with: url) { _, _, _ in
+        // A refused connection, DNS failure, timeout or plain http URL brings no
+        // TLS challenge, so the delegate never runs. Settle the call here too;
+        // finish() ignores this when the challenge already answered.
+        let task = session.dataTask(with: url) { _, _, error in
+            delegate.finish(.failure(error ?? NSError(domain: "SSLTrust", code: -3, userInfo: [NSLocalizedDescriptionKey: "No certificate presented"])))
             session.invalidateAndCancel()
         }
         task.resume()
@@ -125,10 +131,21 @@ struct CertFetchInfo {
 
 class CertFetchDelegate: NSObject, URLSessionDelegate {
     private let completion: (Result<CertFetchInfo, Error>) -> Void
+    private let lock = NSLock()
     private var completed = false
 
     init(completion: @escaping (Result<CertFetchInfo, Error>) -> Void) {
         self.completion = completion
+    }
+
+    /// Settle the plugin call exactly once. The challenge handler and the
+    /// data-task closure run on different queues and can both get here.
+    func finish(_ result: Result<CertFetchInfo, Error>) {
+        lock.lock()
+        let first = !completed
+        completed = true
+        lock.unlock()
+        if first { completion(result) }
     }
 
     func urlSession(
@@ -146,10 +163,7 @@ class CertFetchDelegate: NSObject, URLSessionDelegate {
         let certCount = SecTrustGetCertificateCount(serverTrust)
         guard certCount > 0 else {
             completionHandler(.cancelAuthenticationChallenge, nil)
-            if !completed {
-                completed = true
-                completion(.failure(NSError(domain: "SSLTrust", code: -1, userInfo: [NSLocalizedDescriptionKey: "No certificates"])))
-            }
+            finish(.failure(NSError(domain: "SSLTrust", code: -1, userInfo: [NSLocalizedDescriptionKey: "No certificates"])))
             return
         }
 
@@ -165,10 +179,7 @@ class CertFetchDelegate: NSObject, URLSessionDelegate {
 
         guard let leafCert = cert else {
             completionHandler(.cancelAuthenticationChallenge, nil)
-            if !completed {
-                completed = true
-                completion(.failure(NSError(domain: "SSLTrust", code: -2, userInfo: [NSLocalizedDescriptionKey: "Cannot extract certificate"])))
-            }
+            finish(.failure(NSError(domain: "SSLTrust", code: -2, userInfo: [NSLocalizedDescriptionKey: "Cannot extract certificate"])))
             return
         }
 
@@ -184,10 +195,7 @@ class CertFetchDelegate: NSObject, URLSessionDelegate {
 
         let info = CertFetchInfo(fingerprint: fingerprint, subject: subject, issuer: issuerStr, expiry: expiryStr)
 
-        if !completed {
-            completed = true
-            completion(.success(info))
-        }
+        finish(.success(info))
 
         // Accept the cert for this one-time fetch
         completionHandler(.useCredential, URLCredential(trust: serverTrust))

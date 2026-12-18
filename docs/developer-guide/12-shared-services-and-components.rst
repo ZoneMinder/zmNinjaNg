@@ -181,7 +181,11 @@ requests and do not touch the WebView; ``isEnabled()`` reports that state;
 ``setTrustedFingerprints({ entries })`` takes one host and fingerprint pair per
 host and installs the WebView SSL handler only when the list is non-empty;
 ``getServerCertFingerprint({ url })`` returns the leaf certificate's
-fingerprint, subject, issuer, and expiry.
+fingerprint, subject, issuer, and expiry. It rejects when no certificate
+arrives: a refused connection, a DNS failure, a 10 second timeout, or an
+``http`` URL. On iOS the TLS challenge handler and the request's completion
+can both try to settle the call, so ``CertFetchDelegate.finish`` lets only the
+first one through.
 
 On Android, ``onReceivedSslError`` proceeds for a host with no stored
 fingerprint. For a host with one, it extracts the certificate via
