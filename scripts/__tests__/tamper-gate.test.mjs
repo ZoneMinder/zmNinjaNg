@@ -59,7 +59,9 @@ test('[A70] an emptied gate test under app/src/tests or translation-keys is a fi
 test('[A70] skipIf, runIf, and fails count as skip markers', () => {
   const file = 'app/src/lib/__tests__/sum.test.ts';
   const body = "it('adds', () => { expect(sum(1, 2)).toBe(3); });\n";
-  for (const marker of ['describe.skipIf(true)', 'it.runIf(false)', 'it.fails']) {
+  // Name and arguments apart, so this file's own lines carry no marker.
+  for (const [name, args] of [['describe.skipIf', '(true)'], ['it.runIf', '(false)'], ['it.fails', '']]) {
+    const marker = `${name}${args}`;
     const after = `${marker}('adds', () => { expect(sum(1, 2)).toBe(3); });\n`;
     const { code, out } = runGate({ [file]: body }, { [file]: after });
     assert.equal(code, 1, `${marker}: ${out}`);
