@@ -16,6 +16,8 @@ import { useAuthSlice } from '../../stores/auth';
 import { getMonitors } from '../../api/monitors';
 import { getSession } from '../../services/sessions';
 import { queryKeys } from '../../lib/query/query-keys';
+import { resolveQueryError } from '../../lib/query/query-error';
+import { ErrorBanner } from '../ui/query-state';
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
@@ -152,8 +154,11 @@ export function HiddenMonitorsSection({
       )}
 
       {!isLoading && error && (
-        <div className="px-4 py-3 text-xs text-destructive" data-testid="hidden-monitors-error">
-          {t('settings.hidden_monitors.error')}
+        <div className="px-4 py-3" data-testid="hidden-monitors-error">
+          <ErrorBanner
+            className="p-3 text-xs"
+            message={resolveQueryError(error, t, { fallbackKey: 'settings.hidden_monitors.error' })}
+          />
         </div>
       )}
 

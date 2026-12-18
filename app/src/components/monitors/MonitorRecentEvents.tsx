@@ -6,8 +6,10 @@
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { ChevronDown, ChevronRight, RefreshCw, AlertCircle } from 'lucide-react';
+import { ChevronDown, ChevronRight, RefreshCw } from 'lucide-react';
 import { Button } from '../ui/button';
+import { ErrorBanner } from '../ui/query-state';
+import { resolveQueryError } from '../../lib/query/query-error';
 import { cn } from '../../lib/utils';
 import { CompactEventRow } from '../events/CompactEventRow';
 import { useMonitorRecentEvents } from '../../hooks/useMonitorRecentEvents';
@@ -35,7 +37,7 @@ export function MonitorRecentEvents({ monitor, profileId }: MonitorRecentEventsP
   const { profile: ownerProfile, settings } = useProfileById(profileId);
   const { token: accessToken, isFresh } = useFreshAccessToken(profileId);
   const monitorId = monitor.Id;
-  const { events, isLoading, isError, isFetching, hidden, count, toggleHidden, refetch } =
+  const { events, isLoading, isError, error, isFetching, hidden, count, toggleHidden, refetch } =
     useMonitorRecentEvents(monitorId, profileId);
   const markSeen = useMonitorSeenStore((s) => s.markSeen);
 
@@ -132,10 +134,7 @@ export function MonitorRecentEvents({ monitor, profileId }: MonitorRecentEventsP
               ))}
             </div>
           ) : isError ? (
-            <div className="flex items-center gap-2 text-xs text-destructive py-2">
-              <AlertCircle className="h-4 w-4" />
-              {t('common.error')}
-            </div>
+            <ErrorBanner className="p-2 text-xs" message={resolveQueryError(error, t)} />
           ) : events.length === 0 ? (
             <p className="text-xs text-muted-foreground py-3 text-center">
               {t('monitor_detail.no_recent_events')}

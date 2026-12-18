@@ -58,6 +58,7 @@ import { ScrollPad } from '../components/ui/scroll-pad';
 import { MoreBelowCue } from '../components/ui/more-below-cue';
 import { ZoomControls } from '../components/ui/zoom-controls';
 import { ErrorBanner, DetailPageSkeleton } from '../components/ui/query-state';
+import { resolveQueryError } from '../lib/query/query-error';
 import { useEventNavigation } from '../hooks/useEventNavigation';
 import { useServerUrls } from '../hooks/useServerUrls';
 import { cn } from '../lib/utils';
@@ -488,7 +489,10 @@ export default function EventDetail() {
   if (error || !event) {
     return (
       <div className="p-8">
-        <ErrorBanner icon={AlertTriangle} message={t('event_detail.load_error')} />
+        <ErrorBanner
+          icon={AlertTriangle}
+          message={error ? resolveQueryError(error, t, { fallbackKey: 'event_detail.load_error' }) : t('event_detail.load_error')}
+        />
         <Button onClick={goBack} className="mt-4">
           {t('common.go_back')}
         </Button>

@@ -23,6 +23,7 @@ export interface UseMonitorRecentEvents {
   events: EventData[];
   isLoading: boolean;
   isError: boolean;
+  error: unknown;
   isFetching: boolean;
   hidden: boolean;
   count: number;
@@ -44,7 +45,7 @@ export function useMonitorRecentEvents(monitorId: string, profileId?: ProfileId)
   const hiddenList = settings.monitorDetailRecentEventsHidden;
   const hidden = isMonitorRecentEventsHidden(hiddenList, monitorId);
 
-  const { data, isLoading, isError, isFetching, refetch } = useQuery({
+  const { data, isLoading, isError, error, isFetching, refetch } = useQuery({
     queryKey: queryKeys.monitorRecentEvents(effectiveProfileId, monitorId, count),
     queryFn: () => {
       const session = profileId ? getSession(profileId) : getCurrentSession();
@@ -67,6 +68,7 @@ export function useMonitorRecentEvents(monitorId: string, profileId?: ProfileId)
     events,
     isLoading,
     isError,
+    error,
     isFetching,
     hidden,
     count,

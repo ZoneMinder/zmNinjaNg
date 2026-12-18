@@ -647,6 +647,19 @@ describe('EventDetail All-mode deep route (refs #337)', () => {
 
     expect(screen.getByText('event_detail.load_error')).toBeTruthy();
   });
+
+  it.each([
+    [{ status: 401 }, 'common.auth_required'],
+    [{ host: 'zm.local' }, 'common.cannot_reach_host'],
+  ])('[A51] explains a failed load through the shared error path (%o)', (fields, text) => {
+    h.routeParams = { profileId: 'profile-b', eventId: '101' };
+    const error = Object.assign(new Error('Request failed'), fields);
+    useQueryMock.mockImplementation(() => ({ data: null, isLoading: false, error }));
+
+    render(<EventDetail />);
+
+    expect(screen.getByRole('alert').textContent).toBe(text);
+  });
 });
 
 // The around-this-event trigger, a compact labelled button on the caption
