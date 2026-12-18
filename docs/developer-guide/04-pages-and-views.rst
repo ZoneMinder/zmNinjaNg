@@ -946,6 +946,13 @@ outright under ``prefers-reduced-motion``: the CSS transitions through the
 global rule in ``index.css``, and the view transition because
 ``runViewTransition`` checks the media query before starting one.
 
+The global rule does not reach scripted scrolling: a ``behavior: 'smooth'``
+passed to ``scrollBy`` or ``scrollIntoView`` wins over the CSS. Pass
+``scrollBehavior()`` from ``lib/view-transition.ts`` instead, which gives
+``'auto'`` under reduced motion. The scroll pad, the more-below cue and the
+event replay grid do, and the timeline's ``animateToRange`` jumps straight
+to the new range.
+
 Each visible entry renders a ``MontageMonitor``, the tile Montage documents
 above, so mounting one mints a ZMS connection key and unmounting it sends
 CMD_QUIT. A reducer that let a monitor flicker in and out of the list would

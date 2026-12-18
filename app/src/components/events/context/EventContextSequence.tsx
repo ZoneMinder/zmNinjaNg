@@ -52,6 +52,7 @@ import { buildReplayRuns, buildRowThumbnail, currentRunIndex, balancedAroundAnch
 import { EVENT_CONTEXT, STORAGE_KEYS } from '../../../lib/zmninja-ng-constants';
 import { DEFAULT_HOVER_PREVIEW_PLAYBACK_RATE } from '../../../stores/settings';
 import { cn } from '../../../lib/utils';
+import { scrollBehavior } from '../../../lib/view-transition';
 import type { EventAroundRow } from '../../../hooks/useEventsAround';
 import type { ProfileId } from '../../../api/types';
 import { eventPath } from '../../../lib/navigation';
@@ -200,7 +201,7 @@ export function EventContextSequence({ open, onOpenChange, rows, profileId, moni
   const scrollToTile = (eventId: string, block: ScrollLogicalPosition) =>
     gridRef.current
       ?.querySelector(`[data-testid="event-context-sequence-tile-${eventId}"]`)
-      ?.scrollIntoView?.({ block, behavior: 'smooth' });
+      ?.scrollIntoView?.({ block, behavior: scrollBehavior() });
   const rowCount = Math.ceil(tiles.length / grid);
   const { colWeights, rowWeights, handleProps, reset: resetTileSizes } = useGridTrackResize(gridRef, grid, rowCount);
   const rowWeightSum = rowWeights.reduce((a, b) => a + b, 0);

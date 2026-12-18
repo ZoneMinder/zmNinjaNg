@@ -16,6 +16,7 @@ import { ChevronDown } from 'lucide-react';
 import { Button } from './button';
 import { findScrollParent } from '../../lib/scroll-parent';
 import { SCROLL_PAD } from '../../lib/zmninja-ng-constants';
+import { scrollBehavior } from '../../lib/view-transition';
 import { useCurrentProfile } from '../../hooks/useCurrentProfile';
 
 interface MoreBelowCueProps {
@@ -65,7 +66,7 @@ export function MoreBelowCue({ targetRef }: MoreBelowCueProps) {
       className="fixed right-3 bottom-[calc(0.75rem+var(--sai-bottom,env(safe-area-inset-bottom)))] z-30 h-9 w-9 rounded-full bg-background/85 shadow-lg backdrop-blur-sm animate-nudge-down"
       onClick={() => {
         const target = findScrollParent(targetRef.current);
-        target?.scrollBy({ top: target.clientHeight * SCROLL_PAD.stepFraction, behavior: 'smooth' });
+        target?.scrollBy({ top: target.clientHeight * SCROLL_PAD.stepFraction, behavior: scrollBehavior() });
       }}
       title={label}
       aria-label={label}

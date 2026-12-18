@@ -61,6 +61,18 @@ describe('MoreBelowCue', () => {
     });
   });
 
+  it('[A44] jumps instead of gliding when reduced motion is preferred', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    setup(2000);
+    await userEvent.click(screen.getByTestId('more-below-cue'));
+    expect(scroller.scrollBy).toHaveBeenCalledWith({ top: CLIENT_HEIGHT * SCROLL_PAD.stepFraction, behavior: 'auto' });
+    vi.unstubAllGlobals();
+  });
+
   it('goes away once the page scrolls', () => {
     setup(2000);
     expect(screen.queryByTestId('more-below-cue')).not.toBeNull();

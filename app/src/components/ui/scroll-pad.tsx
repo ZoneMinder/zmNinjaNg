@@ -13,6 +13,7 @@
 
 import type { RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import { scrollBehavior } from '../../lib/view-transition';
 import { ChevronDown, ChevronUp, ChevronsDown, ChevronsUp } from 'lucide-react';
 import { Button } from './button';
 import { SCROLL_PAD } from '../../lib/zmninja-ng-constants';
@@ -43,14 +44,14 @@ export function ScrollPad({ targetRef }: ScrollPadProps) {
     if (!target) return;
     target.scrollBy({
       top: direction * target.clientHeight * SCROLL_PAD.stepFraction,
-      behavior: 'smooth',
+      behavior: scrollBehavior(),
     });
   };
 
   const scrollToEnd = (direction: 1 | -1) => {
     const target = findScrollParent(targetRef.current);
     if (!target) return;
-    target.scrollTo({ top: direction > 0 ? target.scrollHeight : 0, behavior: 'smooth' });
+    target.scrollTo({ top: direction > 0 ? target.scrollHeight : 0, behavior: scrollBehavior() });
   };
 
   // Fixed, not absolute: the page root is as tall as the grid, so an

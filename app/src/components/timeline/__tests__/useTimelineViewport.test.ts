@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useTimelineViewport } from '../useTimelineViewport';
 
@@ -17,6 +17,26 @@ describe('useTimelineViewport', () => {
     expect(result.current.startMs).toBe(defaultStart);
     expect(result.current.endMs).toBe(defaultEnd);
     expect(result.current.durationMs).toBe(defaultEnd - defaultStart);
+  });
+
+  // The range glided over 300ms in requestAnimationFrame with no check for
+  // the reduced-motion setting (refs #643 P8-10).
+  it('[A44] jumps to the target range when reduced motion is preferred', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const raf = vi.fn();
+    vi.stubGlobal('requestAnimationFrame', raf);
+    const { result } = renderHook(() =>
+      useTimelineViewport({ startMs: defaultStart, endMs: defaultEnd }),
+    );
+    act(() => result.current.animateToRange(defaultStart - DAY, defaultEnd - DAY));
+    expect(result.current.startMs).toBe(defaultStart - DAY);
+    expect(result.current.endMs).toBe(defaultEnd - DAY);
+    expect(raf).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   describe('pan', () => {

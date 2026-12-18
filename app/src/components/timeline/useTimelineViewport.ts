@@ -6,6 +6,7 @@
  */
 
 import { useState, useCallback, useRef } from 'react';
+import { prefersReducedMotion } from '../../lib/view-transition';
 
 const ONE_MINUTE = 60_000;
 const NINETY_DAYS = 90 * 86_400_000;
@@ -96,6 +97,10 @@ export function useTimelineViewport({
   const animateToRange = useCallback(
     (targetStart: number, targetEnd: number) => {
       cancelAnimationFrame(animFrameRef.current);
+      if (prefersReducedMotion()) {
+        setRangeState({ startMs: targetStart, endMs: targetEnd });
+        return;
+      }
       const duration = 300; // ms
       const startTime = performance.now();
 

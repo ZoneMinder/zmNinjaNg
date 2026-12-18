@@ -197,6 +197,23 @@ describe('EventContextSequence', () => {
     delete (Element.prototype as Partial<Element>).scrollIntoView;
   });
 
+  it('[A44] scrolls a starting tile into view without animation when reduced motion is preferred', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const behaviors: Array<ScrollBehavior | undefined> = [];
+    Element.prototype.scrollIntoView = function (options?: boolean | ScrollIntoViewOptions) {
+      behaviors.push(typeof options === 'object' ? options.behavior : undefined);
+    };
+    renderGrid();
+    act(() => vi.advanceTimersByTime(0));
+    expect(behaviors).toEqual(['auto']);
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+    vi.unstubAllGlobals();
+  });
+
   it('holds playback on return and flashes the tile the user came back from', () => {
     // Opening a tile marks it viewed; back remounts the dialog with it.
     useReturnHighlightStore.getState().markViewed('b');
