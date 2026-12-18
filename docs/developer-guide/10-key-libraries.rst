@@ -164,9 +164,9 @@ with the queries reading it (the Server queries contract in ``AGENTS.project.md`
 The Events page's endless list is an exception. It does not use
 ``useInfiniteQuery``: ``hooks/useEventPagination.ts`` keeps a growing result
 count in ``useState`` (mirrored into a store so it survives remounts) and
-``pages/Events.tsx`` re-runs a plain ``useQuery`` with
-``placeholderData: keepPreviousData``, so the visible rows do not blank out
-while the larger page is in flight.
+``hooks/useScopedEvents.ts`` re-runs one plain query per profile, each with a
+``placeholderData`` that returns that profile's previous page, so the visible
+rows do not blank out while the larger page is in flight.
 
 ``staleTime`` and ``refetchInterval`` are the two options that get configured
 most. Never hardcode the interval: read it from ``useBandwidthSettings()`` so

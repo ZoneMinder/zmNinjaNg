@@ -248,10 +248,11 @@ collide on the server and never leak a zombie process when they go away.
        Note over Tile,ZM: on img error: backoff, CMD_QUIT old key, mint new key
        Tile->>ZM: CMD_QUIT on unmount or profile switch
 
-#. **The page fetches its monitors.** ``pages/Montage.tsx`` runs a
-   profile-scoped, bandwidth-throttled ``useQuery`` keyed by
-   ``queryKeys.monitors(currentProfile?.id)`` for the list and live status the
-   grid renders. A React Query cache entry belongs to a key, not to a component,
+#. **The page fetches its monitors.** ``pages/Montage.tsx`` calls
+   ``useScopedMonitors``, which runs one bandwidth-throttled query per profile
+   in scope, keyed by ``queryKeys.monitors(p.id)``, for the list and live status
+   the grid renders. None of them waits on ``isAuthenticated``; the API client
+   logs in by itself when a request finds no token. A React Query cache entry belongs to a key, not to a component,
    so the app-wide ``staleTime`` that ``App.tsx`` sets on the ``queryClient``
    (``DEFAULT_QUERY_STALE_TIME_MS``, 15000 ms) keeps the last good response
    serving that key for 15 seconds and a remount during a network blip re-uses
@@ -261,7 +262,8 @@ collide on the server and never leak a zombie process when they go away.
    · → :doc:`04-pages-and-views`
 
 #. **Do not render until the filter is ready.** The page holds rendering behind
-   ``isLoading || !isFilterReady``. Mounting a tile starts a stream, so flashing the full monitor set for even one frame before
+   ``stillWaiting`` (still loading and no profile has failed) and, in single
+   mode, ``!isFilterReady``. Mounting a tile starts a stream, so flashing the full monitor set for even one frame before
    the group/hidden filter narrows it would briefly open *every* stream at once.
    `source <https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/src/pages/Montage.tsx>`__
    · → :doc:`04-pages-and-views`
@@ -627,14 +629,17 @@ MJPEG player.
 #. **Run the events query.** ``pages/Events.tsx`` calls ``useScopedEvents``,
    which runs one query per profile in scope and combines them, keeping the
    previous page visible during pagination
-   (``placeholderData: keepPreviousData``). As with the monitor list it is not
+   (each query's ``placeholderData`` returns its previous page). As with the monitor list it is not
    gated on auth, for the same reason and with the same warning in the hook.
-   Its error wall is guarded by ``error && !eventsData``: once a page of
-   events is cached, a failed background refetch leaves the stale list on screen
-   rather than replacing it. Only a cold start with nothing cached renders
-   ``ErrorBanner`` with ``resolveQueryError(error, t)``, which folds a 401 into
-   the localized ``common.auth_required`` message instead of leaking the raw
-   error text. ``pages/Montage.tsx`` and ``pages/Monitors.tsx`` guard the same way.
+   A failed profile comes back as one entry in ``profileErrors``, and the page
+   branches on ``profileErrors.length``. ``visibleErrors`` keeps only the
+   profiles with no events on screen: once a page of events is cached, a failed
+   background refetch leaves the stale list there rather than replacing it.
+   Each strip renders ``ErrorBanner`` with ``resolveQueryError``, which folds a
+   401 into the localized ``common.auth_required`` message instead of leaking
+   the raw error text, and ``allFailed`` tells "every server failed" apart from
+   "no events match". ``pages/Montage.tsx`` and ``pages/Monitors.tsx`` guard the
+   same way.
    `source <https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/src/pages/Events.tsx>`__
    · → :doc:`07-api-and-data-fetching`
 

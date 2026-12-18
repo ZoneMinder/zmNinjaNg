@@ -692,15 +692,20 @@ refresh. Tapping a card opens ``MonitorDetail``.
 .. code:: tsx
 
    // src/pages/Monitors.tsx, trimmed
-   const { data, isLoading, error, refetch } = useQuery({
-     queryKey: queryKeys.monitors(currentProfile?.id),
-     queryFn: () => getMonitors(),
-     enabled: !!currentProfile && isAuthenticated,
-     refetchInterval: bandwidth.monitorStatusInterval,
-   });
+   const { monitors: scopedMonitors, errors: profileErrors, isLoading: scopedLoading, refetchProfile } =
+     useScopedMonitors();
 
    const monitorIds = useMemo(() => allMonitors.map(({ Monitor }) => Monitor.Id), [allMonitors]);
    const { counts: newEventCounts, newest: newestEventAt } = useMonitorNewEvents(monitorIds);
+
+``useScopedMonitors`` (``src/hooks/useScopedMonitors.ts``) runs one
+monitor-list query per profile in scope: one in single mode, every enabled
+profile in a group. Each query calls
+``getMonitors(getSession(p.id).client, p.id)``, and none waits on
+``isAuthenticated``. The API client logs in by itself when a request finds no
+token, so a gate there only kept a profile nobody had opened yet out of the
+group with no data and no error. A failed profile becomes one entry in
+``errors`` while the others keep rendering.
 
 ``useMonitorNewEvents`` runs one count query per monitor and seeds an unseen
 monitor from its first response so a fresh install shows no backlog. The badge
@@ -718,30 +723,32 @@ The render path has two gates:
 
 .. code:: tsx
 
-   if (isLoading || !isFilterReady) {
+   const stillWaiting = scopedLoading && profileErrors.length === 0;
+   if (stillWaiting || (!isAllMode && !isFilterReady)) {
      return /* skeleton */;
    }
 
-   if (error && !data) {
-     return (
-       <div className="p-8">
-         <h1 className="text-lg font-bold tracking-tight">{t('monitors.title')}</h1>
-         <ErrorBanner
-           message={resolveQueryError(error, t, { fallbackKey: 'monitors.failed_to_load' })}
-         />
-       </div>
-     );
-   }
+   const allFailed =
+     profileErrors.length > 0 && profileErrors.length === totalScopeProfiles && renderItems.length === 0;
+   const visibleErrors = profileErrors.filter(
+     (err) => (monitorCountByProfile.get(err.profileId) ?? 0) === 0,
+   );
 
-The first gate waits on ``isFilterReady`` from ``useGroupFilter()`` as well as
-the query. A mounted ``MonitorCard`` starts its stream, so rendering every
+The first gate waits for the lists and, in single mode, for ``isFilterReady``
+from ``useGroupFilter()``. ``scopedLoading`` stays true until some profile has
+data, so on a total outage it never clears; checking
+``profileErrors.length`` lets a failed scope fall through instead of showing a
+skeleton forever. A mounted ``MonitorCard`` starts its stream, so rendering every
 monitor for a single frame before the group filter narrows the list would
 open every camera's stream and then immediately close most of them.
 
-The second gate only walls off a cold start. A background refetch that fails
-while cached monitors are on screen falls through to the normal view, where
+The second gate replaces the old ``error && !data`` wall with one error strip
+per profile that produced no monitors. A background refetch that fails
+while cached monitors are on screen shows no strip, and
 ``AppLayout``'s ``OfflineBanner`` explains the state without throwing the
-user's cameras away. ``resolveQueryError`` folds a 401 into the localized
+user's cameras away. ``allFailed`` tells "every server failed" apart from "no
+cameras configured". Each strip renders an ``ErrorBanner``, and
+``resolveQueryError`` folds a 401 into the localized
 auth prompt and everything else into the fallback key; ``ErrorBanner`` renders
 it. Never render ``error.message`` directly.
 
@@ -780,22 +787,27 @@ Three queries, each gated on what it needs:
    const { id } = useParams<{ id: string }>();
 
    const { data: monitor, isLoading, error } = useQuery({
-     queryKey: queryKeys.monitor(currentProfile?.id, id),
-     queryFn: () => getMonitor(id!),
-     enabled: !!id,
+     queryKey: queryKeys.monitor(ownerProfile?.id, id),
+     queryFn: () => getMonitor(resolveClient(routeProfileId), id!),
+     enabled: dataEnabled,
    });
 
    const { data: controlData } = useQuery({
-     queryKey: queryKeys.control(currentProfile?.id, monitor?.Monitor.ControlId),
-     queryFn: () => getControl(monitor!.Monitor.ControlId!),
-     enabled: !!monitor?.Monitor.ControlId && monitor.Monitor.Controllable === '1',
+     queryKey: queryKeys.control(ownerProfile?.id, monitor?.Monitor.ControlId),
+     queryFn: () => getControl(resolveClient(routeProfileId), monitor!.Monitor.ControlId!),
+     enabled: dataEnabled && !!monitor?.Monitor.ControlId && monitor.Monitor.Controllable === '1',
    });
 
    const { data: zones = [] } = useQuery({
-     queryKey: queryKeys.zones(currentProfile?.id, id),
-     queryFn: () => getZones(id!),
-     enabled: !!id && showZones,
+     queryKey: queryKeys.zones(ownerProfile?.id, id),
+     queryFn: () => getZones(resolveClient(routeProfileId), id!),
+     enabled: dataEnabled && showZones,
    });
+
+``routeProfileId`` comes from the route, so the page asks the monitor's own
+server even when a group is selected. ``resolveClient`` returns that
+profile's ``getSession(...).client``, and ``dataEnabled`` is
+``!!id && !!ownerProfile``.
 
 ``enabled: false`` keeps a query from running at all, which is how the
 control query avoids asking ZoneMinder about PTZ for a camera that has none,
@@ -1079,20 +1091,27 @@ Load More button.
      persistKey: paginationKey,
    });
 
-   const { data: eventsData, isLoading, isFetching, error, refetch } = useQuery({
-     queryKey: queryKeys.eventsList(
-       currentProfile?.id, filters, eventLimit, effectiveMonitorId,
-       isGroupFilterActive, eventIdFilter, tagIdFilter,
-     ),
-     queryFn: () => getEvents({ /* ...filters, limit: eventLimit */ }),
-     enabled: !!currentProfile && isAuthenticated,
-     placeholderData: keepPreviousData,
-   });
+   const { events: scopedEvents, errors: profileErrors, isLoading, isFetching, refetchAll } =
+     useScopedEvents({
+       filters,
+       limit: eventLimit,
+       monitorId: effectiveMonitorId,
+       isGroupFilterActive,
+       favoritesOnly,
+       tagIdsByProfile,
+     });
 
-This is a plain ``useQuery``, not ``useInfiniteQuery``. Pagination is a
+``useScopedEvents`` (``src/hooks/useScopedEvents.ts``) runs one
+``getEvents(getSession(p.id).client, p.id, { ...filters, limit })`` query per
+profile in scope and merges the pages by time. Like the monitor list, it has
+no ``isAuthenticated`` gate, and a failed profile becomes one entry in
+``profileErrors``. The page branches on ``profileErrors.length`` rather than
+on one query's ``error``.
+
+These are plain queries, not ``useInfiniteQuery``. Pagination is a
 growing ``limit``: Load More adds ``batchSize`` to ``eventLimit``, which
-changes the query key, which fetches a longer list from the top.
-``placeholderData: keepPreviousData`` keeps the old list on screen while the
+changes the query key, which fetches a longer list from the top. Each query's
+``placeholderData`` keeps that profile's previous page on screen while the
 longer one is in flight, so the page does not blank out and scroll to the top
 between pages.
 

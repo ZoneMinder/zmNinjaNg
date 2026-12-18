@@ -357,11 +357,15 @@ which is not a static edge.
    setPushServiceStoreGates({
      notifications: {
        getCurrentProfileId: () => useNotificationStore.getState().currentProfileId,
-       isConnected: () => useNotificationStore.getState().isConnected,
+       isConnected: (profileId) => {
+         const { currentProfileId, connections } = useNotificationStore.getState();
+         const target = profileId ?? currentProfileId;
+         return !!target && connections[target] === 'connected';
+       },
        // ...
      },
      auth: {
-       getAccessToken: () => useAuthStore.getState().accessToken,
+       getAccessToken: () => getAuthSlice(useProfileStore.getState().currentProfileId).accessToken,
      },
    });
 

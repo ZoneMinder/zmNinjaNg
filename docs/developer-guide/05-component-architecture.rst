@@ -1067,11 +1067,20 @@ list issues no requests and no background refreshes:
 .. code:: tsx
 
    const { data, isLoading, isError, isFetching, refetch } = useQuery({
-     queryKey: queryKeys.monitorRecentEvents(currentProfile?.id, monitorId, count),
-     queryFn: () => getEvents({ monitorId, limit: count, sort: 'StartDateTime', direction: 'desc' }),
-     enabled: !!currentProfile && isAuthenticated && !hidden,
+     queryKey: queryKeys.monitorRecentEvents(effectiveProfileId, monitorId, count),
+     queryFn: () => {
+       const session = profileId ? getSession(profileId) : getCurrentSession();
+       return getEvents(session.client, session.profileId, {
+         monitorId, limit: count, sort: 'StartDateTime', direction: 'desc',
+       });
+     },
+     enabled: !!effectiveProfileId && isAuthenticated && !hidden,
      refetchInterval: hidden ? false : bandwidth.monitorRecentEventsInterval,
    });
+
+``profileId`` is the monitor's own profile when the page knows it, so in a
+group the list comes from that monitor's server. ``isAuthenticated`` here is
+that profile's, read with ``useAuthSlice``.
 
 ``sort: 'StartDateTime', direction: 'desc'`` puts the newest first regardless of
 the server's default sort. ``count`` is
@@ -1295,7 +1304,8 @@ app reads:
 
    const { data } = useQuery({
      queryKey: queryKeys.monitorsAllIncludingExcluded(currentProfile?.id),
-     queryFn: () => getMonitors({ includeExcluded: true }),
+     queryFn: () =>
+       getMonitors(getSession(currentProfile!.id).client, currentProfile!.id, { includeExcluded: true }),
      enabled: !!currentProfile && isAuthenticated,
    });
 

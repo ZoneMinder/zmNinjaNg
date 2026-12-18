@@ -292,6 +292,9 @@ describe('developer docs cite symbols, not line numbers', () => {
       resetApiClient: 'resetAuthGates, or drop the session from the registry',
       registerApiClientResetHook: 'resetAuthGates',
       applySSLTrustSetting: 'applyTrustedCertificates(candidate?: TrustCandidate)',
+      // [A59] Only Ondemand monitors get frames=1 snapshots (useMonitorStream).
+      ZM_DECODING_ALWAYS: 'ZM_DECODING_ONDEMAND: only Ondemand monitors get frames=1 snapshots',
+      eventsData: 'useScopedEvents, whose pages branch on profileErrors.length',
     };
 
     // A name that comes back for real must update this list, not sit here
@@ -315,6 +318,44 @@ describe('developer docs cite symbols, not line numbers', () => {
         });
     }
     expect(offenders, `developer guide teaches symbols that do not exist:\n${offenders.join('\n')}`).toEqual([]);
+  });
+
+  it('[A59] no rst code sample uses a call shape from before per-profile sessions', () => {
+    // Samples called getMonitors() and read state.accessToken off useAuthStore
+    // long after every API function took the client first and the auth store
+    // moved to per-profile slices. A copied sample did not compile.
+    const clientFirst = new Set<string>();
+    for (const f of fs.readdirSync(path.join(appSrc, 'api')).filter((n) => n.endsWith('.ts'))) {
+      const text = read(path.join(appSrc, 'api', f));
+      for (const m of text.matchAll(/export (?:async )?function (\w+)\s*(?:<[^>]*>)?\(\s*\w+\s*:\s*ApiClient\b/g)) {
+        clientFirst.add(m[1]);
+      }
+    }
+    expect(clientFirst.has('getMonitors'), 'the API scan found no client-first functions').toBe(true);
+    const call = new RegExp(`(?<![\\w.])(${[...clientFirst].join('|')})\\(([^)]*)`, 'g');
+    const flatAuth = /useAuthStore\(\(?\s*(\w+)\s*\)?\s*=>\s*\1\.(accessToken|refreshToken|isAuthenticated|accessTokenExpires)\b/;
+
+    const offenders: string[] = [];
+    const guideDir = path.join(repoRoot, 'docs/developer-guide');
+    for (const file of fs.readdirSync(guideDir).filter((f) => f.endsWith('.rst'))) {
+      let inCode = false;
+      fs.readFileSync(path.join(guideDir, file), 'utf8')
+        .split('\n')
+        .forEach((line, i) => {
+          if (/^\s*\.\. code(-block)?::/.test(line)) return void (inCode = true);
+          if (inCode && line.trim() && !/^\s/.test(line)) inCode = false;
+          if (!inCode) return;
+          const code = line.replace(/\/\/.*$/, '').replace(/\s#\s.*$/, '');
+          if (flatAuth.test(code)) offenders.push(`${file}:${i + 1} flat auth state: ${line.trim()}`);
+          for (const m of code.matchAll(call)) {
+            if (/function\s+$/.test(code.slice(0, m.index))) continue;
+            const first = m[2].split(',')[0].trim();
+            if (/\bclient\b|(getSession|getCurrentSession|resolveClient)\(/.test(first)) continue;
+            offenders.push(`${file}:${i + 1} ${m[1]} without the client first: ${line.trim()}`);
+          }
+        });
+    }
+    expect(offenders, `old call shapes in the developer guide:\n${offenders.join('\n')}`).toEqual([]);
   });
 
   it('no source link pins a line number', () => {

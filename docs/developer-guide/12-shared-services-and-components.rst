@@ -1243,7 +1243,7 @@ free of store imports.
 Token freshness
 ~~~~~~~~~~~~~~~
 
-``useFreshAccessToken`` and ``useAuthStore.getState().getFreshAccessToken()``
+``useFreshAccessToken(profileId)`` and ``useAuthStore.getState().getFreshAccessToken(profileId)``
 gate any URL that the browser or native runtime loads directly with a token
 embedded in it. :doc:`07-api-and-data-fetching` covers the leeway window and
 the refresh-then-relogin fallthrough.
