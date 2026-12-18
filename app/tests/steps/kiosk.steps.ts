@@ -123,14 +123,14 @@ Then('the page should not have changed', async ({ page }) => {
 });
 
 Then('the kiosk overlay should cover the full viewport', async ({ page }) => {
+  // Kiosk mode is on by now, so the overlay must be there ([A65]).
   const overlay = page.getByTestId('kiosk-overlay');
-  if (await overlay.isVisible({ timeout: 2000 }).catch(() => false)) {
-    const box = await overlay.boundingBox();
-    const viewport = page.viewportSize();
-    if (box && viewport) {
-      // Overlay should cover at least 95% of the viewport
-      expect(box.width).toBeGreaterThanOrEqual(viewport.width * 0.95);
-      expect(box.height).toBeGreaterThanOrEqual(viewport.height * 0.95);
-    }
-  }
+  await expect(overlay).toBeVisible({ timeout: testConfig.timeouts.element });
+  const box = await overlay.boundingBox();
+  const viewport = page.viewportSize();
+  expect(box).not.toBeNull();
+  expect(viewport).not.toBeNull();
+  // Overlay should cover at least 95% of the viewport
+  expect(box!.width).toBeGreaterThanOrEqual(viewport!.width * 0.95);
+  expect(box!.height).toBeGreaterThanOrEqual(viewport!.height * 0.95);
 });

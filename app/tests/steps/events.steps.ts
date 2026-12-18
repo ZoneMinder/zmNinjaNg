@@ -1,7 +1,7 @@
 import { createBdd } from 'playwright-bdd';
 import { expect, type Page } from '@playwright/test';
 import { testConfig } from '../helpers/config';
-import { getEventCount } from '../helpers/zm-api';
+import { eventHasVideo, getEventCount, getTagCount, getVideoedEventCount } from '../helpers/zm-api';
 import { log } from '../../src/lib/logger';
 
 const { When, Then } = createBdd();
@@ -665,13 +665,15 @@ When('I toggle the archived-only filter', async ({ page }) => {
 
 When('I select the first available tag if tags exist', async ({ page }) => {
   tagFilterApplied = false;
-  // Concrete tag options are data-testid="tag-option-<id>" (the "all" option is
-  // tag-option-all). Skip when the server has no tags configured.
-  const tagOption = page.locator('[data-testid^="tag-option-"]:not([data-testid="tag-option-all"])').first();
-  if (!(await tagOption.isVisible({ timeout: testConfig.timeouts.element }).catch(() => false))) {
-    log.info('E2E: Skipping tag filter - no tags available', { component: 'e2e' });
+  // Whether tags exist is a server fact ([A65]); when they do, the filter has
+  // to offer one. Concrete tag options are data-testid="tag-option-<id>" (the
+  // "all" option is tag-option-all).
+  if ((await getTagCount()) === 0) {
+    log.info('E2E: Skipping tag filter - server has no tags', { component: 'e2e' });
     return;
   }
+  const tagOption = page.locator('[data-testid^="tag-option-"]:not([data-testid="tag-option-all"])').first();
+  await expect(tagOption).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
   await tagOption.click();
   tagFilterApplied = true;
   await page.waitForTimeout(300);
@@ -849,29 +851,34 @@ Then('I should see event detail elements if on detail page', async ({ page }) =>
 When('I click the download video button if video exists', async ({ page }) => {
   downloadClicked = false;
   const downloadButton = page.getByTestId('download-video-button');
-  // Visibility is the genuinely conditional part (no video on this event);
-  // once visible, addTask() runs synchronously on click, so the follow-up
-  // "Then" step's poll for the drawer replaces the need for a blind sleep here.
-  const isVisible = await downloadButton.isVisible({ timeout: testConfig.timeouts.element }).catch(() => false);
-  if (isVisible) {
-    await downloadButton.click();
-    downloadClicked = true;
-  } else {
-    log.info('E2E: Skipping download click - button not visible (no video)', { component: 'e2e' });
+  // Whether this event has a video is read from the API ([A65]), not from the
+  // button under test. addTask() runs synchronously on click, so the "Then"
+  // step's poll for the drawer replaces the need for a sleep here.
+  const eventId = page.url().match(/events\/(\d+)/)?.[1];
+  if (!eventId || !(await eventHasVideo(eventId))) {
+    log.info('E2E: Skipping download click - no event open or it has no video', { component: 'e2e', eventId });
+    return;
   }
+  await expect(downloadButton).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+  await downloadButton.click();
+  downloadClicked = true;
 });
 
 When('I download snapshot from first event in montage', async ({ page }) => {
   downloadClicked = false;
-  const downloadButton = page.getByTestId('event-download-button').first();
-  const isVisible = await downloadButton.isVisible({ timeout: testConfig.timeouts.element }).catch(() => false);
-  if (isVisible) {
-    await downloadButton.hover();
-    await downloadButton.click();
-    downloadClicked = true;
-  } else {
-    log.info('E2E: Skipping snapshot download - button not visible', { component: 'e2e' });
+  // EventDownloadButton renders for events with Videoed=1; the API says
+  // whether any exist ([A65]).
+  // ponytail: counts videoed events server-wide, not on the montage's first
+  // page; filter the count by that page's date range if a server trips it.
+  if ((await getVideoedEventCount()) === 0) {
+    log.info('E2E: Skipping snapshot download - server has no videoed events', { component: 'e2e' });
+    return;
   }
+  const downloadButton = page.getByTestId('event-download-button').first();
+  await expect(downloadButton).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+  await downloadButton.hover();
+  await downloadButton.click();
+  downloadClicked = true;
 });
 
 Then('I should see the background task drawer if download was triggered', async ({ page }) => {

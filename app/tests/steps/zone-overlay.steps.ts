@@ -1,6 +1,7 @@
 import { createBdd } from 'playwright-bdd';
 import { expect } from '@playwright/test';
 import { testConfig } from '../helpers/config';
+import { getZoneCount } from '../helpers/zm-api';
 import { log } from '../../src/lib/logger';
 
 const { When, Then } = createBdd();
@@ -54,13 +55,19 @@ When('I toggle Show Zones on', async ({ page }) => {
 });
 
 Then('the zone overlay and legend should be visible if the monitor has zones', async ({ page }) => {
+  // Whether this monitor has zones is read from the API ([A65]), so an
+  // overlay that stops drawing fails instead of reading as "no zones".
+  const monitorId = page.url().match(/monitors\/(\d+)/)?.[1];
+  expect(monitorId).toBeTruthy();
+  const zoneCount = await getZoneCount(monitorId!);
+  log.info('E2E: Zone overlay check', { component: 'e2e', monitorId, zoneCount });
   const overlay = page.getByTestId('zone-overlay');
-  const isOverlayVisible = await overlay.isVisible({ timeout: 3000 }).catch(() => false);
-  if (isOverlayVisible) {
-    await expect(page.getByTestId('zone-legend')).toBeVisible();
+  if (zoneCount === 0) {
+    await expect(overlay).toHaveCount(0);
+    return;
   }
-  // else: this monitor has no zones; nothing to assert.
-  log.info('E2E: Zone overlay check', { component: 'e2e', overlayVisible: isOverlayVisible });
+  await expect(overlay).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+  await expect(page.getByTestId('zone-legend')).toBeVisible();
 });
 
 When('I toggle Show Zones off', async ({ page }) => {

@@ -280,3 +280,54 @@ export async function getZmVersion(): Promise<string> {
   return data.version ?? '';
 }
 
+
+/** GET an API path with the cached token; `null` on a 404 (endpoint missing). */
+async function apiGet<T>(path: string): Promise<T | null> {
+  const token = await getAccessToken();
+  const sep = path.includes('?') ? '&' : '?';
+  const res = await fetch(`${testConfig.server.host}/api${path}${sep}token=${encodeURIComponent(token)}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`ZM API ${path} failed: ${res.status} ${res.statusText}`);
+  return (await res.json()) as T;
+}
+
+type RawMonitor = { Monitor: { Deleted?: unknown; Function?: string; Capturing?: string } };
+
+/**
+ * How many monitors the monitor-detail arrows step through: not deleted, and
+ * (with the default skip-offline setting) configured to capture. Mirrors
+ * useMonitorNavigation, so a server of offline cameras is not read as "two
+ * monitors, the arrows must show".
+ */
+export async function getNavigableMonitorCount(): Promise<number> {
+  const data = await apiGet<{ monitors?: RawMonitor[] }>('/monitors.json');
+  return (data?.monitors ?? []).filter(({ Monitor: m }) =>
+    m.Deleted !== true && String(m.Deleted) !== '1' && (m.Capturing ?? m.Function) !== 'None').length;
+}
+
+/** How many zones a monitor has; the zone overlay draws only when there is one. */
+export async function getZoneCount(monitorId: string): Promise<number> {
+  // The API ignores the MonitorId query and returns every zone, so filter the
+  // way ZoneOverlay does.
+  const data = await apiGet<{ zones?: Array<{ Zone?: { MonitorId?: unknown } }> }>(`/zones.json?MonitorId=${monitorId}`);
+  return (data?.zones ?? []).filter((z) => String(z.Zone?.MonitorId) === monitorId).length;
+}
+
+/** How many tag entries the server has; 0 when it has no tags endpoint (pre-1.37). */
+export async function getTagCount(): Promise<number> {
+  const data = await apiGet<{ tags?: unknown[] }>('/tags.json');
+  return data?.tags?.length ?? 0;
+}
+
+/** Whether an event has a video file, read the way EventDetail reads it. */
+export async function eventHasVideo(eventId: string): Promise<boolean> {
+  const data = await apiGet<{ event?: { Event?: { DefaultVideo?: string; Videoed?: unknown } } }>(`/events/${eventId}.json`);
+  const e = data?.event?.Event;
+  return !!(e?.DefaultVideo || String(e?.Videoed) === '1');
+}
+
+/** How many events have a video file, the ones EventDownloadButton renders for. */
+export async function getVideoedEventCount(): Promise<number> {
+  const data = await apiGet<{ pagination?: { count?: number } }>('/events/index/Videoed:1.json?limit=1');
+  return data?.pagination?.count ?? 0;
+}

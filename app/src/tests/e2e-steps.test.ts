@@ -201,6 +201,86 @@ describe('e2e step definitions', () => {
     ).toEqual([]);
   });
 
+  /** Names a step binds from an `isVisible()` read: `const shown = await x.isVisible()`. */
+  const visibilityNames = (step: StepDef): Set<string> => {
+    const names = new Set<string>();
+    const visit = (n: ts.Node): void => {
+      if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer
+        && /\.isVisible\s*\(/.test(n.initializer.getText(step.source))) names.add(n.name.text);
+      if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.EqualsToken
+        && ts.isIdentifier(n.left) && /\.isVisible\s*\(/.test(n.right.getText(step.source))) names.add(n.left.text);
+      ts.forEachChild(n, visit);
+    };
+    visit(step.node);
+    return names;
+  };
+
+  it('[A65] no Then asserts only inside an if on what is visible', () => {
+    // `if (await x.isVisible()) expect(...)` asserts nothing when x is gone,
+    // which is exactly when it should fail. A skip must come from API or
+    // fixture data (testing playbook), not from the UI under test.
+    const offenders = steps
+      .filter((s) => s.keyword === 'Then')
+      .filter((s) => {
+        const shown = visibilityNames(s);
+        const onVisibility = (stmt: ts.IfStatement) => {
+          const cond = stmt.expression.getText(s.source);
+          return /\.isVisible\s*\(/.test(cond) || [...shown].some((name) => new RegExp(`\\b${name}\\b`).test(cond));
+        };
+        const expects: ts.Node[] = [];
+        const visit = (n: ts.Node): void => {
+          if (ts.isCallExpression(n) && /^expect\b/.test(n.expression.getText(s.source))) expects.push(n);
+          else ts.forEachChild(n, visit);
+        };
+        visit(s.node);
+        const guarded = (n: ts.Node): boolean => {
+          for (let p = n.parent; p && p !== s.node; p = p.parent) {
+            if (ts.isIfStatement(p) && p.expression !== n && !isAncestor(p.expression, n) && onVisibility(p)) return true;
+          }
+          return false;
+        };
+        return expects.length > 0 && expects.every(guarded);
+      })
+      .map((s) => `${s.file}:${s.line}: Then ${s.pattern}`);
+    expect(offenders, `Then steps that assert only when the UI is already there:\n${offenders.join('\n')}`).toEqual([]);
+  });
+
+  const isAncestor = (outer: ts.Node, inner: ts.Node): boolean => {
+    for (let p: ts.Node | undefined = inner; p; p = p.parent) if (p === outer) return true;
+    return false;
+  };
+
+  /**
+   * `isVisible({ timeout })` does not wait: Playwright marks the option
+   * deprecated and ignored, so the probe reads once and a slow render reads
+   * as "not there". Existing calls are held per file and may only fall; wait
+   * with `expect(...).toBeVisible({ timeout })` instead.
+   */
+  const VISIBLE_TIMEOUT_BUDGET: Record<string, number> = {
+    'developer-notice.steps.ts': 1,
+    'events.steps.ts': 4,
+    'kiosk.steps.ts': 3,
+    'logs.steps.ts': 1,
+    'settings.steps.ts': 1,
+    'zone-overlay.steps.ts': 2,
+  };
+
+  it('[A65] the isVisible({ timeout }) budget only falls', () => {
+    const counts = new Map<string, number>();
+    for (const name of readdirSync(STEP_DIR).filter((n) => n.endsWith('.ts'))) {
+      const hits = readFileSync(join(STEP_DIR, name), 'utf8').match(/\.isVisible\s*\(\s*\{\s*timeout/g)?.length ?? 0;
+      if (hits > 0) counts.set(name, hits);
+    }
+    const grown = [...counts.entries()]
+      .filter(([file, n]) => n > (VISIBLE_TIMEOUT_BUDGET[file] ?? 0))
+      .map(([file, n]) => `${file}: ${n} isVisible({ timeout }) calls, budget ${VISIBLE_TIMEOUT_BUDGET[file] ?? 0}`);
+    expect(grown, `isVisible ignores its timeout; use expect(...).toBeVisible:\n${grown.join('\n')}`).toEqual([]);
+    const slack = Object.entries(VISIBLE_TIMEOUT_BUDGET)
+      .filter(([file, budget]) => budget > (counts.get(file) ?? 0))
+      .map(([file, budget]) => `${file}: budget ${budget}, actual ${counts.get(file) ?? 0}`);
+    expect(slack, `lower these budgets to match:\n${slack.join('\n')}`).toEqual([]);
+  });
+
   /**
    * `agents/project/testing.md` says not to use fixed `waitForTimeout`, and
    * nothing enforced it: the count sat unchanged through thirteen commits that
