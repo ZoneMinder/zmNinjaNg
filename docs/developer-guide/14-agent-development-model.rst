@@ -267,8 +267,9 @@ with ``sh scripts/<name>.sh <base> <head>``.
 ``pr-acceptance`` fails when the body has no ``## Acceptance`` section or the
 section is empty. Rule P1 says that section quotes the issue's acceptance
 lines, the lines that say what the finished change must do. Each line has an
-ID, such as ``[A1]``, and a test that the pull request adds or changes must
-have the ID in its text. A line that no test can check ends with ``no-test:``
+ID, such as ``[A1]``, and a line that the pull request adds to a test file
+must hold the ID. Every pull request numbers its lines from ``[A1]``, so an ID
+already in the file from an earlier pull request does not count. A line that no test can check ends with ``no-test:``
 and a reason. The same job fails a pull request whose title starts with
 ``feat`` when the body has no ``## Spec`` section. That section holds a link to
 the spec under ``docs/superpowers/specs/``, or one line saying why the feature
