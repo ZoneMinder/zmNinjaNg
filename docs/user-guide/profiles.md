@@ -31,6 +31,8 @@ The Add New Profile form
 
 :::{tip}
 The Server URL should point to the base ZoneMinder web path, typically ending in `/zm`. zmNinjaNg will auto-discover the API endpoint from there.
+
+If you type the address without `https://` or `http://`, the app tries https first and then http. When only http answers, the profile uses http, and a warning after saving says your login is sent unencrypted. Type `https://` in front of the address to make the app use https only.
 :::
 
 Discovery also asks the server where its live stream lives (`ZM_PATH_ZMS`), with or without a username and password. It then asks that address for one picture from one of your monitors. If no picture comes back, it tries `<server>/cgi-bin/nph-zms` the same way, and keeps whichever answers first. When neither answers, the app keeps the server's address and shows a warning after saving. When the server didn't report an address (a failed login, or ZoneMinder 1.39.45, which reports it empty) and there's no monitor to ask, the app uses `<server>/cgi-bin/nph-zms` and warns that it's a guess. Editing the profile shows a warning under **Streaming URL** in both cases until you change that field. If live view then stays blank, check the **Streaming URL** in the profile against your server, and see the [Stream path check](settings.md#stream-path-check).

@@ -195,6 +195,28 @@ describe('discoverZoneminder', () => {
       expect(result.portalUrl).toMatch(/^http:\/\//);
     });
 
+    it('[A11] marks the result when no scheme was typed and only HTTP answered', async () => {
+      const mockGet = vi.fn()
+        .mockRejectedValueOnce(new Error('Connection refused'))
+        .mockRejectedValueOnce(new Error('Connection refused'))
+        .mockResolvedValueOnce({ status: 200, data: { version: '1.36.0' } });
+      vi.mocked(createStoreApiClient).mockReturnValue({ get: mockGet } as unknown as ApiClient);
+
+      const result = await discoverZoneminder('zm.example.com');
+
+      expect(result.portalUrl).toBe('http://zm.example.com/zm');
+      expect(result.httpFallback).toBe(true);
+    });
+
+    it('[A12] does not mark the result when HTTPS answered or the user typed http://', async () => {
+      vi.mocked(createStoreApiClient).mockReturnValue({
+        get: vi.fn().mockResolvedValue({ status: 200, data: { version: '1.36.0' } }),
+      } as unknown as ApiClient);
+
+      expect((await discoverZoneminder('zm.example.com')).httpFallback).toBeUndefined();
+      expect((await discoverZoneminder('http://zm.example.com')).httpFallback).toBeUndefined();
+    });
+
     it('accepts 401 as valid API response (auth required)', async () => {
       const mockGet = vi.fn()
         .mockRejectedValueOnce({ status: 401, message: 'Unauthorized' });

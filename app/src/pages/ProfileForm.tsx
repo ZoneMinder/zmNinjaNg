@@ -6,7 +6,7 @@
  * Shows welcome messaging when this is the user's first profile.
  */
 
-import { ZMS_PROBE } from '../lib/zmninja-ng-constants';
+import { HTTP_FALLBACK_TOAST_MS, ZMS_PROBE } from '../lib/zmninja-ng-constants';
 import { useState, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, HintButton } from '../components/ui/button';
@@ -217,6 +217,7 @@ export default function ProfileForm() {
       // No frame confirmed the stream path (refs #603, #613).
       let cgiUrlGuessed = false;
       let cgiUrlUnverified = false;
+      let httpFallback = false;
 
       // TOFU: read the server's certificate, ask the user to trust it, and pin
       // it, so the WebView loads this server's images too (refs #629). Ends
@@ -294,6 +295,7 @@ export default function ProfileForm() {
         discoveredLogin = discovered.loginResponse;
         cgiUrlGuessed = streamUrlUnconfirmed(discovered);
         cgiUrlUnverified = discovered.cgiUrlVerified === false;
+        httpFallback = discovered.httpFallback === true;
         log.profileForm('URLs discovered', LogLevel.INFO, { portalUrl: confirmedPortalUrl, apiUrl, cgiUrl });
       }
 
@@ -394,6 +396,9 @@ export default function ProfileForm() {
       if (cgiUrlGuessed) {
         const key = cgiUrlUnverified ? 'setup.cgi_url_unverified' : 'setup.cgi_url_guessed';
         toast.warning(t(key, { cgiUrl }), { duration: ZMS_PROBE.guessedToastMs, closeButton: true });
+      }
+      if (httpFallback) {
+        toast.warning(t('setup.http_fallback'), { duration: HTTP_FALLBACK_TOAST_MS, closeButton: true });
       }
       navigate(returnTo);
     } catch (err: unknown) {

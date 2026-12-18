@@ -268,7 +268,10 @@ Discovery (``services/discovery.ts``)
 
 Users type a hostname. Discovery probes for the API endpoint
 and derives ``portalUrl``, ``apiUrl``, and ``cgiUrl`` from wherever it finds
-one. It tries HTTPS before HTTP for a scheme-less input, probes ``/zm/api``
+one. It tries HTTPS before HTTP for a scheme-less input (and sets
+``httpFallback`` on the result when only HTTP answered, which ``ProfileForm``
+and the ``Profiles`` edit dialog show as a warning toast once the profile is
+saved; an edit to the current profile reloads when that toast closes), probes ``/zm/api``
 then ``/api``, and skips the remaining probes on a connection error rather
 than a 404, since a refused connection means the host is wrong, not the path.
 It reads ``ZM_PATH_ZMS`` from the server config, logging in once first when

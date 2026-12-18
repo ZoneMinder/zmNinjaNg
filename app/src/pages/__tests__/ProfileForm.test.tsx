@@ -54,11 +54,12 @@ vi.mock('../../plugins/ssl-trust', () => ({
 import { toast } from 'sonner';
 import ProfileForm from '../ProfileForm';
 import { seedProfiles, resetProfileFixture, fakeApiClient } from '../../tests/profile-fixture';
-import { installDefaultApiClient, resetFakeStoreGates } from '../../tests/fake-store-gates';
+import { installDefaultApiClient, resetFakeStoreGates, createStoreApiClient } from '../../tests/fake-store-gates';
 import { useProfileStore } from '../../stores/profile';
 import { useAuthStore } from '../../stores/auth';
 import { useSettingsStore } from '../../stores/settings';
 import { imageLoads } from '../../tests/fake-image-load';
+import { HTTP_FALLBACK_TOAST_MS } from '../../lib/zmninja-ng-constants';
 
 const server = (zmsPath = '/zm/cgi-bin/nph-zms', extra: Record<string, unknown> = {}) =>
   fakeApiClient({
@@ -264,6 +265,40 @@ describe('ProfileForm add-server', () => {
     expect(toast.warning).toHaveBeenCalledWith('setup.cgi_url_guessed', { duration: 15_000, closeButton: true });
     // Kept on the profile, so the edit dialog can still say so later.
     expect(useProfileStore.getState().profiles[0]?.cgiUrlGuessed).toBe(true);
+  });
+
+  it('[A13] says the profile uses http when no scheme was typed and only http answered', async () => {
+    const gate = vi.mocked(createStoreApiClient);
+    const original = gate.getMockImplementation()!;
+    gate.mockImplementation((base) => (base.startsWith('https://') ? fakeApiClient() : client));
+    try {
+      const user = userEvent.setup();
+      render(<ProfileForm />);
+
+      await user.clear(screen.getByTestId('setup-portal-url'));
+      await user.type(screen.getByTestId('setup-portal-url'), 'zm.example.com');
+      await user.type(screen.getByTestId('setup-username'), 'admin');
+      await user.type(screen.getByTestId('setup-password'), 'pw');
+      await user.click(screen.getByTestId('connect-button'));
+
+      await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith('/monitors'));
+      expect(useProfileStore.getState().profiles[0]?.portalUrl).toBe('http://zm.example.com/zm');
+      expect(toast.warning).toHaveBeenCalledWith('setup.http_fallback', { duration: HTTP_FALLBACK_TOAST_MS, closeButton: true });
+    } finally {
+      gate.mockImplementation(original);
+    }
+  });
+
+  it('[A13] says nothing about http when the user typed http://', async () => {
+    const user = userEvent.setup();
+    render(<ProfileForm />);
+
+    await user.clear(screen.getByTestId('setup-portal-url'));
+    await user.type(screen.getByTestId('setup-portal-url'), 'http://zm.example.com');
+    await user.click(screen.getByTestId('connect-button'));
+
+    await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith('/monitors'));
+    expect(toast.warning).not.toHaveBeenCalledWith('setup.http_fallback', expect.anything());
   });
 
   // Discovery asked both stream URLs for a frame and got none (refs #613).

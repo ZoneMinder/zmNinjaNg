@@ -58,6 +58,8 @@ import { VirtualProfileDialog } from '../components/profiles/VirtualProfileDialo
 import { useToast } from '../hooks/use-toast';
 import { toast as sonnerToast } from 'sonner';
 import { discoverUrls, streamUrlUnconfirmed } from '../services/discovery';
+import { HTTP_FALLBACK_TOAST_MS } from '../lib/zmninja-ng-constants';
+import { reloadApp } from '../lib/reload';
 import { useTranslation } from 'react-i18next';
 import { NotificationBadge } from '../components/NotificationBadge';
 
@@ -186,6 +188,7 @@ export default function Profiles() {
       let cgiUrl = formData.cgiUrl;
       // Still a guess only while the field holds the guessed URL (refs #603).
       let cgiUrlGuessed = !!selectedProfile.cgiUrlGuessed && cgiUrl === selectedProfile.cgiUrl;
+      let httpFallback = false;
 
       // If URLs are empty, discover working URLs
       if (!apiUrl || !cgiUrl) {
@@ -199,6 +202,7 @@ export default function Profiles() {
         apiUrl = discovered.apiUrl;
         cgiUrl = discovered.cgiUrl;
         cgiUrlGuessed = streamUrlUnconfirmed(discovered);
+        httpFallback = discovered.httpFallback === true;
         // Update portalUrl to match the discovered confirmed one
         portalUrl = discovered.portalUrl;
       } else {
@@ -236,11 +240,17 @@ export default function Profiles() {
       setIsEditDialogOpen(false);
       setSelectedProfile(null);
 
-      // If we updated the current profile, reload to re-authenticate and apply changes
-      if (selectedProfile.id === currentProfile?.id) {
-        setTimeout(() => {
-          window.location.reload();
-        }, 500);
+      // If we updated the current profile, reload to re-authenticate and apply
+      // changes. A reload clears toasts, so the http warning reloads when it closes.
+      const reloadAfter = selectedProfile.id === currentProfile?.id;
+      if (httpFallback) {
+        sonnerToast.warning(t('setup.http_fallback'), {
+          duration: HTTP_FALLBACK_TOAST_MS,
+          closeButton: true,
+          ...(reloadAfter ? { onAutoClose: reloadApp, onDismiss: reloadApp } : {}),
+        });
+      } else if (reloadAfter) {
+        setTimeout(reloadApp, 500);
       }
     } catch (error) {
       // The edit may have turned on trust for values that never got saved.

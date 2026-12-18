@@ -49,6 +49,8 @@ export interface DiscoveryResult {
      * a caller that holds this can install it instead of logging in again.
      */
     loginResponse?: LoginResponse;
+    /** True when no scheme was typed, https did not answer, and http did. */
+    httpFallback?: true;
 }
 
 /** The streaming URL wasn't confirmed by a frame: it failed, or it's the fallback and there was no monitor to ask. */
@@ -363,6 +365,7 @@ export async function discoverZoneminder(inputUrl: string, options: DiscoveryOpt
                         cgiUrlSource,
                         ...(fetched.monitorId ? { cgiUrlVerified: answering !== null } : {}),
                         ...(fetched.loginResponse ? { loginResponse: fetched.loginResponse } : {}),
+                        ...(baseCandidates.length > 1 && baseUrl.startsWith('http://') ? { httpFallback: true as const } : {}),
                     };
                 }
             } catch (error) {

@@ -7,6 +7,7 @@ import { useProfileStore } from '../../stores/profile';
 import { useSettingsStore } from '../../stores/settings';
 import { seedProfiles, resetProfileFixture, asProfileId } from '../../tests/profile-fixture';
 import { resetFakeStoreGates } from '../../tests/fake-store-gates';
+import { HTTP_FALLBACK_TOAST_MS } from '../../lib/zmninja-ng-constants';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -34,8 +35,13 @@ vi.mock('../../hooks/use-toast', () => ({
 
 vi.mock('../../services/discovery', () => ({
   discoverZoneminder: vi.fn(),
+  discoverUrls: vi.fn(),
+  streamUrlUnconfirmed: () => false,
   DiscoveryError: class DiscoveryError extends Error {},
 }));
+
+const reloadApp = vi.hoisted(() => vi.fn());
+vi.mock('../../lib/reload', () => ({ reloadApp }));
 
 vi.mock('sonner', () => ({
   toast: {
@@ -43,6 +49,7 @@ vi.mock('sonner', () => ({
     loading: vi.fn(),
     success: vi.fn(),
     error: vi.fn(),
+    warning: vi.fn(),
   },
 }));
 
@@ -109,6 +116,79 @@ describe('Profiles Page', () => {
     expect(screen.getByTestId('profile-new-group-button')).toHaveTextContent('profiles.new_group');
     expect(screen.queryByTestId('profile-card-all')).not.toBeInTheDocument();
     expect(screen.queryByTestId('profile-card-all-note')).not.toBeInTheDocument();
+  });
+
+  const editToBareAddress = async (id: string, name?: string) => {
+    const user = userEvent.setup();
+    const { discoverUrls } = await import('../../services/discovery');
+    vi.mocked(discoverUrls).mockResolvedValueOnce({
+      portalUrl: 'http://office.test',
+      apiUrl: 'http://office.test/api',
+      cgiUrl: 'http://office.test/cgi-bin/nph-zms',
+      cgiUrlSource: 'server',
+      httpFallback: true,
+    });
+    renderProfiles();
+    await user.click(screen.getByTestId(`profile-actions-menu-${id}`));
+    await user.click(await screen.findByTestId(`profile-edit-button-${id}`));
+    if (name) {
+      await user.clear(await screen.findByTestId('profile-edit-name'));
+      await user.type(screen.getByTestId('profile-edit-name'), name);
+    }
+    await user.clear(await screen.findByTestId('profile-edit-portal-url'));
+    await user.type(screen.getByTestId('profile-edit-portal-url'), 'office.test');
+    await user.clear(screen.getByTestId('profile-edit-api-url'));
+    await user.clear(screen.getByTestId('profile-edit-cgi-url'));
+    await user.click(screen.getByTestId('profile-edit-save'));
+  };
+  const httpToasts = async () => {
+    const { toast: sonnerToast } = await import('sonner');
+    return vi.mocked(sonnerToast.warning).mock.calls.filter(([key]) => key === 'setup.http_fallback');
+  };
+
+  it('[A14] says the profile uses http when an edit rediscovers a bare address over http', async () => {
+    seedProfiles([HOME, OFFICE], { current: 'p1' });
+    const { toast: sonnerToast } = await import('sonner');
+    vi.mocked(sonnerToast.warning).mockClear();
+
+    await editToBareAddress('p2');
+
+    await waitFor(() =>
+      expect(useProfileStore.getState().profiles.find((p) => p.id === 'p2')?.portalUrl).toBe('http://office.test'),
+    );
+    expect(sonnerToast.warning).toHaveBeenCalledWith('setup.http_fallback', expect.objectContaining({
+      duration: HTTP_FALLBACK_TOAST_MS, closeButton: true,
+    }));
+  });
+
+  it('[A14] keeps the http warning up until it closes before reloading the edited current profile', async () => {
+    seedProfiles([HOME, OFFICE], { current: 'p1' });
+    const { toast: sonnerToast } = await import('sonner');
+    vi.mocked(sonnerToast.warning).mockClear();
+    reloadApp.mockClear();
+
+    await editToBareAddress('p1');
+
+    await waitFor(async () => expect(await httpToasts()).toHaveLength(1));
+    await new Promise((r) => setTimeout(r, 700));
+    expect(reloadApp).not.toHaveBeenCalled();
+
+    const [, options] = (await httpToasts())[0] as [string, { onAutoClose: () => void }];
+    expect(options).toEqual(expect.objectContaining({ onAutoClose: expect.any(Function), onDismiss: expect.any(Function) }));
+    options.onAutoClose();
+    expect(reloadApp).toHaveBeenCalledTimes(1);
+  });
+
+  it('[A14] shows no http warning when the edit is not saved', async () => {
+    seedProfiles([HOME, OFFICE], { current: 'p1' });
+    const { toast: sonnerToast } = await import('sonner');
+    vi.mocked(sonnerToast.warning).mockClear();
+
+    await editToBareAddress('p2', 'Home');
+
+    await waitFor(() => expect(screen.getByTestId('profile-edit-save')).not.toBeDisabled());
+    expect(useProfileStore.getState().profiles.find((p) => p.id === 'p2')?.portalUrl).toBe('https://office.test');
+    expect(await httpToasts()).toHaveLength(0);
   });
 
   // refs #337: per-profile disable toggle

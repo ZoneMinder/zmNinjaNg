@@ -1246,6 +1246,7 @@
     "protocol_mismatch": "Protocollo non corrispondente! Il portale usa {{portalProtocol}}:// ma l'API usa {{apiProtocol}}://. Entrambi devono usare lo stesso protocollo (entrambi HTTP o entrambi HTTPS).",
     "cgi_url_guessed": "Il server non ha indicato il percorso dello stream, quindi {{cgiUrl}} è un'ipotesi. Se la vista live resta vuota, controlla «URL streaming» nel profilo.",
     "cgi_url_unverified": "{{cgiUrl}} non ha restituito alcuna immagine durante la configurazione. Se la vista live resta vuota, controlla l'\"URL di streaming\" nel profilo.",
+    "http_fallback": "Questo server non ha risposto in https, quindi il profilo usa http e le credenziali vengono inviate senza cifratura. Per richiedere https, scrivi https:// prima dell'indirizzo.",
     "save_anyway": "Salva comunque",
     "cert_fetch_failed": "Impossibile leggere il certificato del server. Controlla l'indirizzo, oppure disattiva \"Consenti certificati autofirmati\" se il server ne ha uno attendibile.",
     "self_signed_hint": "Se il server usa un certificato autofirmato, attiva \"Consenti certificati autofirmati\" e riprova."

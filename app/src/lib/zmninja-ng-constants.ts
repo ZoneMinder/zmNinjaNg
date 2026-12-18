@@ -69,6 +69,9 @@ export const ZMS_PROBE = {
   guessedToastMs: 15_000,
 } as const;
 
+/** How long the "this profile uses http" toast stays up after setup or an edit. */
+export const HTTP_FALLBACK_TOAST_MS = 15_000;
+
 /**
  * How far back the Server page asks for `Server_Stats` rows. zmstats writes one
  * row a minute, and the API cannot limit to the newest row, so the page asks for

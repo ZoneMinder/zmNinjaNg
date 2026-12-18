@@ -1246,6 +1246,7 @@
     "protocol_mismatch": "Protokollkonflikt! Portal verwendet {{portalProtocol}}://, aber API verwendet {{apiProtocol}}://. Beide müssen dasselbe Protokoll verwenden (entweder HTTP oder HTTPS).",
     "cgi_url_guessed": "Der Server hat keinen Stream-Pfad gemeldet, {{cgiUrl}} ist also geraten. Bleibt die Live-Ansicht leer, prüfe «Streaming URL» im Profil.",
     "cgi_url_unverified": "{{cgiUrl}} hat bei der Einrichtung kein Bild geliefert. Bleibt die Live-Ansicht leer, prüfe die „Streaming-URL“ im Profil.",
+    "http_fallback": "Dieser Server hat nicht über https geantwortet. Das Profil nutzt daher http, und deine Anmeldung wird unverschlüsselt gesendet. Um https zu erzwingen, gib https:// vor der Adresse ein.",
     "save_anyway": "Trotzdem speichern",
     "cert_fetch_failed": "Das Zertifikat des Servers konnte nicht gelesen werden. Prüfe die Adresse oder deaktiviere \"Selbstsignierte Zertifikate zulassen\", wenn der Server ein vertrauenswürdiges Zertifikat hat.",
     "self_signed_hint": "Wenn dein Server ein selbstsigniertes Zertifikat verwendet, aktiviere \"Selbstsignierte Zertifikate zulassen\" und versuche es erneut."
