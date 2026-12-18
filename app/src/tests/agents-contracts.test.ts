@@ -710,6 +710,33 @@ describe('Native contract: no bridge URL or raw error in a native log', () => {
   });
 });
 
+describe('Native contract: Android String.format is locale-independent', () => {
+  it('[A56] every String.format in the Android sources passes Locale.ROOT', () => {
+    // Without a Locale, %f follows the device language: German prints
+    // "960,000000" and Persian prints its own digits, so a formatted script
+    // such as TvCursorLayout's edge scroll is a JavaScript syntax error there.
+    const javaRoot = path.join(repoRoot, 'app/android/app/src/main/java');
+    const javaFiles: string[] = [];
+    const walkJava = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walkJava(full);
+        else if (entry.name.endsWith('.java')) javaFiles.push(full);
+      }
+    };
+    walkJava(javaRoot);
+    expect(javaFiles.length).toBeGreaterThan(5);
+
+    const offenders: string[] = [];
+    for (const file of javaFiles) {
+      for (const m of read(file).matchAll(/String\.format\(\s*([^,]*)/g)) {
+        if (m[1].trim() !== 'Locale.ROOT') offenders.push(`${path.relative(repoRoot, file)}: ${m[0].trim().slice(0, 40)}`);
+      }
+    }
+    expect(offenders, `String.format without Locale.ROOT:\n${offenders.join('\n')}`).toEqual([]);
+  });
+});
+
 describe('Native contract: iOS cookie jar stays empty', () => {
   it('AppDelegate refuses cookies, so Capacitor cannot flood the WebKit networking process', () => {
     // Capacitor's iOS HTTP plugin runs setCookiesFromResponse on every single

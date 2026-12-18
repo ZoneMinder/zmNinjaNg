@@ -451,7 +451,7 @@ public class SSLTrustPlugin extends Plugin {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < digest.length; i++) {
             if (i > 0) sb.append(":");
-            sb.append(String.format("%02X", digest[i]));
+            sb.append(String.format(Locale.ROOT, "%02X", digest[i]));
         }
         return sb.toString();
     }
