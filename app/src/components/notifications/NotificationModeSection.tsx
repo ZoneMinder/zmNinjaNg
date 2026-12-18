@@ -49,6 +49,7 @@ export function NotificationModeSection({
             <button
               type="button"
               onClick={() => onModeChange('es')}
+              aria-pressed={(settings.notificationMode || 'es') === 'es'}
               className={`p-3 rounded-lg border text-left transition-colors ${
                 (settings.notificationMode || 'es') === 'es'
                   ? 'border-primary bg-primary/5'
@@ -66,6 +67,7 @@ export function NotificationModeSection({
             <button
               type="button"
               onClick={() => onModeChange('direct')}
+              aria-pressed={settings.notificationMode === 'direct'}
               disabled={directModeAvailable !== true}
               className={`p-3 rounded-lg border text-left transition-colors ${
                 settings.notificationMode === 'direct'

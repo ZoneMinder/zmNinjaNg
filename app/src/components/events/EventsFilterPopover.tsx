@@ -351,6 +351,7 @@ export function EventsFilterPopover({
                     type="button"
                     className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary cursor-pointer"
                     onClick={() => handleRemoveTag(ALL_TAGS_FILTER_ID)}
+                    aria-pressed={isAllTagsSelected}
                     data-testid="tag-chip-all"
                   >
                     {t('events.filter.allTags')}
@@ -376,6 +377,7 @@ export function EventsFilterPopover({
                 <button
                   type="button"
                   onClick={() => handleTagToggle(ALL_TAGS_FILTER_ID)}
+                  aria-pressed={isAllTagsSelected}
                   className={cn(
                     'w-full text-left px-2 py-1.5 rounded text-sm transition-colors flex items-center justify-between font-medium',
                     isAllTagsSelected
@@ -386,7 +388,7 @@ export function EventsFilterPopover({
                 >
                   <span>{t('events.filter.allTags')}</span>
                   {isAllTagsSelected && (
-                    <X className="h-3 w-3 flex-shrink-0 text-muted-foreground" />
+                    <X className="h-3 w-3 flex-shrink-0 text-muted-foreground" role="img" aria-label={t('common.remove')} />
                   )}
                 </button>
                 {/* Individual tags */}
@@ -397,6 +399,7 @@ export function EventsFilterPopover({
                       key={tag.Id}
                       type="button"
                       onClick={() => handleTagToggle(tag.Id)}
+                      aria-pressed={isSelected}
                       className={cn(
                         'w-full text-left px-2 py-1.5 rounded text-sm transition-colors flex items-center justify-between',
                         isSelected
@@ -410,7 +413,7 @@ export function EventsFilterPopover({
                     >
                       <span className="truncate">{tag.Name}</span>
                       {isSelected && (
-                        <X className="h-3 w-3 flex-shrink-0 text-muted-foreground" />
+                        <X className="h-3 w-3 flex-shrink-0 text-muted-foreground" role="img" aria-label={t('common.remove')} />
                       )}
                     </button>
                   );

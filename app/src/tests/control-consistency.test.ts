@@ -26,10 +26,63 @@ const SRC = join(__dirname, '..');
  */
 const SEGMENTED = ['pages/Logs.tsx', 'components/ui/quick-date-range-buttons.tsx'];
 
-/** Opening tags of <Button ...>, which may span lines. */
-function buttonTags(source: string): string[] {
-  return source.match(/<Button\b[^>]*>/g) ?? [];
+/**
+ * Buttons whose variant ternary marks something other than a pressed state.
+ * The Events filter button opens a popover (Radix announces aria-expanded);
+ * its fill says that filters are active.
+ */
+const NOT_TOGGLES = ['data-testid="events-filter-button"'];
+
+/**
+ * Opening tags of `<name ...>`, which may span lines. A `>` inside braces or
+ * quotes (an arrow function in `onClick`, a comparison) does not end the tag;
+ * a plain `[^>]*` pattern cut those tags short and missed what came after.
+ */
+export function openingTags(source: string, name: string): string[] {
+  const tags: string[] = [];
+  const start = new RegExp(`<${name}\\b`, 'g');
+  for (const m of source.matchAll(start)) {
+    let depth = 0;
+    let quote: string | null = null;
+    for (let i = m.index + m[0].length; i < source.length; i++) {
+      const c = source[i];
+      if (quote) {
+        if (c === '\\') i++;
+        else if (c === quote) quote = null;
+      } else if (c === '"' || c === "'" || c === '`') quote = c;
+      else if (c === '{') depth++;
+      else if (c === '}') depth--;
+      else if (c === '>' && depth === 0) {
+        tags.push(source.slice(m.index, i + 1));
+        break;
+      }
+    }
+  }
+  return tags;
 }
+
+/** Opening tags of <Button ...>. */
+function buttonTags(source: string): string[] {
+  return openingTags(source, 'Button');
+}
+
+/** The value of `className={...}` in one tag, or '' when it is a plain string. */
+function classNameExpression(tag: string): string {
+  const at = tag.indexOf('className={');
+  if (at < 0) return '';
+  let depth = 0;
+  for (let i = at + 'className='.length; i < tag.length; i++) {
+    if (tag[i] === '{') depth++;
+    else if (tag[i] === '}' && --depth === 0) return tag.slice(at, i + 1);
+  }
+  return '';
+}
+
+/**
+ * A class that switches on a selection or mode value. Layout switches
+ * (collapsed, mobile) are not state a screen reader needs.
+ */
+const SELECTION_TERNARY = /\b(is\w*Selected|selected|isActive|active|\w*[mM]ode\b[^?]*===)[^?]*\?/;
 
 function sourceFiles(): { path: string; rel: string; text: string }[] {
   return globSync('{pages,components}/**/*.tsx', { cwd: SRC, absolute: false })
@@ -69,11 +122,35 @@ describe('pressable controls', () => {
     for (const { rel, text } of sourceFiles()) {
       for (const tag of buttonTags(text)) {
         const isToggle = /variant=\{[^}]*\?\s*['"]\w+['"]\s*:\s*['"]\w+['"]\s*\}/.test(tag);
-        if (!isToggle) continue;
+        if (!isToggle || NOT_TOGGLES.some((marker) => tag.includes(marker))) continue;
         if (!tag.includes('aria-pressed')) offenders.push(rel);
       }
     }
 
     expect(offenders).toEqual([]);
+  });
+
+  it('announce the pressed state on native buttons whose class follows a selection', () => {
+    const offenders: string[] = [];
+
+    for (const { rel, text } of sourceFiles()) {
+      for (const tag of openingTags(text, 'button')) {
+        if (!SELECTION_TERNARY.test(classNameExpression(tag))) continue;
+        if (!/aria-(pressed|selected|checked|current)/.test(tag)) offenders.push(rel);
+      }
+    }
+
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('the tag scanner', () => {
+  it('reads past a > inside braces and quotes', () => {
+    const tags = openingTags(
+      `<Button onClick={() => go(a > b)} title="x > y" variant={on ? 'default' : 'outline'}>`,
+      'Button',
+    );
+    expect(tags).toHaveLength(1);
+    expect(tags[0]).toContain("variant={on ? 'default' : 'outline'}");
   });
 });
