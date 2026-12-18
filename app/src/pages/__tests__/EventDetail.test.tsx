@@ -228,6 +228,9 @@ let clientA: FakeApiClient;
 let clientB: FakeApiClient;
 
 beforeEach(() => {
+  // A test that opens a deep route sets these; start every test on the plain one.
+  h.routeParams = { id: '101' };
+  h.locationState = {};
   seedProfiles(['profile-1', 'profile-b'], { current: 'profile-1' });
   clientA = fakeApiClient({ '/servers.json': { servers: [] } });
   clientB = fakeApiClient({ '/servers.json': { servers: [] } });

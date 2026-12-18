@@ -282,7 +282,14 @@ describe('ssl:set-trust + certificate-error', () => {
     ipcHandlers['ssl:set-trust'](null, false);
   });
 
-  it('gates the main-process net stack (session cert verify proc) on the same flag', () => {
+  it('gates the main-process net stack (session cert verify proc) on the same flag', async () => {
+    // Load a fresh main.cjs: other tests reload it, and the verify proc of an
+    // older copy reads that copy's trust flag, not the one ssl:set-trust sets.
+    mockSetCertificateVerifyProc.mockClear();
+    delete (require.cache as Record<string, unknown>)[require.resolve('../main.cjs')];
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('../main.cjs');
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(mockSetCertificateVerifyProc).toHaveBeenCalledTimes(1);
     const verifyProc = mockSetCertificateVerifyProc.mock.calls[0][0] as (
       request: unknown,

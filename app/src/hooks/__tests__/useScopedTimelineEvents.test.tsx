@@ -52,6 +52,7 @@ describe('useScopedTimelineEvents', () => {
     installApiClient(profile.id, {} as ApiClient);
     vi.mocked(getMonitors).mockResolvedValue({ monitors: [] } as never);
     vi.mocked(getEvents)
+      .mockReset()
       .mockResolvedValueOnce({ events: [event] } as never)
       .mockImplementationOnce(() => new Promise(() => {}));
 

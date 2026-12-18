@@ -329,39 +329,43 @@ const monitor = (id: string, name: string, sequence?: string) => ({
   Monitor_Status: { Status: 'Connected', CaptureFPS: '10.00' },
 });
 
-describe('Montage Page', () => {
-  beforeEach(() => {
-    hiddenMonitorIds = [];
-    templateFields = {};
-    pausedRenders.length = 0;
-    updateMontageGroupLayoutMock.mockClear();
-    useScopedMonitorsMock.mockReset();
-    useMontageGridMock.mockReset();
-    applyTemplateMock.mockReset();
-    handleLoadSavedLayoutMock.mockReset();
-    swapTilesMock.mockReset();
-    navigateMock.mockReset();
-    useGroupFilterMock.mockReset();
-    useGroupFilterMock.mockReturnValue({ isFilterActive: false, filteredMonitorIds: [], isFilterReady: true });
-    useMontageGridMock.mockReturnValue({
-      layout: [],
-      gridCols: 2,
-      currentWidthRef: { current: 800 },
-      handleApplyGridLayout: vi.fn(),
-      handleLoadSavedLayout: handleLoadSavedLayoutMock,
-      layoutSize: () => ({ width: 800, headerPx: 32 }),
-      applyTemplate: applyTemplateMock,
-      handleLayoutChange: vi.fn(),
-      handleDragStop: vi.fn(),
-      handleFillWidth: vi.fn(),
-      handleResizeStop: vi.fn(),
-      handleWidthChange: vi.fn(),
-      togglePinMonitor: vi.fn(),
-      isMonitorPinned: () => false,
-      swapTiles: swapTilesMock,
-      gridWidth: 1200,
-    });
+/** Default mock state for every Montage test; each top-level describe calls it. */
+function resetMontageMocks() {
+  localStorage.clear(); // folded server sections persist there
+  hiddenMonitorIds = [];
+  templateFields = {};
+  pausedRenders.length = 0;
+  updateMontageGroupLayoutMock.mockClear();
+  useScopedMonitorsMock.mockReset();
+  useMontageGridMock.mockReset();
+  applyTemplateMock.mockReset();
+  handleLoadSavedLayoutMock.mockReset();
+  swapTilesMock.mockReset();
+  navigateMock.mockReset();
+  useGroupFilterMock.mockReset();
+  useGroupFilterMock.mockReturnValue({ isFilterActive: false, filteredMonitorIds: [], isFilterReady: true });
+  useMontageGridMock.mockReturnValue({
+    layout: [],
+    gridCols: 2,
+    currentWidthRef: { current: 800 },
+    handleApplyGridLayout: vi.fn(),
+    handleLoadSavedLayout: handleLoadSavedLayoutMock,
+    layoutSize: () => ({ width: 800, headerPx: 32 }),
+    applyTemplate: applyTemplateMock,
+    handleLayoutChange: vi.fn(),
+    handleDragStop: vi.fn(),
+    handleFillWidth: vi.fn(),
+    handleResizeStop: vi.fn(),
+    handleWidthChange: vi.fn(),
+    togglePinMonitor: vi.fn(),
+    isMonitorPinned: () => false,
+    swapTiles: swapTilesMock,
+    gridWidth: 1200,
   });
+}
+
+describe('Montage Page', () => {
+  beforeEach(resetMontageMocks);
 
   afterEach(() => {
     resetProfileFixture();
@@ -2024,10 +2028,7 @@ describe('Montage Page skip-offline filter (refs #527)', () => {
     Monitor_Status: { Status: null, CaptureFPS: null },
   });
 
-  beforeEach(() => {
-    hiddenMonitorIds = [];
-    useScopedMonitorsMock.mockReset();
-  });
+  beforeEach(resetMontageMocks);
 
   afterEach(() => {
     resetProfileFixture();
