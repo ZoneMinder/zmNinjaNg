@@ -124,7 +124,7 @@ describe('theme tokens meet WCAG AA for normal text', () => {
         });
       }
       for (const [fg, tint, alpha, bg] of TINTED_PAIRS) {
-        it(`${fg} on ${tint}/${alpha * 100} over ${bg}`, () => {
+        it(`[A33] ${fg} on ${tint}/${alpha * 100} over ${bg}`, () => {
           for (const token of [fg, tint, bg]) {
             expect(tokens[token] ?? '', `${theme} is missing ${token}`).toMatch(/^[\d.]+ [\d.]+% [\d.]+%$/);
           }
@@ -140,7 +140,7 @@ describe('theme tokens meet WCAG AA for normal text', () => {
 });
 
 describe('text-destructive reads the text token, not the fill', () => {
-  it('maps the text colour to --destructive-text and keeps the fill on --destructive', async () => {
+  it('[A33] maps the text colour to --destructive-text and keeps the fill on --destructive', async () => {
     const { default: resolveConfig } = await import('tailwindcss/resolveConfig');
     const configPath = path.resolve(__dirname, '../../tailwind.config.js');
     const { default: config } = await import(/* @vite-ignore */ configPath);
@@ -161,7 +161,7 @@ describe('text-destructive reads the text token, not the fill', () => {
  * components, or marked aria-hidden); an element that holds text may not.
  */
 describe('secondary text is never faded', () => {
-  it('no text element uses text-muted-foreground/NN', () => {
+  it('[A34] no text element uses text-muted-foreground/NN', () => {
     const src = path.resolve(__dirname, '..');
     const offenders: string[] = [];
     const walk = (dir: string) => {

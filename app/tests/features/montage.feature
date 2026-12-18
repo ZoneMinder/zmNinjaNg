@@ -170,14 +170,14 @@ Feature: Montage Live Grid
   # A bottom sheet with no height cap ran off the top of a short phone, taking
   # its title, close button and first presets with it (refs #643 P8-3).
   @web
-  Scenario: The montage Layout sheet fits a short phone and scrolls to its last template
+  Scenario: [A39] The montage Layout sheet fits a short phone and scrolls to its last template
     Given the viewport is 360 by 640
     When I open the montage layout menu
     Then the montage layout sheet should show its close button and first preset
     And the montage layout sheet should scroll to its last template and apply it
 
   @web
-  Scenario: The montage Layout menu fits a short window and applies its last template
+  Scenario: [A39] The montage Layout menu fits a short window and applies its last template
     Given the viewport is 1024 by 500
     When I open the montage layout menu
     Then the montage layout menu should fit the window and apply its last template
