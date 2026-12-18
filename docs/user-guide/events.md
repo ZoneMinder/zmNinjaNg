@@ -17,7 +17,7 @@ Events are displayed as cards showing:
 - **Thumbnail** - A snapshot from the event
 - **Monitor name** - Which camera captured the event
 - **Date and time** - When the event occurred
-- **Duration** - Length of the event
+- **Duration** - Length of the event, in the largest unit that fits: "45s", "2.5m" or "1.5hr"
 - **Frames** - Number of frames in the event
 - **Tags** - Any tags applied to the event in ZoneMinder
 

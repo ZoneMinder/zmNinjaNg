@@ -21,6 +21,7 @@ import { useQueries } from '@tanstack/react-query';
 import { getEvents } from '../../../api/events';
 import { getSession } from '../../../services/sessions';
 import { useDateTimeFormat } from '../../../hooks/useDateTimeFormat';
+import { formatCompactDuration } from '../../../lib/format-date-time';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getEventCauseIcon } from '../../../lib/event/event-icons';
@@ -192,7 +193,7 @@ export const EventsWidget = memo(function EventsWidget({
                                     );
                                 })()}
                                 <span className="bg-primary/10 text-primary px-1.5 py-0.5 rounded text-[10px]">
-                                    {event.Event.Length}s
+                                    {formatCompactDuration(Number(event.Event.Length))}
                                 </span>
                             </div>
                             {event.Event.Notes && (

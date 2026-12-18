@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { Loader2 } from 'lucide-react';
 import { getObjectClassIconFromList } from '../../lib/event/object-class-icons';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
+import { formatCompactDuration } from '../../lib/format-date-time';
 import { formatEventRelative, isWithinDays } from '../../lib/relative-time';
 import { Card } from '../ui/card';
 import { Badge } from '../ui/badge';
@@ -224,7 +225,7 @@ const EventMontageTile = memo(function EventMontageTile({
         )}
         <div className="text-xs text-muted-foreground truncate">
           {fmtDateTimeShort(startTime)}
-          <span data-testid="event-montage-duration">{` · ${event.Length}s`}</span>
+          <span data-testid="event-montage-duration">{` · ${formatCompactDuration(Number(event.Length))}`}</span>
         </div>
         {/* Frames/alarm/score: same figures as EventCard, one compact line
             instead of the card's wider spread (refs #494). */}

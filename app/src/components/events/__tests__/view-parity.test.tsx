@@ -109,13 +109,13 @@ const sharedEvent = {
   Scheme: null,
 } as unknown as ZmEvent;
 
-function renderCard(): ReturnType<typeof render> {
+function renderCard(event: ZmEvent = sharedEvent): ReturnType<typeof render> {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(queryKeys.accountPermissions(asProfileId('current')), UNRESTRICTED_PERMISSIONS);
   return render(
     <QueryClientProvider client={client}>
       <EventCard
-        event={sharedEvent}
+        event={event}
         monitorName="Front Door"
         thumbnailUrls={['https://example.test/thumb.jpg']}
         thumbnailWidth={160}
@@ -125,13 +125,13 @@ function renderCard(): ReturnType<typeof render> {
   );
 }
 
-function renderTile(): ReturnType<typeof render> {
+function renderTile(event: ZmEvent = sharedEvent): ReturnType<typeof render> {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(queryKeys.accountPermissions(asProfileId('current')), UNRESTRICTED_PERMISSIONS);
   return render(
     <QueryClientProvider client={client}>
       <EventMontageView
-        events={[{ Event: sharedEvent } as ScopedEventItem]}
+        events={[{ Event: event } as ScopedEventItem]}
         monitors={[]}
         gridCols={3}
         showThumbnailLabels
@@ -180,6 +180,17 @@ describe('grid/list view parity (refs #494)', () => {
     expect(screen.getByTestId('event-frames')).toHaveTextContent('42');
     expect(screen.getByTestId('event-alarm-frames')).toHaveTextContent('7');
     expect(screen.getByTestId('event-score')).toHaveTextContent('3/9');
+    unmount(tile);
+  });
+
+  it('[A32] writes a 5400-second event as 1.5hr in both views', () => {
+    const long = { ...sharedEvent, Length: '5400' } as ZmEvent;
+    const card = renderCard(long);
+    expect(screen.getByTestId('event-duration')).toHaveTextContent('1.5hr');
+    unmount(card);
+
+    const tile = renderTile(long);
+    expect(screen.getByTestId('event-montage-duration')).toHaveTextContent('1.5hr');
     unmount(tile);
   });
 

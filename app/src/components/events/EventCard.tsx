@@ -9,6 +9,7 @@
 import { memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
+import { formatCompactDuration } from '../../lib/format-date-time';
 import { Card } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { EventThumbnail } from './EventThumbnail';
@@ -205,7 +206,7 @@ function EventCardComponent({ event, monitorName, profileId, profileChip, monito
                 data-testid="event-duration"
               >
                 <Hourglass className="h-3 w-3 sm:h-4 sm:w-4" />
-                {event.Length}s
+                {formatCompactDuration(Number(event.Length))}
               </div>
             </div>
           </div>

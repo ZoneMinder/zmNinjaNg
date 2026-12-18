@@ -7,6 +7,7 @@ import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
+import { formatCompactDuration } from '../../lib/format-date-time';
 import { EventThumbnail } from './EventThumbnail';
 import { EventThumbnailHoverPreview } from './EventThumbnailHoverPreview';
 import { EventDeleteButton } from './EventDeleteButton';
@@ -82,11 +83,7 @@ export function CompactEventRow({ event, thumbnailUrls, aspectRatio, objectFit =
   const primaryText = detected.length ? detected.join(', ') : event.Cause;
   const showRelative = isWithinDays(startTime, RELATIVE_TIME_LIST_WINDOW_DAYS);
   const timeText = `${fmtTime(startTime)}${showRelative ? ` · ${formatEventRelative(startTime, i18n.language, t)}` : ''}`;
-  const durationSecs = Math.max(0, Math.round(Number(event.Length) || 0));
-  const durationLabel =
-    durationSecs >= 60
-      ? `${Math.floor(durationSecs / 60)}:${String(durationSecs % 60).padStart(2, '0')}`
-      : `${durationSecs}s`;
+  const durationLabel = formatCompactDuration(Number(event.Length));
   const open = () => {
     markViewed(event.Id);
     // All mode: deep route carries the owning profile (refs #337).

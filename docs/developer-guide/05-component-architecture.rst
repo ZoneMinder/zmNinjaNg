@@ -852,7 +852,11 @@ The second line is the start time via ``fmtTime`` from ``useDateTimeFormat()``,
 followed by a relative time (``formatEventRelative``) when the event falls
 within ``RELATIVE_TIME_LIST_WINDOW_DAYS`` (7 days, checked with ``isWithinDays``).
 User-visible times always go through the hook so the profile's date and time
-format settings apply.
+format settings apply. The duration chip is ``formatCompactDuration`` from
+``lib/format-date-time.ts`` ("45s", "2.5m", "1.5hr"), the same helper the event
+card, the event grid, the dashboard events widget, the timeline preview and
+Event Detail use for an event's length. Only the playback clock in
+``EventProgressBar`` keeps ``m:ss``.
 
 **Test ids**: row ``compact-event-row``, thumbnail ``compact-event-thumbnail``.
 
