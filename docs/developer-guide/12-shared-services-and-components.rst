@@ -206,8 +206,8 @@ no-op: Chromium validates the certificate and the page cannot override it.
 ``services/profile-bootstrap.ts`` runs before ``bootstrapAuth()``, because a
 login request to a self-signed server fails if trust is not already applied.
 When ``allowSelfSignedCerts`` is true but ``trustedCertFingerprint`` is null
-(a profile created before pinning existed), it fetches the certificate and
-signals the UI through ``lib/security/cert-trust-event.ts``, which
+(a profile created before pinning existed) and the portal is ``https``, it
+fetches the certificate and signals the UI through ``lib/security/cert-trust-event.ts``, which
 ``AppLayout`` listens to in order to show the trust dialog.
 
 The pieces: ``lib/security/ssl-trust.ts`` (JS interface),
