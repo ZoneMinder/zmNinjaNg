@@ -549,16 +549,41 @@ describe('contract Never clauses a grep can decide', () => {
     expect(offenders(/\buse[A-Z]\w*Store\(\)/)).toEqual([]);
   });
 
-  it('Polling: no literal refresh interval outside the bandwidth hook', () => {
+  it('[A74] Polling: no literal refresh interval outside the bandwidth hook', () => {
     // Users tune every interval through useBandwidthSettings; a literal
     // 30000 in a component is a bug even though it works (Polling contract).
     // Two seconds and up counts as a refresh. Faster literals are display
     // ticks (an elapsed-seconds counter runs at 1000) and cost no bandwidth.
-    const literalMs = '(?:[2-9]_?\\d{3}|\\d{2,}_?\\d{3})';
+    // A literal is a number or a product of numbers (30 * 1000).
+    const literal = String.raw`\d[\d_]*(?:\s*\*\s*\d[\d_]*)*`;
+    const ms = (expr: string) =>
+      expr.split('*').reduce((product, n) => product * Number(n.trim().replace(/_/g, '')), 1);
+    /** The literal delays in one file: option values, and setInterval's last argument. */
+    const delays = (code: string) => {
+      const found = [...code.matchAll(new RegExp(String.raw`\b(?:refetchInterval|staleTime)\s*:\s*(${literal})`, 'g'))]
+        .map((m) => m[1]);
+      // Walk each setInterval( to its closing paren, so a block body with
+      // semicolons in it still reaches the delay after `}, `.
+      for (const m of code.matchAll(/\bsetInterval\(/g)) {
+        let depth = 1;
+        let i = m.index! + m[0].length;
+        for (; i < code.length && depth > 0; i++) {
+          if (code[i] === '(') depth++;
+          else if (code[i] === ')') depth--;
+        }
+        const last = new RegExp(String.raw`,\s*(${literal})\s*,?\s*\)$`).exec(code.slice(m.index, i));
+        if (last) found.push(last[1]);
+      }
+      return found.filter((expr) => ms(expr) >= 2000);
+    };
+    // The gate's own reading of the two forms it once missed.
+    expect(delays('useQuery({ refetchInterval: 30 * 1000 })')).toEqual(['30 * 1000']);
+    expect(delays('setInterval(() => { refetch(); }, 30000)')).toEqual(['30000']);
+    expect(delays('setInterval(tick, 1000); setTimeout(() => { a(); }, 5000)')).toEqual([]);
     expect(
-      offenders(new RegExp(`\\b(?:refetchInterval|staleTime)\\s*:\\s*${literalMs}|\\bsetInterval\\([^;]*?,\\s*${literalMs}\\s*\\)`), (f) =>
-        f.startsWith('hooks/useBandwidthSettings'),
-      ),
+      codeFiles()
+        .filter(([rel, code]) => !rel.startsWith('hooks/useBandwidthSettings') && delays(code).length > 0)
+        .map(([rel]) => rel),
     ).toEqual([]);
   });
 

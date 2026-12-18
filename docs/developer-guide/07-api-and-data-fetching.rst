@@ -735,7 +735,12 @@ Refetch intervals come from bandwidth settings
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Any query that polls reads its interval from ``useBandwidthSettings()``, never
-a literal (the Polling contract). The user's Normal/Low choice sets every polling
+a literal (the Polling contract). ``agents-contracts.test.ts`` fails a
+``refetchInterval``, ``staleTime``, or ``setInterval`` delay of two seconds or
+more written as a number or a product such as ``30 * 1000``. A ``staleTime``
+that is not a polling choice comes from a named constant in
+``lib/zmninja-ng-constants.ts``, such as ``RARELY_CHANGING_QUERY_STALE_TIME_MS``.
+The user's Normal/Low choice sets every polling
 interval, along with image scale, image quality, and stream frame rate:
 
 .. code:: tsx

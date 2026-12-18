@@ -18,6 +18,7 @@ import { getSession, getCurrentSession } from '../services/sessions';
 import { useCurrentProfile } from './useCurrentProfile';
 import { useAuthSlice } from '../stores/auth';
 import { queryKeys } from '../lib/query/query-keys';
+import { EVENT_TAGS_STALE_TIME_MS, RARELY_CHANGING_QUERY_STALE_TIME_MS } from '../lib/zmninja-ng-constants';
 import type { Tag, ProfileId } from '../api/types';
 
 export interface UseEventTagsReturn {
@@ -59,7 +60,7 @@ export function useEventTags(profileId?: ProfileId): UseEventTagsReturn {
     queryFn: () => getTags((profileId ? getSession(profileId) : getCurrentSession()).client),
     enabled: !!effectiveProfileId && isAuthenticated,
     // Tags list rarely changes, use longer stale time
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: RARELY_CHANGING_QUERY_STALE_TIME_MS,
     // Retry once on failure (for network issues)
     retry: 1,
   });
@@ -138,7 +139,7 @@ export function useEventTagMapping(options: UseEventTagMappingOptions): UseEvent
     queryFn: () => getEventTags((profileId ? getSession(profileId) : getCurrentSession()).client, eventIds),
     enabled: enabled && !!effectiveProfileId && isAuthenticated && eventIds.length > 0,
     // Event tags can change when tags are assigned, use moderate stale time
-    staleTime: 2 * 60 * 1000, // 2 minutes
+    staleTime: EVENT_TAGS_STALE_TIME_MS,
     retry: 1,
   });
 

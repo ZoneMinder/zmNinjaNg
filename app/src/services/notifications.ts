@@ -266,7 +266,7 @@ export class ZMNotificationService {
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         reject(new Error('Version request timeout'));
-      }, 5000);
+      }, NOTIFICATIONS_SERVICE.versionRequestTimeoutMs);
 
       // Listen for version response once
       const handleMessage = (event: MessageEvent) => {
@@ -707,7 +707,7 @@ export class ZMNotificationService {
         }
 
         reject(new Error('Authentication timeout (20 seconds)'));
-      }, 20000);
+      }, NOTIFICATIONS_SERVICE.authTimeoutMs);
 
       this.pendingAuth = { resolve, reject, timeout };
     });

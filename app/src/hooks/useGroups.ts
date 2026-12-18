@@ -18,6 +18,7 @@ import { getCurrentSession } from '../services/sessions';
 import { useCurrentProfile } from './useCurrentProfile';
 import { useAuthSlice } from '../stores/auth';
 import { queryKeys } from '../lib/query/query-keys';
+import { RARELY_CHANGING_QUERY_STALE_TIME_MS } from '../lib/zmninja-ng-constants';
 import { usePermissions } from './usePermissions';
 import { canViewGroups } from '../lib/permissions/zm-permissions';
 import type { GroupData } from '../api/types';
@@ -84,7 +85,7 @@ export function useGroups(): UseGroupsReturn {
     enabled:
       !!currentProfile?.id && isAuthenticated && canViewGroups(permissions) !== 'denied',
     // Groups rarely change, so we can use a longer stale time
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: RARELY_CHANGING_QUERY_STALE_TIME_MS,
   });
 
   const groups = data?.groups || [];

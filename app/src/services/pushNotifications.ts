@@ -166,7 +166,7 @@ export class MobilePushService {
               } catch (e) {
                 log.push('FCM token retry failed', LogLevel.ERROR, e);
               }
-            }, 5000);
+            }, NOTIFICATIONS_SERVICE.fcmTokenRetryDelayMs);
           }
         }
 

@@ -25,6 +25,7 @@ import { getTags, getEventTags, extractUniqueTags } from '../api/tags';
 import { getSession } from '../services/sessions';
 import { useProfileScope } from './useProfileScope';
 import { queryKeys } from '../lib/query/query-keys';
+import { EVENT_TAGS_STALE_TIME_MS, RARELY_CHANGING_QUERY_STALE_TIME_MS } from '../lib/zmninja-ng-constants';
 import { scopedEventKey } from '../lib/event/scoped-event-key';
 import type { Tag, ProfileId } from '../api/types';
 
@@ -68,7 +69,7 @@ export function useScopedTags(): UseScopedTagsReturn {
       queryFn: () => getTags(getSession(p.id).client),
       // Tags list rarely changes, use longer stale time - same as the
       // single-profile hook, whose cache slot this shares.
-      staleTime: 5 * 60 * 1000,
+      staleTime: RARELY_CHANGING_QUERY_STALE_TIME_MS,
       retry: 1,
     })),
     // Returns plain arrays, never a Map: QueriesObserver deep-diffs this
@@ -179,7 +180,7 @@ export function useScopedEventTagMapping(
         enabled: enabled && eventIds.length > 0,
         // Event tags change when tags are assigned; moderate stale time, same
         // as the single-profile hook.
-        staleTime: 2 * 60 * 1000,
+        staleTime: EVENT_TAGS_STALE_TIME_MS,
         retry: 1,
       };
     }),

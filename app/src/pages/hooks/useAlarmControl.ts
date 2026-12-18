@@ -14,6 +14,7 @@ import { log, LogLevel } from '../../lib/logger';
 import { useBandwidthSettings } from '../../hooks/useBandwidthSettings';
 import { useCurrentProfile } from '../../hooks/useCurrentProfile';
 import { queryKeys } from '../../lib/query/query-keys';
+import { ALARM_CONTROL } from '../../lib/zmninja-ng-constants';
 import { parseAlarmState, isArmedState } from '../../lib/monitor/alarm-state';
 import type { ProfileId } from '../../api/types';
 
@@ -98,7 +99,7 @@ export function useAlarmControl({ monitorId, apiBaseUrl, profileId }: UseAlarmCo
 
     const timeout = setTimeout(() => {
       setAlarmPendingValue(null);
-    }, 6000);
+    }, ALARM_CONTROL.pendingClearMs);
 
     return () => clearTimeout(timeout);
   }, [alarmPendingValue]);
@@ -122,7 +123,7 @@ export function useAlarmControl({ monitorId, apiBaseUrl, profileId }: UseAlarmCo
         await refetchAlarmStatus();
         setTimeout(() => {
           refetchAlarmStatus();
-        }, 1500);
+        }, ALARM_CONTROL.recheckDelayMs);
         toast.success(
           nextValue
             ? t('monitor_detail.alarm_armed_toast')

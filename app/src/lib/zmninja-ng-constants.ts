@@ -55,6 +55,22 @@ export const MAX_QUERY_RETRIES = 1;
  */
 export const DEFAULT_QUERY_STALE_TIME_MS = 15000;
 
+/** Stale time for lists that rarely change: monitor groups and the tag list. */
+export const RARELY_CHANGING_QUERY_STALE_TIME_MS = 5 * 60 * 1000;
+
+/** Stale time for the tags on events, which change when a tag is assigned. */
+export const EVENT_TAGS_STALE_TIME_MS = 2 * 60 * 1000;
+
+/** Timing of the monitor alarm switch (useAlarmControl). */
+export const ALARM_CONTROL = {
+  // How long the switch shows the requested state while the server's alarm
+  // status has not caught up yet (ms)
+  pendingClearMs: 6000,
+  // Delay before the second alarm status read after a change, for servers
+  // that report the new state a moment late (ms)
+  recheckDelayMs: 1500,
+} as const;
+
 /**
  * Stream path probe (refs #603): one `mode=single` frame from nph-zms per
  * distinct stream URL, to tell a wrong CGI path or a refused token apart from
@@ -354,6 +370,17 @@ export const NOTIFICATIONS_SERVICE = {
 
   // Delay before attempting reconnection (ms)
   reconnectDelay: 5000,
+
+  // How long getServerVersion waits for the server's version reply (ms)
+  versionRequestTimeoutMs: 5000,
+
+  // How long the server has to answer the auth message before the socket is
+  // dropped and a reconnect is tried (ms)
+  authTimeoutMs: 20000,
+
+  // Delay before asking Firebase for the FCM token again after the first
+  // request returned none (ms)
+  fcmTokenRetryDelayMs: 5000,
 
   // Width (px) requested for event snapshot images in notifications
   snapshotImageWidth: 600,
