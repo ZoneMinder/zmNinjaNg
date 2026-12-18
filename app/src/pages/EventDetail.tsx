@@ -64,6 +64,7 @@ import { cn } from '../lib/utils';
 import { formatCompactDuration } from '../lib/format-date-time';
 import { formatEventRelative } from '../lib/relative-time';
 import { CONTINUOUS_PLAYBACK_TOAST_DURATION_MS } from '../lib/zmninja-ng-constants';
+import { monitorPath } from '../lib/navigation';
 
 /**
  * Resolves the API client for this page's owning profile: the /all/ route's
@@ -641,7 +642,7 @@ export default function EventDetail() {
           >
             <Star className={isFav ? "h-4 w-4 fill-current" : "h-4 w-4"} />
           </Button>
-          <Button variant="outline" size="sm" className="gap-2 h-8 sm:h-9" onClick={() => navigate(routeProfileId ? `/all/monitors/${routeProfileId}/${event.Event.MonitorId}` : `/monitors/${event.Event.MonitorId}`)} title={t('event_detail.view_camera')} data-testid="event-detail-view-camera">
+          <Button variant="outline" size="sm" className="gap-2 h-8 sm:h-9" onClick={() => navigate(monitorPath(event.Event.MonitorId, routeProfileId))} title={t('event_detail.view_camera')} data-testid="event-detail-view-camera">
             <Video className="h-4 w-4" />
             <span className="hidden sm:inline">{t('event_detail.view_camera')}</span>
           </Button>

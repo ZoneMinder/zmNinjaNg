@@ -54,6 +54,7 @@ import { DEFAULT_HOVER_PREVIEW_PLAYBACK_RATE } from '../../../stores/settings';
 import { cn } from '../../../lib/utils';
 import type { EventAroundRow } from '../../../hooks/useEventsAround';
 import type { ProfileId } from '../../../api/types';
+import { eventPath } from '../../../lib/navigation';
 
 /** The grid size last picked on this device, if it is one still offered. */
 function readStoredGrid(): number {
@@ -259,7 +260,7 @@ export function EventContextSequence({ open, onOpenChange, rows, profileId, moni
     };
     navigate({ pathname: location.pathname, search: location.search }, { replace: true, state });
     // Same route and event list the panel's rows give it (CompactEventRow).
-    navigate(profileId ? `/all/events/${profileId}/${eventId}` : `/events/${eventId}`, {
+    navigate(eventPath(eventId, profileId), {
       state: { eventContextQueue: rows.map((r) => r.event.Id) } satisfies EventContextHistoryState,
     });
   };

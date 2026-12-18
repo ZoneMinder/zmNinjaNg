@@ -446,6 +446,14 @@ describe('contract Never clauses a grep can decide', () => {
     ).toEqual([]);
   });
 
+  it('[A23] Aggregation: entity paths come from eventPath and monitorPath', () => {
+    // A hand-built path is how two sites lost the owning server (refs #643).
+    expect(
+      offenders(/`\/all\/(events|monitors)\/\$\{/, (f) => f === 'lib/navigation.ts' || f === 'App.tsx'),
+    ).toEqual([]);
+    expect(offenders(/navigate\(\s*`\/events\/\$\{/)).toEqual([]);
+  });
+
   it('Server queries: no inline queryKey arrays outside the key factory', () => {
     expect(offenders(/queryKey:\s*\[/, (f) => f.startsWith('lib/query/'))).toEqual([]);
   });

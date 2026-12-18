@@ -50,6 +50,7 @@ import { EventPreviewPopover } from '../components/timeline/EventPreviewPopover'
 import type { TimelineEvent } from '../components/timeline/timeline-layout';
 import type { MonitorRow } from '../components/timeline/timeline-renderer';
 import type { ScrubberState } from '../components/timeline/TimelineScrubber';
+import { eventPath } from '../lib/navigation';
 
 export default function Timeline() {
   const navigate = useNavigate();
@@ -116,8 +117,7 @@ export default function Timeline() {
     if (scrubberStateRef.current) {
       sessionStorage.setItem(SCRUBBER_KEY, JSON.stringify(scrubberStateRef.current));
     }
-    const path = profileId ? `/all/events/${profileId}/${eventId}` : `/events/${eventId}`;
-    navigate(path, { state: { from: '/timeline' } });
+    navigate(eventPath(eventId, profileId), { state: { from: '/timeline' } });
   }, [navigate]);
 
   // Event preview popover state

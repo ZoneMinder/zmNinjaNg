@@ -29,6 +29,7 @@ import { useAuthSlice } from '../../stores/auth';
 import { useOpenMonitorEvents } from '../../hooks/useOpenMonitorEvents';
 import { useMonitorMuted } from '../../hooks/useMonitorMuted';
 import { MonitorInfoPopover } from './MonitorInfoPopover';
+import { monitorPath } from '../../lib/navigation';
 
 interface MonitorCardComponentProps extends MonitorCardProps {
   /** Callback to open the settings dialog for this monitor. `profileId` is
@@ -131,7 +132,7 @@ function MonitorCardComponent({
 
   const goToDetail = () => {
     navigate(
-      profileId != null ? `/all/monitors/${profileId}/${monitor.Id}` : `/monitors/${monitor.Id}`,
+      monitorPath(monitor.Id, profileId),
       { state: { from: '/monitors' } }
     );
   };

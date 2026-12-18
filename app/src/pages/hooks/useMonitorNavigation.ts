@@ -17,6 +17,7 @@ import { useSwipeNavigation } from '../../hooks/useSwipeNavigation';
 import { MONITOR_NAVIGATION } from '../../lib/zmninja-ng-constants';
 import { queryKeys } from '../../lib/query/query-keys';
 import type { MonitorData, ProfileId } from '../../api/types';
+import { monitorPath } from '../../lib/navigation';
 
 interface UseMonitorNavigationOptions {
   currentMonitorId: string | undefined;
@@ -80,7 +81,7 @@ export function useMonitorNavigation({
   const [wrapNotice, setWrapNotice] = useState(false);
   const { currentProfile, settings } = useCurrentProfile();
   const effectiveProfileId = profileId ?? currentProfile?.id;
-  const monitorPath = (id: string) => (profileId ? `/all/monitors/${profileId}/${id}` : `/monitors/${id}`);
+  const pathTo = (id: string) => monitorPath(id, profileId);
 
   // Fetch all monitors for navigation
   const { data: monitorsData } = useQuery({
@@ -128,7 +129,7 @@ export function useMonitorNavigation({
     if (!hasNext) return;
     const wrapped = currentIndex === enabledMonitors.length - 1;
     const nextMonitor = enabledMonitors[wrapped ? 0 : currentIndex + 1];
-    navigate(monitorPath(nextMonitor.Monitor.Id), { replace: true, state: location.state });
+    navigate(pathTo(nextMonitor.Monitor.Id), { replace: true, state: location.state });
     setWrapNotice(wrapped);
   };
 
@@ -136,7 +137,7 @@ export function useMonitorNavigation({
     if (!hasPrev) return;
     const wrapped = currentIndex === 0;
     const prevMonitor = enabledMonitors[wrapped ? enabledMonitors.length - 1 : currentIndex - 1];
-    navigate(monitorPath(prevMonitor.Monitor.Id), { replace: true, state: location.state });
+    navigate(pathTo(prevMonitor.Monitor.Id), { replace: true, state: location.state });
     setWrapNotice(wrapped);
   };
 
@@ -170,11 +171,11 @@ export function useMonitorNavigation({
     const intervalId = window.setInterval(() => {
       const nextIndex = currentIndex + 1 < enabledMonitors.length ? currentIndex + 1 : 0;
       const nextMonitor = enabledMonitors[nextIndex];
-      navigate(monitorPath(nextMonitor.Monitor.Id), { replace: true, state: location.state });
+      navigate(pathTo(nextMonitor.Monitor.Id), { replace: true, state: location.state });
     }, cycleSeconds * 1000);
 
     return () => window.clearInterval(intervalId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- monitorPath is derived from profileId, already a dep
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pathTo is derived from profileId, already a dep
   }, [currentIndex, enabledMonitors, location.state, navigate, cycleSeconds, profileId]);
 
   return {

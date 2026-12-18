@@ -20,6 +20,7 @@ import { useReturnFlash } from '../../hooks/useReturnFlash';
 import { useReturnHighlightStore } from '../../stores/returnHighlight';
 import { useDeleteSelectionStore, eventSelectionKey } from '../../stores/deleteSelection';
 import type { Event, ProfileId } from '../../api/types';
+import { eventPath, monitorPath } from '../../lib/navigation';
 
 interface CompactEventRowProps {
   event: Event;
@@ -89,8 +90,7 @@ export function CompactEventRow({ event, thumbnailUrls, aspectRatio, objectFit =
   const open = () => {
     markViewed(event.Id);
     // All mode: deep route carries the owning profile (refs #337).
-    const path = profileId ? `/all/events/${profileId}/${event.Id}` : `/events/${event.Id}`;
-    navigate(path, { state: { from: `/monitors/${event.MonitorId}`, ...openState } });
+    navigate(eventPath(event.Id, profileId), { state: { from: monitorPath(event.MonitorId), ...openState } });
   };
 
   return (

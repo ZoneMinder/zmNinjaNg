@@ -47,6 +47,7 @@ import {
   DialogTitle,
   DialogDescription,
 } from './ui/dialog';
+import { monitorPath } from '../lib/navigation';
 
 export function KeyboardShortcuts() {
   const navigate = useNavigate();
@@ -119,8 +120,7 @@ export function KeyboardShortcuts() {
     // The first match in scope order owns the number - same monitor the
     // Monitors page shows first for it (refs #337).
     const owner = monitors.find((m) => m.item.Monitor.Id === monitorId);
-    const path = isAllMode && owner ? `/all/monitors/${owner.profileId}/${monitorId}` : `/monitors/${monitorId}`;
-    navigate(path, { state: { from: location.pathname } });
+    navigate(monitorPath(monitorId, isAllMode ? owner?.profileId : undefined), { state: { from: location.pathname } });
   }, [monitors, isAllMode, navigate, location.pathname, clearBuffer, t]);
 
   const onKeyDown = useCallback(

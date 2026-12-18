@@ -19,6 +19,7 @@ import { MONITOR_UI } from '../../lib/zmninja-ng-constants';
 import { MontageMonitor } from '../monitors/MontageMonitor';
 import { LiveActivityStateIcon } from './LiveActivityStateIcon';
 import { HintButton } from '../ui/button';
+import { monitorPath } from '../../lib/navigation';
 
 interface LiveActivityTileProps {
   entry: ActiveMonitorEntry;
@@ -94,7 +95,7 @@ export function LiveActivityTile({
   // against its own server without switching the active profile (refs #337).
   const openMonitor = useCallback(() => {
     navigate(
-      profileId ? `/all/monitors/${profileId}/${monitor.Id}` : `/monitors/${monitor.Id}`,
+      monitorPath(monitor.Id, profileId),
       { state: { from: '/live-activity' } },
     );
   }, [navigate, profileId, monitor.Id]);

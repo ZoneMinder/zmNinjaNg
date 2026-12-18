@@ -69,6 +69,7 @@ import { thumbnailTargets } from '../components/montage/swap-targets';
 import {
   lockedLayout, placeInCell, slotsFor, swapInSlots, templateKeyOf, unlockedLayout,
 } from '../components/montage/template-lock';
+import { monitorPath } from '../lib/navigation';
 
 // Clears the applied template when another layout replaces it (refs #631).
 // The lock stays, so the next template applies locked.
@@ -467,7 +468,7 @@ export default function Montage() {
     const mon = cappedMonitors[focusedMonitorIndex];
     if (mon) {
       navigate(
-        mon.profileId ? `/all/monitors/${mon.profileId}/${mon.Monitor.Id}` : `/monitors/${mon.Monitor.Id}`,
+        monitorPath(mon.Monitor.Id, mon.profileId),
         { state: { from: '/montage' } }
       );
     }

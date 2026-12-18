@@ -27,7 +27,7 @@ import { buildThumbnailChain } from '../lib/event/thumbnail-chain';
 import { playNotificationSound } from '../lib/event/notification-sound';
 import { EventThumbnail } from './events/EventThumbnail';
 import { log, LogLevel } from '../lib/logger';
-import { navigationService } from '../lib/navigation';
+import { navigationService, eventPath } from '../lib/navigation';
 import { useTranslation } from 'react-i18next';
 import {
   onProfileSwitchRequest,
@@ -271,7 +271,7 @@ export function NotificationHandler() {
                 label: t('common.view'),
                 onClick: () => {
                   // Navigate to event detail
-                  navigate(`/events/${latestEvent.EventId}`);
+                  navigate(eventPath(latestEvent.EventId));
                 },
               }
             : undefined,

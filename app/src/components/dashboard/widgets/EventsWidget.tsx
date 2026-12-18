@@ -42,6 +42,7 @@ import { resolveQueryError } from '../../../lib/query/query-error';
 import type { Scoped, ProfileError } from '../../../api/scoped-types';
 import type { EventData, ProfileId } from '../../../api/types';
 import type { MonitorRef } from '../../../stores/dashboard';
+import { eventPath } from '../../../lib/navigation';
 
 interface EventsWidgetProps {
     /** Single profile: optional monitor IDs to filter events */
@@ -163,9 +164,7 @@ export const EventsWidget = memo(function EventsWidget({
             {list.map((scopedEvent) => {
                 const event = scopedEvent.item;
                 const tags = eventTagMap.get(event.Event.Id) || [];
-                const detailPath = isAllMode
-                    ? `/all/events/${scopedEvent.profileId}/${event.Event.Id}`
-                    : `/events/${event.Event.Id}`;
+                const detailPath = eventPath(event.Event.Id, isAllMode ? scopedEvent.profileId : undefined);
                 return (
                     <div
                         key={`${scopedEvent.profileId}-${event.Event.Id}`}
