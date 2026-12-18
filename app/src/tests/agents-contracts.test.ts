@@ -186,13 +186,14 @@ describe('agent entry files load the instructions', () => {
 });
 
 describe('knowledge files stay evidence-backed and private-data-free (M5)', () => {
-  const knowledgeFiles = [
-    'agents/project/domain-context.md',
-    'agents/project/llm-models.md',
-    'agents/generic/claude-workflows.md',
-    'agents/project/glossary.md',
-    'agents/project/out-of-scope.md',
-  ];
+  // Every playbook under agents/, so a new one is checked without a list edit.
+  const knowledgeFiles = (function mdUnder(dir: string): string[] {
+    return fs.readdirSync(path.join(repoRoot, dir), { withFileTypes: true }).flatMap((entry) => {
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) return mdUnder(rel);
+      return entry.name.endsWith('.md') ? [rel] : [];
+    });
+  })('agents');
 
   it('the PR template offers the Acceptance heading the pr-gates.yml job requires', () => {
     // This asserts the template only. It is NOT the gate on P1's
@@ -216,9 +217,14 @@ describe('knowledge files stay evidence-backed and private-data-free (M5)', () =
     }
   });
 
-  it('every commit hash cited in domain-context exists in this repo', () => {
-    const md = fs.readFileSync(path.join(repoRoot, 'agents/project/domain-context.md'), 'utf8');
-    const hashes = [...new Set([...md.matchAll(/\b[0-9a-f]{8}\b/g)].map((m) => m[0]))];
+  it('[A72] every commit hash cited under agents/ exists in this repo', () => {
+    // Git abbreviates to as few as 7 characters and to more as the repo grows,
+    // so any length counts. A hex token with no letter or no digit is a
+    // number or a word, not a hash.
+    const tokens = knowledgeFiles.flatMap((file) =>
+      [...fs.readFileSync(path.join(repoRoot, file), 'utf8').matchAll(/\b[0-9a-f]{7,40}\b/g)].map((m) => m[0]),
+    );
+    const hashes = [...new Set(tokens.filter((t) => /[a-f]/.test(t) && /\d/.test(t)))];
     expect(hashes.length).toBeGreaterThan(0);
     const results = execFileSync('git', ['cat-file', '--batch-check'], {
       cwd: repoRoot,
@@ -229,7 +235,7 @@ describe('knowledge files stay evidence-backed and private-data-free (M5)', () =
     expect(missing, 'cited commit hashes must resolve to commits').toEqual([]);
   });
 
-  it('agent knowledge files contain no emails or IP addresses', () => {
+  it('[A72] agent knowledge files contain no emails or IP addresses', () => {
     for (const file of knowledgeFiles) {
       const text = fs.readFileSync(path.join(repoRoot, file), 'utf8');
       expect(text, `${file} contains an IP address`).not.toMatch(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/);

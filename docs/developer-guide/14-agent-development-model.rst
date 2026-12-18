@@ -150,10 +150,10 @@ instruction files and the developer guide:
 - AGENTS.md contains no project names.
 - AGENTS.md, AGENTS.project.md, and CLAUDE.md together stay under a word
   limit.
-- Every commit hash cited in ``domain-context.md`` exists in the history.
-- ``domain-context.md``, ``llm-models.md``, ``glossary.md``,
-  ``out-of-scope.md``, and ``claude-workflows.md`` contain no email addresses
-  or IP addresses.
+- Every commit hash cited in a playbook under ``agents/`` exists in the
+  history. A hash is any hex token of 7 to 40 characters that holds both a
+  letter and a digit.
+- No playbook under ``agents/`` contains an email address or an IP address.
 - Every rule ID cited in the developer guide exists in AGENTS.md.
 - No heading in the developer guide or in a playbook starts with "The".
 - The developer guide cites no line numbers and no symbols that were removed
