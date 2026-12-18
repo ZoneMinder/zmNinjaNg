@@ -23,7 +23,7 @@ Events are displayed as cards showing:
 
 Events from the last 7 days also show how long ago they occurred, displayed next to the date and time.
 
-Older events load automatically as you scroll.
+The list shows one page of events at a time. To see older ones, press **Load More** at the end of the list or grid.
 
 In a {doc}`profiles` group, the group-by-server toggle in the toolbar splits the list, and the grid, into one section per server, with the server's name above each section. Events inside a section stay in time order, and the count at the top still covers every server. Turn the button off to go back to a single list sorted by time across all of them.
 

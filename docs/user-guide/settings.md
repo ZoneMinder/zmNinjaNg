@@ -332,7 +332,7 @@ The server rows under Network set how the app reaches that server:
 
 | Setting | Description |
 |---------|-------------|
-| **Allow Self-Signed Certificates** | Shown only when the Portal URL uses HTTPS. Enable when your ZoneMinder server uses a self-signed certificate. On native platforms (iOS/Android/desktop) the app pins the certificate fingerprint on first connection; toggling this off and back on lets you re-pin. |
+| **Allow Self-Signed Certificates** | Shown only when the Portal URL uses HTTPS. Enable when your ZoneMinder server uses a self-signed certificate. On iOS and Android the app pins the certificate fingerprint on first connection; toggling this off and back on lets you re-pin. The desktop app does not pin: while this is on, it accepts any certificate from any server. On desktop it is safer to leave this off and add your certificate to the system trust store. |
 | **API timeout** | Seconds to wait for a server API request before it is aborted, so a stalled request errors and retries instead of leaving a screen stuck loading. Default 15. Set `0` to disable the timeout (wait forever). Does not apply to downloads. |
 
 ### Bandwidth Mode

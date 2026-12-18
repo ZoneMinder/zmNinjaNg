@@ -8,7 +8,7 @@ ZoneMinder 1.36 or newer with API access enabled (`OPT_USE_API = 1`).
 
 ### Does zmNinjaNg work with self-signed certificates?
 
-Yes. Enable **Allow self-signed certificates** in Settings > Network (the toggle is shown only when the Portal URL uses HTTPS), or toggle it when adding a new profile. On native platforms (iOS/Android/desktop) the certificate fingerprint is pinned on first connection. Using [Let's Encrypt](https://letsencrypt.org/) (free) or another trusted CA is still recommended. You can also use plain HTTP if your server is on a local network.
+Yes. Enable **Allow self-signed certificates** in Settings > Network (the toggle is shown only when the Portal URL uses HTTPS), or toggle it when adding a new profile. On iOS and Android the certificate fingerprint is pinned on first connection. The desktop app does not pin: while the toggle is on, it accepts any certificate, so on desktop it is safer to add your certificate to the system trust store instead. Using [Let's Encrypt](https://letsencrypt.org/) (free) or another trusted CA is still recommended. You can also use plain HTTP if your server is on a local network.
 
 ### Linux desktop: login works but live streams and images stay black
 

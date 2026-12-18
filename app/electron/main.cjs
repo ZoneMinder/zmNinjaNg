@@ -170,7 +170,6 @@ const ICON_PATH = path.join(__dirname, 'icons', 'icon.png');
 // The renderer fetches the user's ZoneMinder server, which generally does not
 // send CORS headers, so same-origin enforcement is disabled (this is a desktop
 // client hitting a user-configured server, like the Capacitor builds).
-// This is an experiment shell, not a hardened production build.
 const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL;
 
 // Persist the window size/position so it reopens where the user left it (refs
@@ -280,11 +279,10 @@ function createWindow() {
 }
 
 // Accept self-signed certificates only when the active profile allows it.
-// Known gap vs the native builds: when enabled this trusts any cert for any
-// host (no TOFU fingerprint pinning), because the Electron shell has no
-// cert-fetch/pin path (getServerCertFingerprint is native-only). Tracked as a
-// hardening item for this experimental shell; do not promote to a production
-// desktop build without fingerprint pinning here.
+// Accepted risk in the released desktop build: when enabled this trusts any
+// cert for any host, with no fingerprint pinning, because Electron has no
+// cert-fetch/pin path (getServerCertFingerprint is native-only). The user guide
+// says so and recommends adding the certificate to the system store instead.
 app.on('certificate-error', (event, _webContents, _url, _error, _cert, callback) => {
   if (trustSelfSigned) {
     event.preventDefault();

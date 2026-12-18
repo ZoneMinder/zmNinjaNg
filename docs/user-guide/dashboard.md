@@ -56,8 +56,8 @@ In landscape mode, the grid layout is used, similar to the desktop view.
 
 Dashboard widgets refresh automatically based on your bandwidth settings:
 
-- **Normal mode**: Widgets refresh every 30 seconds
-- **Low bandwidth mode**: Widgets refresh every 60 seconds
+- **Events widget**: every 30 seconds, or every 60 in low bandwidth mode
+- **Timeline and Heatmap widgets**: every 60 seconds, or every 120 in low bandwidth mode
 
 You can also pull down to manually refresh on mobile devices.
 
