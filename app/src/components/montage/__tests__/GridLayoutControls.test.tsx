@@ -152,6 +152,16 @@ describe('GridLayoutControls', () => {
     expect(screen.getByTestId('montage-layout-trigger')).toHaveAccessibleName('montage.layout: T6');
   });
 
+  // Only the desktop copy of the templates was a named group (refs #643 P2-7).
+  it('[A37] groups the phone sheet\'s templates under the Templates name', async () => {
+    const user = userEvent.setup();
+    render(<GridLayoutControls {...baseProps} isMobile />);
+    await user.click(screen.getByTestId('montage-layout-trigger'));
+    const group = await screen.findByRole('group', { name: 'montage.templates' });
+    expect(within(group).getByTestId('montage-template-option-t1').getAttribute('aria-label'))
+      .toBe('montage.template_number 1');
+  });
+
   it('renders the mobile sheet with preset testids', async () => {
     const user = userEvent.setup();
     render(<GridLayoutControls {...baseProps} isMobile />);

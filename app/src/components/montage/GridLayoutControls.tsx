@@ -243,7 +243,7 @@ export function GridLayoutControls({
                 <LockIcon className="h-4 w-4" />
               </Button>
             </div>
-            <div className="grid grid-cols-4 gap-2">
+            <div role="group" aria-label={t('montage.templates')} className="grid grid-cols-4 gap-2">
               {TEMPLATE_ENTRIES.map(({ id, config, number }) => (
                 <Button
                   key={id}
