@@ -218,7 +218,7 @@ describe('http:request handler', () => {
     });
   });
 
-  it('returns a timeout as a structured AbortError envelope', async () => {
+  it('[A16] returns a timeout as a structured TimeoutError envelope', async () => {
     vi.useFakeTimers();
     mockNetFetch.mockImplementationOnce(
       (_url: string, opts: { signal: AbortSignal }) =>
@@ -239,7 +239,7 @@ describe('http:request handler', () => {
 
     expect(result).toEqual({
       ok: false,
-      error: { name: 'AbortError', message: 'Request timed out after 5000ms' },
+      error: { name: 'TimeoutError', message: 'Request timed out after 5000ms' },
     });
     vi.useRealTimers();
   });

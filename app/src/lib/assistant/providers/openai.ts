@@ -319,10 +319,10 @@ export function suggestOllamaBaseUrl(zoneminderUrl: string | undefined): string 
  * Whether an error is a request that ran out of time rather than one the
  * server answered.
  *
- * The two HTTP paths report it differently: the web adapter aborts the signal
- * (a `DOMException` named 'AbortError'), while the native one rejects with a
- * plain `Error` reading "Native request timed out after Nms". Both mean the
- * same thing to a caller deciding what to tell the user.
+ * The HTTP paths report it differently: web and Electron reject with a
+ * `TimeoutError`, while the native one rejects with a plain `Error` reading
+ * "Native request timed out after Nms". An abort is folded in as well. All
+ * mean the same thing to a caller deciding what to tell the user.
  */
 export function isTimeoutError(error: unknown): boolean {
   if (isAbortError(error)) return true;

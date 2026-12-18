@@ -66,12 +66,13 @@ ipcMain.handle('http:request', async (_event, req) => {
     // Return both as a structured failure so Electron does not log them as
     // unhandled ipcMain.handle rejections. adapter-electron.ts rebuilds the
     // thrown Error from this envelope, preserving the name.
-    const isAbort = timedOut || (err && err.name === 'AbortError');
+    // A timeout is named TimeoutError so the renderer does not mistake it for
+    // a user cancel (AbortError).
     return {
       ok: false,
       error: {
-        name: isAbort ? 'AbortError' : (err && err.name) || 'Error',
-        message: isAbort && timedOut
+        name: timedOut ? 'TimeoutError' : (err && err.name) || 'Error',
+        message: timedOut
           ? `Request timed out after ${timeoutMs}ms`
           : (err && err.message) || String(err),
       },

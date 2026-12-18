@@ -1005,6 +1005,13 @@ CapacitorHttp ``connectTimeout``/``readTimeout`` (so the native socket gives up)
 and races the request against a JS timer (so the promise settles on time even
 though the underlying native request can't be cancelled).
 
+A timeout must not look like a user cancel. ``withTimeoutSignal`` aborts with a
+``DOMException`` named ``TimeoutError``, ``fetch`` and the Electron adapter
+reject with that reason, and the Electron main process names its own timeout
+``TimeoutError`` too. ``isAbortError`` is therefore true only when the caller's
+signal aborted. Discovery relies on this: a candidate that times out is skipped
+and the next one is tried, where a cancel stops the whole run.
+
 Bandwidth mode settings
 ~~~~~~~~~~~~~~~~~~~~~~~
 

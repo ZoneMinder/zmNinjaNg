@@ -10,6 +10,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { discoverZoneminder, DiscoveryError } from '../discovery';
 import type { ApiClient } from '../../api/client';
 import { imageLoads } from '../../tests/fake-image-load';
+import { withTimeoutSignal } from '../../lib/http/timeout';
 
 vi.mock('../../api/store-gates', () => ({
   createStoreApiClient: vi.fn((_baseURL: string) => {
@@ -193,6 +194,30 @@ describe('discoverZoneminder', () => {
       const result = await discoverZoneminder('zm.example.com');
 
       expect(result.portalUrl).toMatch(/^http:\/\//);
+    });
+
+    it('[A16] tries the next candidate when the first one times out', async () => {
+      // The first probe hangs until its real timeout signal fires, then rejects
+      // with the signal's reason, as fetch and the Electron adapter do.
+      const mockGet = vi.fn()
+        .mockImplementationOnce((_path: string, opts: { timeout: number; signal?: AbortSignal }) => {
+          const { signal } = withTimeoutSignal(opts.timeout, opts.signal);
+          return new Promise((_resolve, reject) => {
+            signal!.addEventListener('abort', () => reject(signal!.reason));
+          });
+        })
+        .mockResolvedValueOnce({ status: 200, data: { version: '1.36.0' } });
+      vi.mocked(createStoreApiClient).mockReturnValue({ get: mockGet } as unknown as ApiClient);
+
+      vi.useFakeTimers();
+      try {
+        const pending = discoverZoneminder('http://zm.example.com');
+        await vi.advanceTimersByTimeAsync(5000);
+        const result = await pending;
+        expect(result.apiUrl).toBe('http://zm.example.com/api');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('[A11] marks the result when no scheme was typed and only HTTP answered', async () => {

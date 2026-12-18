@@ -71,7 +71,9 @@ export async function electronHttpRequest<T>(req: AdapterRequest): Promise<HttpR
     envelope = await Promise.race([
       invocation,
       new Promise<never>((_resolve, reject) => {
-        const abort = () => reject(new DOMException('The operation was aborted.', 'AbortError'));
+        // The reason says whether this was a timeout or a caller abort (see
+        // withTimeoutSignal); fall back to an AbortError when there is none.
+        const abort = () => reject(signal.reason ?? new DOMException('The operation was aborted.', 'AbortError'));
         if (signal.aborted) abort();
         else signal.addEventListener('abort', abort, { once: true });
       }),
