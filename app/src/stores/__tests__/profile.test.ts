@@ -15,6 +15,7 @@ import { useSettingsStore } from '../settings';
 import { useDashboardStore } from '../dashboard';
 import { useEventFavoritesStore } from '../eventFavorites';
 import { MobilePushService } from '../../services/pushNotifications';
+import { API_REQUEST } from '../../lib/zmninja-ng-constants';
 
 vi.mock('../../api/store-gates', () => ({
   createStoreApiClient: vi.fn(() => ({ mock: true })),
@@ -446,6 +447,40 @@ describe('Profile Store', () => {
 
     await expect(reLoginForB()).rejects.toBe(unreachable);
     await expect(reLoginForB()).resolves.toBe(false);
+  });
+
+  it('[A79] reLoginFor(id) stops logging in once the server refuses the password, until the retry window passes or the password changes', async () => {
+    const refused = Object.assign(new Error('Unauthorized'), { status: 401, host: 'w.test' });
+    const postForm = vi.fn().mockRejectedValue(refused);
+    vi.mocked(createStoreApiClient).mockImplementation(() => ({ postForm }) as never);
+    vi.mocked(getSecureValue).mockResolvedValue('wrong-secret');
+    useProfileStore.setState({
+      profiles: [
+        { id: asProfileId('w'), name: 'W', apiUrl: 'https://w.test', portalUrl: 'https://w.test', cgiUrl: 'https://w.test/cgi-bin', isDefault: true, createdAt: 1, username: 'admin-w', password: 'stored-securely' },
+      ],
+      currentProfileId: asProfileId('w'),
+    });
+    getSession(asProfileId('w'));
+    const reLogin = vi.mocked(createStoreApiClient).mock.calls[0][1] as () => Promise<boolean>;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+
+    // Every polled request calls reLogin; only the first may reach the server.
+    await expect(reLogin()).resolves.toBe(false);
+    await expect(reLogin()).resolves.toBe(false);
+    await expect(reLogin()).resolves.toBe(false);
+    expect(postForm).toHaveBeenCalledTimes(1);
+
+    now.mockReturnValue(1_000_000 + API_REQUEST.refusedLoginRetryMs);
+    await expect(reLogin()).resolves.toBe(false);
+    expect(postForm).toHaveBeenCalledTimes(2);
+
+    // A new password drops the session; its rebuilt re-login tries at once.
+    await useProfileStore.getState().updateProfile(asProfileId('w'), { password: 'right-secret' });
+    getSession(asProfileId('w'));
+    const reLoginAfterEdit = vi.mocked(createStoreApiClient).mock.calls.at(-1)![1] as () => Promise<boolean>;
+    await expect(reLoginAfterEdit()).resolves.toBe(false);
+    expect(postForm).toHaveBeenCalledTimes(3);
+    now.mockRestore();
   });
 
   it('getFreshAccessToken(B) self-heals via B\'s own reLogin, not the current profile\'s (refs #337)', async () => {

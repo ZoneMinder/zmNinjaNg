@@ -25,7 +25,7 @@ import { setProfileSettingsGate } from '../lib/profile/profile-settings';
 import { getSession, dropSession, dropAllSessions, registerSessionsGate } from '../services/sessions';
 import { stopEventPoller } from '../services/eventPoller';
 import { registerServerResolverGate } from '../lib/zm/server-resolver';
-import { STORAGE_KEYS } from '../lib/zmninja-ng-constants';
+import { API_REQUEST, STORAGE_KEYS } from '../lib/zmninja-ng-constants';
 import { useAuthStore, getAuthSlice, registerAuthClientResolver } from './auth';
 import { useSettingsStore } from './settings';
 import { useDashboardStore } from './dashboard';
@@ -834,6 +834,10 @@ registerSessionsGate({
   getProfile: (id) => useProfileStore.getState().profiles.find((p) => p.id === id),
   getCurrentProfileId: () => useProfileStore.getState().currentProfileId,
   reLoginFor: (id) => {
+    // When the server last refused this profile's stored password (see
+    // API_REQUEST.refusedLoginRetryMs). Changing the credentials drops the
+    // session, and the rebuilt one gets a fresh closure.
+    let refusedAt: number | undefined;
     const doReLogin = async (): Promise<boolean> => {
       const profile = useProfileStore.getState().profiles.find((p) => p.id === id);
       if (!profile) {
@@ -844,6 +848,11 @@ registerSessionsGate({
       // No credentials means no auth required (public server) - not a failure.
       if (!profile.username || !profile.password) return true;
 
+      if (refusedAt !== undefined && Date.now() - refusedAt < API_REQUEST.refusedLoginRetryMs) {
+        log.profileService('reLoginFor: password was refused recently; not retrying yet', LogLevel.DEBUG, { profileId: id });
+        return false;
+      }
+
       const password = await useProfileStore.getState().getDecryptedPassword(id);
       if (!password) {
         log.profileService('reLoginFor: no stored credentials', LogLevel.WARN, { profileId: id });
@@ -852,13 +861,16 @@ registerSessionsGate({
 
       try {
         await useAuthStore.getState().login(id, profile.username, password);
+        refusedAt = undefined;
         return true;
       } catch (e) {
         log.profileService('reLoginFor failed', LogLevel.ERROR, { profileId: id, error: e });
+        const status = (e as { status?: number })?.status;
+        if (status === 401) refusedAt = Date.now();
         // No status means the login never reached the server (network down at
         // launch). Rethrow so the caller surfaces "cannot reach host" and keeps
         // retrying; `false` becomes a 401 "Authentication required" instead.
-        if ((e as { status?: number })?.status === undefined) throw e;
+        if (status === undefined) throw e;
         return false;
       }
     };

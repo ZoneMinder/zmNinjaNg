@@ -22,6 +22,11 @@ export const API_REQUEST = {
   // can hang (e.g. when the HTTP connection pool is saturated) so the UI can
   // error and retry instead of stalling forever.
   defaultTimeoutSeconds: 15,
+  // After the server refuses a profile's stored password (401 on login), the
+  // automatic re-login waits this long before trying it again. Every polled
+  // request asks for a re-login, so without it a wrong password reached the
+  // server about three times a second. A changed password is tried at once.
+  refusedLoginRetryMs: 5 * 60 * 1000,
   // Bounds for the user-facing setting (seconds).
   minTimeoutSeconds: 0,
   maxTimeoutSeconds: 120,
