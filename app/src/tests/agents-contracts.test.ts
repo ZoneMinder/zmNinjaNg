@@ -103,6 +103,15 @@ describe('AGENTS.project.md architecture contracts', () => {
     const listed = pathLine.match(/`app\/src\/locales\/` \(([^)]+)\)/)?.[1].split(/,\s*/) ?? [];
     expect(listed.sort()).toEqual([...LANGUAGE_CODES].sort());
   });
+
+  it('[A60] Getting Started lists every bundled locale', () => {
+    // It said 7 languages and left out Persian for months after fa shipped.
+    const md = fs.readFileSync(path.join(repoRoot, 'docs/user-guide/getting-started.md'), 'utf8');
+    const row = md.split('\n').find((l) => l.startsWith('| Internationalization')) ?? '';
+    const listed = row.match(/\(([A-Z, ]+)\)/)?.[1].split(/,\s*/).map((c) => c.toLowerCase()) ?? [];
+    expect(listed.sort()).toEqual([...LANGUAGE_CODES].sort());
+    expect(row).toContain(`${LANGUAGE_CODES.length} languages`);
+  });
 });
 
 describe('AGENTS.md stays portable', () => {
