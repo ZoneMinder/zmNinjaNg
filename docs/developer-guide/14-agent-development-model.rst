@@ -222,7 +222,10 @@ whatever the pull request title says. The title matters only when source
 changed and no unit test did. A title type that marks no behavior change
 (``docs``, ``chore``, ``ci``, ``refactor``, ``build``, ``style``, ``test``,
 ``revert``) then lets the change through, which is what a real refactor looks
-like. The job prints a warning when it does, because nothing checked the title.
+like, but only when every commit that changes source has one of those types
+in its own subject too. A ``chore:`` title over a ``feat:`` commit still fails.
+The job prints a warning when it lets a change through, because nothing
+checked the title.
 
 A direct push to ``main`` has no pull request title. Each commit in the push
 that changes source then needs one of those types in its own subject, or a

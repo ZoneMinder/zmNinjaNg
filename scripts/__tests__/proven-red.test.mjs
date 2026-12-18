@@ -140,6 +140,25 @@ test('proveRed fails a behavior change that brings no unit test', () => {
   }
 });
 
+test('[A76] a skip-type title does not excuse a feat commit that changes source with no test', () => {
+  const { dir, git } = repo();
+  try {
+    writeFileSync(join(dir, 'app/src/lib/sum.ts'), 'export const sum = (a, b) => a + b + 1;\n');
+    git('commit', '-qam', 'feat: y');
+    const head = git('rev-parse', 'HEAD');
+    const run = (title) => proveRed({ base: `${head}^`, head, repo: dir, title, runTests: red, log: () => {} });
+    assert.equal(run('chore: y'), 1);
+    assert.equal(run('feat: y'), 1);
+    // A commit that is itself a skip type is still excused by the title.
+    writeFileSync(join(dir, 'app/src/lib/sum.ts'), 'export const sum = (a, b) => b + a + 1;\n');
+    git('commit', '-qam', 'refactor: swap');
+    const refactor = git('rev-parse', 'HEAD');
+    assert.equal(proveRed({ base: `${refactor}^`, head: refactor, repo: dir, title: 'chore: y', runTests: red, log: () => {} }), 0);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('a ratchet baseline is bookkeeping, not source', () => {
   const split = classify(['app/.quality-baseline.json', 'app/.lint-baseline.json', 'app/src/hooks/__tests__/x.test.ts']);
   assert.deepEqual(split.source, []);
