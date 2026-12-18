@@ -216,7 +216,6 @@ describe('e2e step definitions', () => {
     'common.steps.ts': 6,
     'dashboard.steps.ts': 2,
     'events.steps.ts': 12,
-    'group-filter.steps.ts': 3,
     'hidden-monitors.steps.ts': 1,
     'kiosk.steps.ts': 5,
     'profiles.steps.ts': 2,

@@ -6,14 +6,15 @@ import { log } from '../../src/lib/logger';
 
 const { When, Then } = createBdd();
 
-let groupFilterAvailable = false;
+// Whether a group can be picked is a server fact, read from the API by the
+// step that picks one ([A63], refs #643). Reading it from the UI, or leaving it to a step the
+// scenario never calls, turned every later step into a skip.
+let serverHasGroups = false;
+let selectedGroupLabel = '';
 let monitorCountBeforeFilter = 0;
 
 // Group Filter Steps
 Then('I should see the group filter if groups are available', async ({ page }) => {
-  // Whether the filter should render is a server-side fact. Reading it from the
-  // UI made the step self-confirming: a filter that stopped rendering set
-  // groupFilterAvailable to false and every later step skipped itself.
   const serverGroupCount = await getGroupCount();
   const groupFilter = page.getByTestId('group-filter-select');
 
@@ -22,81 +23,62 @@ Then('I should see the group filter if groups are available', async ({ page }) =
       timeout: testConfig.timeouts.element,
     })
     .toBe(serverGroupCount > 0);
-
-  groupFilterAvailable = serverGroupCount > 0;
-  log.info('E2E: Group filter check', {
-    component: 'e2e',
-    available: groupFilterAvailable,
-    serverGroupCount,
-  });
+  log.info('E2E: Group filter check', { component: 'e2e', serverGroupCount });
 });
 
 When('I select a group from the filter if available', async ({ page }) => {
-  // groupFilterAvailable stays as the previous step derived it from the server.
-  // Re-reading it from the UI here is what made the whole file self-confirming.
-  if (!groupFilterAvailable) return;
+  serverHasGroups = (await getGroupCount()) > 0;
+  selectedGroupLabel = '';
+  if (!serverHasGroups) {
+    log.info('E2E: Server has no monitor groups, nothing to select', { component: 'e2e' });
+    return;
+  }
 
   const groupFilter = page.getByTestId('group-filter-select');
-  await expect(groupFilter).toBeVisible({ timeout: testConfig.timeouts.element });
+  await expect(groupFilter).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
 
-  // Store current monitor count before filtering
   const monitorCards = page.getByTestId('monitor-card');
-  monitorCountBeforeFilter = await monitorCards.count().catch(() => 0);
+  await expect(monitorCards.first()).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+  monitorCountBeforeFilter = await monitorCards.count();
 
   await groupFilter.click();
   // The server said there is at least one group, so an option must appear.
-  // Waiting on it replaces the fixed sleep for the dropdown animation.
   const groupOption = page.getByTestId(/^group-filter-\d+$/).first();
   await expect(groupOption).toBeVisible({ timeout: testConfig.timeouts.element });
+  // The option reads "Name (count)"; the trigger shows the name alone.
+  selectedGroupLabel = (await groupOption.locator('span.truncate').innerText()).trim();
+  expect(selectedGroupLabel).not.toBe('');
   await groupOption.click();
-  log.info('E2E: Selected group from filter', { component: 'e2e' });
+  log.info('E2E: Selected group from filter', { component: 'e2e', selectedGroupLabel });
 });
 
+/** The trigger names the chosen group, or the server has none to choose. */
+const assertChosenGroup = async (page: import('@playwright/test').Page) => {
+  if (!serverHasGroups) return;
+  await expect(page.getByTestId('group-filter-select')).toContainText(selectedGroupLabel, {
+    timeout: testConfig.timeouts.pageLoad,
+  });
+};
+
 Then('the filter should be applied', async ({ page }) => {
-  if (!groupFilterAvailable) {
-    // If no groups, skip the verification
-    log.info('E2E: Skipping filter verification - no groups', { component: 'e2e' });
-    return;
-  }
-
-  // Give time for the filter to apply
-  await page.waitForTimeout(500);
-
-  // Verify the group filter still shows a selection (not "All Monitors")
-  const groupFilter = page.getByTestId('group-filter-select');
-  await expect(groupFilter).toBeVisible();
-  log.info('E2E: Group filter applied', { component: 'e2e' });
+  await assertChosenGroup(page);
 });
 
 When('I clear the group filter if available', async ({ page }) => {
-  if (!groupFilterAvailable) {
-    log.info('E2E: Skipping clear - no group filter', { component: 'e2e' });
-    return;
-  }
+  if (!serverHasGroups) return;
 
-  const groupFilter = page.getByTestId('group-filter-select');
-  await groupFilter.click();
-  await page.waitForTimeout(300);
-
-  // Click "All Monitors" or the clear option
-  const allOption = page.getByTestId('group-filter-all')
-    .or(page.locator('text=/all monitors/i'));
-  if (await allOption.first().isVisible({ timeout: 1000 }).catch(() => false)) {
-    await allOption.first().click();
-  } else {
-    await page.keyboard.press('Escape');
-  }
-  await page.waitForTimeout(500);
+  await page.getByTestId('group-filter-select').click();
+  const allOption = page.getByTestId('group-filter-all');
+  await expect(allOption).toBeVisible({ timeout: testConfig.timeouts.element });
+  await allOption.click();
 });
 
 Then('all monitors should be visible again', async ({ page }) => {
-  if (!groupFilterAvailable) {
-    log.info('E2E: Skipping all monitors check - no group filter', { component: 'e2e' });
-    return;
-  }
+  if (!serverHasGroups) return;
 
   // Clearing the filter restores the unfiltered set, so the count has to come
   // back to what it was before the group was selected.
+  await expect(page.getByTestId('group-filter-select')).not.toContainText(selectedGroupLabel);
   const monitorCards = page.getByTestId('monitor-card');
   await expect
     .poll(() => monitorCards.count(), { timeout: testConfig.timeouts.pageLoad })
@@ -104,13 +86,5 @@ Then('all monitors should be visible again', async ({ page }) => {
 });
 
 Then('the group filter selection should persist', async ({ page }) => {
-  if (!groupFilterAvailable) {
-    log.info('E2E: Skipping persistence check - no group filter', { component: 'e2e' });
-    return;
-  }
-
-  // After navigating away and back, the group filter should still have a selection
-  const groupFilter = page.getByTestId('group-filter-select');
-  await expect(groupFilter).toBeVisible({ timeout: testConfig.timeouts.element });
-  log.info('E2E: Group filter persisted across navigation', { component: 'e2e' });
+  await assertChosenGroup(page);
 });
