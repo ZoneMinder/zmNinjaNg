@@ -10,6 +10,7 @@ import {
 } from '../download';
 import { Platform } from '../../lib/platform';
 import { useBackgroundTasks } from '../../stores/backgroundTasks';
+import { createHttpError } from '../../lib/http/types';
 
 const DEFAULT_HTTP_RESPONSE = {
     status: 200,
@@ -472,9 +473,8 @@ describe('downloadEventVideo (background task lifecycle)', () => {
     it('fails the task and stores the error when the download rejects (native)', async () => {
         // Native has no direct-link fallback (that's web-only), so a genuine
         // HTTP failure propagates all the way to failTask. On web, downloadFileWeb
-        // deliberately falls back to a direct download link on any non-abort
-        // error, so the task there ends up 'completed' rather than 'failed' -
-        // see the "falls back..." coverage in the 'Web Download Logic' suite.
+        // falls back to a direct download link on an error with no status, so
+        // the task there ends up 'completed' - see the [A20] cases below.
         (Platform as any).isNative = true;
         const { httpRequest } = await import('../../lib/http');
         vi.mocked(httpRequest).mockRejectedValueOnce(new Error('network down'));
@@ -488,6 +488,40 @@ describe('downloadEventVideo (background task lifecycle)', () => {
 
         const task = useBackgroundTasks.getState().tasks.find((t) => t.id === taskId)!;
         expect(task.error?.message).toBe('network down');
+    });
+
+    it('[A20] fails the task and opens no fallback link when the server answers with an error status (web)', async () => {
+        (Platform as { isNative: boolean }).isNative = false;
+        const { httpRequest } = await import('../../lib/http');
+        vi.mocked(httpRequest).mockRejectedValueOnce(createHttpError(404, 'Not Found', null, {}));
+        const appendChildSpy = vi.spyOn(document.body, 'appendChild');
+
+        const taskId = downloadEventVideo('https://zm.example.com', '42', 'Front Door');
+
+        await waitFor(() => {
+            expect(useBackgroundTasks.getState().tasks.find((t) => t.id === taskId)?.status).toBe('failed');
+        });
+        const fallbackAnchor = appendChildSpy.mock.calls
+            .map((c) => c[0])
+            .find((el) => el instanceof HTMLAnchorElement && el.target === '_blank');
+        expect(fallbackAnchor).toBeUndefined();
+    });
+
+    it('[A20] keeps the fallback link and completes the task when the failure has no status (web)', async () => {
+        (Platform as { isNative: boolean }).isNative = false;
+        const { httpRequest } = await import('../../lib/http');
+        vi.mocked(httpRequest).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        const appendChildSpy = vi.spyOn(document.body, 'appendChild');
+
+        const taskId = downloadEventVideo('https://zm.example.com', '42', 'Front Door');
+
+        await waitFor(() => {
+            expect(useBackgroundTasks.getState().tasks.find((t) => t.id === taskId)?.status).toBe('completed');
+        });
+        const fallbackAnchor = appendChildSpy.mock.calls
+            .map((c) => c[0])
+            .find((el) => el instanceof HTMLAnchorElement && el.target === '_blank') as HTMLAnchorElement | undefined;
+        expect(fallbackAnchor?.rel).toBe('noopener noreferrer');
     });
 
     it('keeps status=cancelled and does not open a fallback direct-download tab when cancelled mid-flight (web)', async () => {

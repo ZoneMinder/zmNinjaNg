@@ -1152,8 +1152,9 @@ streams a Blob with real progress. The drawer shows progress and a cancel button
    · → :doc:`12-shared-services-and-components`
 
 #. **Web: streaming Blob.** ``downloadFileWeb`` fetches a Blob with streaming
-   progress and triggers a browser download via a temporary anchor, falling back to
-   a direct link if the fetch fails.
+   progress and triggers a browser download via a temporary anchor. When the fetch
+   gets no answer (usually CORS) it falls back to a direct link; when the server
+   answers with an error status it throws, so the task fails.
    `source <https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/src/services/download.ts>`__
    · → :doc:`12-shared-services-and-components`
 

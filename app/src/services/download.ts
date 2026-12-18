@@ -15,7 +15,7 @@
 import { log, LogLevel } from '../lib/logger';
 import { Platform } from '../lib/platform';
 import { wrapWithImageProxyIfNeeded } from '../lib/zm/proxy-utils';
-import { httpRequest, type HttpProgress } from '../lib/http';
+import { httpRequest, type HttpError, type HttpProgress } from '../lib/http';
 
 import { getEventVideoUrl as buildEventVideoUrl } from '../lib/zm/url-builder';
 import { DOWNLOAD } from '../lib/zmninja-ng-constants';
@@ -262,7 +262,14 @@ async function downloadFileWeb(url: string, filename: string, options?: Download
       throw fetchError;
     }
 
-    // If unified HTTP fails, fall back to direct download link
+    // The server answered with an error status (404, 401, 500): a new tab
+    // would only show the same error, so fail instead of reporting success.
+    if ((fetchError as HttpError)?.status !== undefined) {
+      throw fetchError;
+    }
+
+    // No status means the request never got an answer, usually CORS. Fall back
+    // to a direct download link
     // This will open in a new tab and rely on browser's download handling
     log.download('API client download failed, falling back to direct link', LogLevel.WARN, { url, error: fetchError });
 
