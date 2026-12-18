@@ -283,7 +283,7 @@ export function MontageGridSections({
               paused={paused || isTileGated(tileId)}
               forceViewMode={forceViewMode}
               // A preview popping up under a tile being dragged gets in the way.
-              hoverPreview={hoverPreview && !isEditMode}
+              hoverPreview={hoverPreview}
             />
           </MontageTileErrorBoundary>
         </div>

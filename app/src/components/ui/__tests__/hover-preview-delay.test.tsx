@@ -50,4 +50,22 @@ describe('HoverPreview delay setting', () => {
     expect(previewOpenAfter(699)).toBe(false);
     expect(previewOpenAfter(1)).toBe(true);
   });
+
+  it('[A27] closes an open preview when it becomes disabled, and keeps the trigger', () => {
+    useSettingsStore.setState({ profileSettings: {} });
+    const view = (disabled: boolean) => (
+      <HoverPreview aspectRatio={16 / 9} testId="preview" disabled={disabled} renderPreview={() => <div>preview</div>}>
+        <img data-testid="trigger" src="x" alt="" />
+      </HoverPreview>
+    );
+    const { rerender } = render(view(false));
+    const trigger = screen.getByTestId('trigger');
+    fireEvent.mouseEnter(trigger.parentElement as HTMLElement);
+    expect(previewOpenAfter(700)).toBe(true);
+
+    rerender(view(true));
+
+    expect(screen.queryByTestId('preview')).toBeNull();
+    expect(screen.getByTestId('trigger')).toBe(trigger);
+  });
 });

@@ -453,7 +453,7 @@ describe('Montage Page', () => {
     expect(screen.getByTestId('montage-tile-tuning')).toHaveAttribute('data-hover-preview', 'true');
   });
 
-  it('drops the hover preview while the layout is being edited', () => {
+  it('[A27] keeps the hover preview setting on the tiles while the layout is being edited', () => {
     singleProfile({ hoverPreview: { ...DEFAULT_SETTINGS.hoverPreview, montage: true } });
     useScopedMonitorsMock.mockReturnValue({
       monitors: [{ profileId: 'profile-1', profileName: 'Home', item: monitor('1', 'Front Door') }],
@@ -465,7 +465,8 @@ describe('Montage Page', () => {
     render(<Montage />);
     fireEvent.click(screen.getByTestId('montage-edit-toggle'));
 
-    expect(screen.getByTestId('montage-tile-tuning')).toHaveAttribute('data-hover-preview', 'false');
+    // The tile disables the preview itself, so its player stays mounted.
+    expect(screen.getByTestId('montage-tile-tuning')).toHaveAttribute('data-hover-preview', 'true');
   });
 
   // refs #631: in edit mode each tile has a swap button whose menu lists the

@@ -58,6 +58,7 @@ vi.mock('../../../lib/logger', async (importOriginal) => {
 vi.mock('../../../lib/monitor/monitor-rotation', () => ({
   getMonitorAspectRatio: (width: number, height: number) =>
     `${width}/${height}`,
+  parseMonitorRotation: () => ({ kind: 'none' }),
 }));
 
 vi.mock('../LiveMonitorPlayer', () => ({
@@ -233,6 +234,28 @@ describe('MontageMonitor', () => {
     );
 
     expect(screen.getByTestId('video-player')).toHaveAttribute('data-paused', 'true');
+  });
+
+  it('[A27] keeps the same player when edit mode toggles with the hover preview on', () => {
+    const tile = (isEditing: boolean) => (
+      <MontageMonitor
+        monitor={mockMonitor}
+        status={mockStatus}
+        currentProfile={mockProfile}
+        accessToken="test-token"
+        navigate={mockNavigate}
+        hoverPreview
+        isEditing={isEditing}
+      />
+    );
+    const { rerender } = render(tile(false));
+    const player = screen.getByTestId('video-player');
+
+    rerender(tile(true));
+    expect(screen.getByTestId('video-player')).toBe(player);
+
+    rerender(tile(false));
+    expect(screen.getByTestId('video-player')).toBe(player);
   });
 
   it('sizes the video area from the ratio it is given, header on top', () => {
