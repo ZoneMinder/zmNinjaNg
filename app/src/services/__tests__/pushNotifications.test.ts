@@ -89,10 +89,12 @@ vi.mock('../../lib/profile/notification-profile', () => ({
 const mockConnect = vi.fn().mockResolvedValue(undefined);
 const mockDeregisterPushTokenOnService = vi.fn().mockResolvedValue(undefined);
 const mockDisconnect = vi.fn();
+const mockTempIsConnected = vi.fn().mockReturnValue(true);
 vi.mock('../notifications', () => ({
   ZMNotificationService: vi.fn(function () {
     return {
       connect: mockConnect,
+      isConnected: mockTempIsConnected,
       deregisterPushToken: mockDeregisterPushTokenOnService,
       disconnect: mockDisconnect,
     };
@@ -476,6 +478,32 @@ describe('deregister()', () => {
     expect(mockDeregisterPushTokenOnService).toHaveBeenCalledWith('fcm-token-123', 'android', 'Home');
     expect(mockDisconnect).toHaveBeenCalled();
     expect(mockRemoveAllListeners).toHaveBeenCalled();
+  });
+
+  it('[A80] rejects, but still drops the FCM token, when the temporary ES connection fails to authenticate', async () => {
+    gates.notifications.isConnected = vi.fn().mockReturnValue(false);
+    // connect() resolves after a refused login: the service swallows the
+    // failure and is left disconnected.
+    mockTempIsConnected.mockReturnValueOnce(false);
+    const service = new MobilePushService();
+    await service.initialize();
+
+    await expect(service.deregister()).rejects.toThrow('did not authenticate');
+    expect(mockDeregisterPushTokenOnService).not.toHaveBeenCalled();
+    expect(mockDisconnect).toHaveBeenCalled();
+    expect(mockDeleteToken).toHaveBeenCalled();
+    expect(service.getToken()).toBeNull();
+  });
+
+  it('[A80] rejects when sending on the temporary ES connection throws', async () => {
+    gates.notifications.isConnected = vi.fn().mockReturnValue(false);
+    mockDeregisterPushTokenOnService.mockRejectedValueOnce(new Error('send failed'));
+    const service = new MobilePushService();
+    await service.initialize();
+
+    await expect(service.deregister()).rejects.toThrow('send failed');
+    expect(mockDisconnect).toHaveBeenCalled();
+    expect(mockDeleteToken).toHaveBeenCalled();
   });
 
   it('skips the temporary connection when no ES host is configured', async () => {

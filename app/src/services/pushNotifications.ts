@@ -342,7 +342,13 @@ export class MobilePushService {
     const tempService = new ZMNotificationService();
 
     try {
+      // connect() resolves even when the login is refused, and
+      // deregisterPushToken() is a no-op on a closed socket, so check the
+      // connection before claiming the server was told.
       await tempService.connect(config);
+      if (!tempService.isConnected()) {
+        throw new Error('Temporary ES connection did not authenticate');
+      }
       await tempService.deregisterPushToken(token, platform, profile.name);
 
       // Brief delay to let the WebSocket flush the send buffer
@@ -351,6 +357,7 @@ export class MobilePushService {
       log.push('Deregistered push token via temporary ES connection', LogLevel.INFO, { profileId });
     } catch (error) {
       log.push('Failed to deregister via temporary ES connection', LogLevel.ERROR, error);
+      throw error;
     } finally {
       tempService.disconnect();
     }
