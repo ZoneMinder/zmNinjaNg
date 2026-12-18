@@ -242,13 +242,18 @@ export function useEventFilters(): UseEventFiltersReturn {
   // with what `initial` came from so the first render does not put back the
   // stale window `initial` re-anchored (refs #556).
   const source = isLinked ? `link:${linkKey(searchParams)}` : `saved:${JSON.stringify(settings.eventsPageFilters)}`;
+  // A profile switch on the same page also re-anchors the next profile's
+  // saved quick range.
   const [shownSource, setShownSource] = useState(source);
-  if (currentProfileId && source !== shownSource) {
+  const [shownProfileId, setShownProfileId] = useState(currentProfileId);
+  const profileChanged = currentProfileId !== shownProfileId;
+  if (currentProfileId && (source !== shownSource || profileChanged)) {
     // A link the user made their own is already on screen and saved.
     const leftLink = shownSource.startsWith('link:') && shownSource !== `link:${droppedLink}`;
     setShownSource(source);
+    setShownProfileId(currentProfileId);
     const saved = savedFilterState(settings.eventsPageFilters);
-    show(isLinked ? linkedFilterState(searchParams, aggregate) : leftLink ? withFreshQuickRange(saved) : saved);
+    show(isLinked ? linkedFilterState(searchParams, aggregate) : leftLink || profileChanged ? withFreshQuickRange(saved) : saved);
   }
 
   // Derive EventFilters from local state (not URL).

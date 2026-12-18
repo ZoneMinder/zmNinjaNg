@@ -897,3 +897,41 @@ describe('useEventFilters persisted quick range (refs #556)', () => {
     expect(result.current.filters.endDateTime).toBe('2026-10-01T12:00:00');
   });
 });
+
+describe('useEventFilters profile switch without remount', () => {
+  beforeEach(() => {
+    Array.from(mockSearchParams.keys()).forEach((key) => mockSearchParams.delete(key));
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 10, 12, 0, 0));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    resetProfileFixture();
+    resetFakeStoreGates();
+  });
+
+  it('[A25] re-anchors the next profile\'s saved quick range to now, and not the user\'s own edits', () => {
+    seedProfiles(['profile-1', 'profile-2'], {
+      current: 'profile-1',
+      settings: {
+        'profile-2': {
+          eventsPageFilters: {
+            ...DEFAULT_SETTINGS.eventsPageFilters,
+            activeQuickRange: 4,
+            startDateTime: '2026-10-01T08:00:00',
+            endDateTime: '2026-10-01T12:00:00',
+          },
+        },
+      },
+    });
+    const { result } = renderHook(() => useEventFilters());
+
+    act(() => { useProfileStore.setState({ currentProfileId: asProfileId('profile-2') }); });
+    expect(result.current.filters.startDateTime).toBe('2026-10-10T08:00:00');
+    expect(result.current.filters.endDateTime).toBe('2026-10-10T12:00:00');
+
+    act(() => { result.current.setEndDateInput('2026-10-09T12:00:00'); });
+    expect(result.current.filters.endDateTime).toBe('2026-10-09T12:00:00');
+  });
+});
