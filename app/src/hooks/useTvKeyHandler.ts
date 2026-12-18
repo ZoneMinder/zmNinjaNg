@@ -15,6 +15,10 @@ export type TvKeyMap = Partial<Record<DpadKey, () => void>>;
 /** Elements that natively handle Enter: don't synthesize a click on these. */
 const NATIVE_ENTER_TAGS = new Set(['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA']);
 
+/** Keys pressed inside these belong to the control, not to the screen's map. */
+const OWN_KEYS_SELECTOR =
+  'button, a, input, select, textarea, dialog, [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]';
+
 export function useTvKeyHandler(keyMap: TvKeyMap) {
   const { isTvMode } = useTvMode();
   const keyMapRef = useRef(keyMap);
@@ -24,10 +28,13 @@ export function useTvKeyHandler(keyMap: TvKeyMap) {
     if (!isTvMode) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       const key = e.key as DpadKey;
       const handler = keyMapRef.current[key];
+      const target = e.target instanceof Element ? e.target : null;
 
-      if (handler) {
+      // Tiles are role="button" divs, so they keep the mapped keys.
+      if (handler && !target?.closest(OWN_KEYS_SELECTOR)) {
         e.preventDefault();
         handler();
         return;
