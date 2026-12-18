@@ -1,11 +1,9 @@
-# Gates, baselines, CI, and rule files. The same paths as PROTECTED_RE in
-# scripts/tamper-gate.sh.
+# Gates, baselines, CI, and rule files. The same paths as GT_PROTECTED in
+# scripts/gap-trap.conf.
 /scripts/ @pliablepixels
 /app/scripts/ @pliablepixels
-/app/src/tests/agents-contracts.test.ts @pliablepixels
-/app/src/tests/quality-ratchet.test.ts @pliablepixels
-/app/src/tests/no-circular-deps.test.ts @pliablepixels
-/app/src/tests/control-consistency.test.ts @pliablepixels
+/app/src/tests/*.test.ts @pliablepixels
+/app/src/locales/__tests__/translation-keys.test.ts @pliablepixels
 *-baseline.json @pliablepixels
 *.config.ts @pliablepixels
 *.config.js @pliablepixels
