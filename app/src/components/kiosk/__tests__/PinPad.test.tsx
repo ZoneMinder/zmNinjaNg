@@ -51,4 +51,24 @@ describe('PinPad', () => {
     vi.advanceTimersByTime(200);
     expect(onSubmit).not.toHaveBeenCalled();
   });
+
+  it('[A24] takes four more digits after a second wrong PIN with the same error text', () => {
+    const onSubmit = vi.fn();
+    const { rerender } = render(
+      <PinPad mode="unlock" onSubmit={onSubmit} onCancel={() => {}} error={null} />
+    );
+
+    enterPin('1111');
+    vi.advanceTimersByTime(100);
+    rerender(<PinPad mode="unlock" onSubmit={onSubmit} onCancel={() => {}} error="wrong" />);
+
+    enterPin('2222');
+    vi.advanceTimersByTime(100);
+    rerender(<PinPad mode="unlock" onSubmit={onSubmit} onCancel={() => {}} error="wrong" />);
+
+    enterPin('3333');
+    vi.advanceTimersByTime(100);
+    expect(onSubmit).toHaveBeenCalledTimes(3);
+    expect(onSubmit).toHaveBeenLastCalledWith('3333');
+  });
 });
