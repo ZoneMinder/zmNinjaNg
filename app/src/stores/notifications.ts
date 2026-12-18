@@ -83,6 +83,8 @@ interface NotificationState {
   markEventRead: (profileId: string, eventId: number) => void;
   markAllRead: (profileId: string) => void;
   clearEvents: (profileId: string) => void;
+  /** Drop a deleted profile's settings and history buckets. */
+  clearProfile: (profileId: string) => void;
   getUnreadCount: (profileId: string) => number;
   getEvents: (profileId: string) => NotificationEvent[];
 
@@ -525,6 +527,16 @@ export const useNotificationStore = create<NotificationState>()(
         if (_isProfileActive(get(), profileId)) {
           get()._updateBadge(profileId);
         }
+      },
+
+      clearProfile: (profileId: string) => {
+        set((state) => {
+          const profileSettings = { ...state.profileSettings };
+          const profileEvents = { ...state.profileEvents };
+          delete profileSettings[profileId];
+          delete profileEvents[profileId];
+          return { profileSettings, profileEvents };
+        });
       },
 
       // ========== Push Token Actions ==========

@@ -113,6 +113,8 @@ Choose **Disable** from a profile card's ⋮ menu to switch it off without delet
 
 Choose **Delete** from a profile card's ⋮ menu. You'll be asked to confirm before the profile is removed. The last remaining profile offers no Delete, since the app would have no server left to talk to.
 
+Deleting a profile also removes what the app kept for it on this device: its settings, dashboard, favorite events, notification settings and notification history. If you delete the profile you are using, the app switches to the first enabled profile left in the list.
+
 **Delete All** lives in the ⋮ menu beside the **+** button, away from the buttons you reach for daily.
 
 ## Security

@@ -30,6 +30,7 @@ import { useAuthStore, getAuthSlice, registerAuthClientResolver } from './auth';
 import { useSettingsStore } from './settings';
 import { useDashboardStore } from './dashboard';
 import { useMonitorSeenStore } from './monitorSeen';
+import { useEventFavoritesStore } from './eventFavorites';
 import { useDeleteSelectionStore } from './deleteSelection';
 import { performBootstrap } from '../services/profile-bootstrap';
 import { handleProfileRehydration } from '../services/profile-initialization';
@@ -49,6 +50,19 @@ export class ProfileGuardError extends Error {
     this.name = 'ProfileGuardError';
     this.code = code;
   }
+}
+
+/**
+ * Drop every per-profile bucket a deleted profile owns: its settings,
+ * dashboard, favorites, and notification settings and history. Nothing can
+ * reach them once the profile is gone. The notification store is passed in
+ * because it imports this store and is loaded dynamically.
+ */
+function clearProfileBuckets(id: string, clearNotifications: (id: string) => void): void {
+  useSettingsStore.getState().removeProfileSettings(id);
+  useDashboardStore.getState().clearProfile(id);
+  useEventFavoritesStore.getState().clearFavorites(id);
+  clearNotifications(id);
 }
 
 interface ProfileState {
@@ -318,6 +332,7 @@ export const useProfileStore = create<ProfileState>()(
           const { useNotificationStore } = await import('./notifications');
           useNotificationStore.getState().disconnect(id);
           stopEventPoller(id);
+          clearProfileBuckets(id, useNotificationStore.getState().clearProfile);
 
           // Evict its query cache entries. Profile-scoped keys are the sole
           // cross-profile isolation now that switchProfile no longer clears
@@ -329,9 +344,9 @@ export const useProfileStore = create<ProfileState>()(
             const profiles = state.profiles.filter((p) => p.id !== id);
             const currentProfileId =
               state.currentProfileId === id
-                ? profiles.length > 0
-                  ? profiles[0].id
-                  : null
+                ? // A disabled profile can't be switched to; picking it here
+                  // would log in to a server the user turned off.
+                  profiles.find((p) => !p.disabled)?.id ?? null
                 : state.currentProfileId;
 
             // Prune the deleted id out of every group that named it. A group
@@ -383,6 +398,9 @@ export const useProfileStore = create<ProfileState>()(
           // poller, through the store (refs #337 I5).
           const { useNotificationStore } = await import('./notifications');
           useNotificationStore.getState().disconnectAll();
+          for (const profile of profiles) {
+            clearProfileBuckets(profile.id, useNotificationStore.getState().clearProfile);
+          }
 
           // No profile is left to ask for self-signed trust.
           const { applyTrustedCertificates } = await import('../lib/security/ssl-trust');

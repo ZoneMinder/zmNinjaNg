@@ -11,6 +11,9 @@ import { asProfileId, ALL_PROFILES_ID } from '../../api/types';
 import { getSession, hasSession, dropAllSessions } from '../../services/sessions';
 import { useNotificationStore } from '../notifications';
 import { useDeleteSelectionStore, eventSelectionKey } from '../deleteSelection';
+import { useSettingsStore } from '../settings';
+import { useDashboardStore } from '../dashboard';
+import { useEventFavoritesStore } from '../eventFavorites';
 
 vi.mock('../../api/store-gates', () => ({
   createStoreApiClient: vi.fn(() => ({ mock: true })),
@@ -690,6 +693,80 @@ describe('Profile Store', () => {
 
       await expect(useProfileStore.getState().switchProfile('p2')).rejects.toThrow();
       expect(useDeleteSelectionStore.getState().selectedKeys).toEqual([eventSelectionKey(asProfileId('p1'), '5')]);
+    });
+  });
+
+  describe('deleteProfile leaves nothing of the profile behind (refs #643 P4-3)', () => {
+    const p1 = { id: asProfileId('p1'), name: 'Home', apiUrl: 'http://a', portalUrl: 'http://a', cgiUrl: 'http://a/cgi-bin', isDefault: true, createdAt: 1 };
+    const p2 = { id: asProfileId('p2'), name: 'Away', apiUrl: 'http://b', portalUrl: 'http://b', cgiUrl: 'http://b/cgi-bin', isDefault: false, createdAt: 2 };
+    const p3 = { id: asProfileId('p3'), name: 'Shed', apiUrl: 'http://c', portalUrl: 'http://c', cgiUrl: 'http://c/cgi-bin', isDefault: false, createdAt: 3 };
+
+    function seedBuckets(ids: string[]) {
+      for (const id of ids) {
+        useSettingsStore.getState().updateProfileSettings(id, { defaultEventLimit: 77 });
+        useDashboardStore.setState((s) => ({ widgets: { ...s.widgets, [id]: [] } }));
+        useEventFavoritesStore.getState().addFavorite(id, '42');
+        useNotificationStore.getState().updateProfileSettings(id, { host: `${id}.es` });
+        useNotificationStore.setState((s) => ({
+          profileEvents: { ...s.profileEvents, [id]: [{ EventId: 1 } as never] },
+        }));
+      }
+    }
+
+    it('[A46] removes the settings, dashboard, favorites and notification buckets of the deleted profile only', async () => {
+      useProfileStore.setState({ profiles: [p1, p2], currentProfileId: asProfileId('p2') });
+      seedBuckets(['p1', 'p2']);
+
+      await useProfileStore.getState().deleteProfile('p1');
+
+      expect(useSettingsStore.getState().profileSettings.p1).toBeUndefined();
+      expect(useDashboardStore.getState().widgets.p1).toBeUndefined();
+      expect(useEventFavoritesStore.getState().getFavorites('p1')).toEqual([]);
+      expect(useNotificationStore.getState().profileSettings.p1).toBeUndefined();
+      expect(useNotificationStore.getState().profileEvents.p1).toBeUndefined();
+
+      expect(useSettingsStore.getState().profileSettings.p2?.defaultEventLimit).toBe(77);
+      expect(useDashboardStore.getState().widgets.p2).toEqual([]);
+      expect(useEventFavoritesStore.getState().getFavorites('p2')).toEqual(['42']);
+      expect(useNotificationStore.getState().profileSettings.p2?.host).toBe('p2.es');
+      expect(useNotificationStore.getState().profileEvents.p2).toHaveLength(1);
+    });
+
+    it('[A46] deleteAllProfiles removes every profile\'s buckets', async () => {
+      useProfileStore.setState({ profiles: [p1, p2], currentProfileId: asProfileId('p1') });
+      seedBuckets(['p1', 'p2']);
+
+      await useProfileStore.getState().deleteAllProfiles();
+
+      for (const id of ['p1', 'p2']) {
+        expect(useSettingsStore.getState().profileSettings[id]).toBeUndefined();
+        expect(useDashboardStore.getState().widgets[id]).toBeUndefined();
+        expect(useEventFavoritesStore.getState().getFavorites(id)).toEqual([]);
+        expect(useNotificationStore.getState().profileSettings[id]).toBeUndefined();
+        expect(useNotificationStore.getState().profileEvents[id]).toBeUndefined();
+      }
+    });
+
+    it('[A46] selects the first enabled profile when the current one is deleted', async () => {
+      useProfileStore.setState({
+        profiles: [p1, { ...p2, disabled: true }, p3],
+        currentProfileId: asProfileId('p1'),
+      });
+
+      await useProfileStore.getState().deleteProfile('p1');
+
+      expect(useProfileStore.getState().currentProfileId).toBe('p3');
+    });
+
+    it('[A46] selects nothing when every remaining profile is disabled', async () => {
+      useProfileStore.setState({
+        profiles: [p1, { ...p2, disabled: true }],
+        currentProfileId: asProfileId('p1'),
+      });
+
+      await useProfileStore.getState().deleteProfile('p1');
+
+      expect(useProfileStore.getState().currentProfileId).toBeNull();
     });
   });
 });
