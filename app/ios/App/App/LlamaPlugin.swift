@@ -177,6 +177,15 @@ public class LlamaPlugin: CAPPlugin, CAPBridgedPlugin, URLSessionDownloadDelegat
                            didFinishDownloadingTo location: URL) {
         // Must move the temp file synchronously here; it is deleted once this returns.
         guard let modelId = downloadModelId, let call = downloadCall else { return }
+        // URLSession finishes a 404, 429 or 503 like a success, with the error page
+        // as the file. Reject before touching the destination so any prior model stays.
+        // Redirects are already followed, so this is the final status.
+        if let status = (downloadTask.response as? HTTPURLResponse)?.statusCode,
+           !(200...299).contains(status) {
+            call.reject("Download failed: HTTP \(status)", "DOWNLOAD_FAILED")
+            clearDownload()
+            return
+        }
         do {
             var dest = try modelURL(modelId)
             let fm = FileManager.default
