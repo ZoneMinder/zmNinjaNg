@@ -124,7 +124,7 @@ vi.mock('../../components/montage', async (importOriginal) => {
     }: {
       onApplyGridLayout: (cols: number) => void;
       onSaveLayout: (name: string) => void;
-      onLoadLayout: (saved: { name: string; layout: unknown[]; displayCols: number }) => void;
+      onLoadLayout: (saved: { name: string; layout: unknown[]; displayCols: number; sizedAt?: { width: number; headerPx: number } }) => void;
       onDeleteLayout: (index: number) => void;
       onApplyTemplate: (config: { cols: number }, name: string) => void;
       templateLock: string;
@@ -135,7 +135,7 @@ vi.mock('../../components/montage', async (importOriginal) => {
         <button data-testid="grid-save-stub" onClick={() => onSaveLayout('Wall')} />
         <button
           data-testid="grid-load-stub"
-          onClick={() => onLoadLayout({ name: 'Wall', layout: [], displayCols: 3 })}
+          onClick={() => onLoadLayout({ name: 'Wall', layout: [], displayCols: 3, sizedAt: { width: 640, headerPx: 28 } })}
         />
         <button data-testid="grid-delete-stub" onClick={() => onDeleteLayout(0)} />
         <button data-testid="grid-template-stub" onClick={() => onApplyTemplate(TEMPLATES.t1, 'Template 4')} />
@@ -692,6 +692,14 @@ describe('Montage Page', () => {
         templateSlots: undefined,
         templateExtras: undefined,
       });
+    });
+
+    // The size the heights were made for goes to the load, or a saved
+    // template reloads with the wrong heights.
+    it('[A67] loads a saved layout with the size it was saved at', () => {
+      renderAllMode();
+      fireEvent.click(screen.getByTestId('grid-load-stub'));
+      expect(handleLoadSavedLayoutMock).toHaveBeenCalledWith([], 3, { width: 640, headerPx: 28 });
     });
 
     it('persists a saved-layout deletion', () => {
