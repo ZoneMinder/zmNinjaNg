@@ -183,8 +183,9 @@ blocks a merge until the required checks pass: unit tests, lint, build, the
 accessibility and React correctness lints, the native version guard (described
 under "Builds, releases, and CI workflows"), proven red, the docs build, the
 flake check, the three ``pr-gates.yml`` jobs below (``dependencies``,
-``docs-moved`` and ``pr-acceptance``), and ``tamper`` from ``tamper.yml``. An agent turns on
-GitHub auto-merge only after the maintainer approves the merge (rule P8).
+``docs-moved`` and ``pr-acceptance``), and ``tamper`` from ``tamper.yml``. An
+agent turns on GitHub auto-merge only after the maintainer approves the merge
+(rule P8).
 GitHub then merges the pull request when those checks go green.
 
 CI also runs each unit test file the change touched five times, in shuffled
@@ -280,7 +281,10 @@ needs none (see "How a feature lands"). Pull requests that change only docs,
 come from a fork, or were opened by a bot skip this job.
 
 ``docs-moved`` fails a ``feat`` or ``fix`` that changes code and no
-documentation (rule P10). ``dependencies`` fails a change that adds a line to
+documentation (rule P10). Documentation here means the user guide, the
+developer guide, ``docs/building/``, or a README. A spec under
+``docs/superpowers/`` or a playbook under ``agents/`` does not count, so a
+change that only adds one of those still needs a reason. ``dependencies`` fails a change that adds a line to
 ``package.json`` or another dependency manifest (rule C1). Both pass when the
 author writes the reason in the body, under ``## Docs`` or
 ``## Dependencies``, or in a ``Docs:`` or ``Dependency:`` line of a commit

@@ -168,8 +168,9 @@ doc changes). State completed checks in handoff.
 - `pr-acceptance`: `## Acceptance` lines, each with an ID such as `[A1]` that a
   changed test names, or `no-test: <reason>`; `## Spec` on a `feat`. A docs-only
   PR is exempt.
-- `docs-moved` (P10): a `feat` or `fix` that changes code changes a doc, or
-  gives a reason under `## Docs` or in a `Docs:` commit line.
+- `docs-moved` (P10): a `feat` or `fix` that changes code changes a user,
+  developer, or building doc or a README (not `docs/superpowers/` or
+  `agents/`), or gives a reason under `## Docs` or in a `Docs:` commit line.
 - `dependencies` (C1): a manifest that gains a line needs a reason under
   `## Dependencies` or in a `Dependency:` commit line.
 - `tamper` (own workflow, `tamper.yml`, on `pull_request_target`; runs the
