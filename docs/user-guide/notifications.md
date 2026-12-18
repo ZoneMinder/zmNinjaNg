@@ -48,6 +48,8 @@ If you build the app from source and want push notifications, you will need to p
 
 Turning notifications off tells the backend to forget this device and then deletes the FCM token on the phone. If the server can't be reached, the token is still deleted, and an error says the server was not told. Pushes stop either way, because the server no longer holds a token that works.
 
+Switching between ES and Direct mode deregisters from the mode you are leaving, so the two backends don't both send the same event. Deleting a profile deregisters this device from that server before the profile is removed. If the server doesn't answer within a few seconds, the delete goes ahead anyway.
+
 For custom-built mobile apps, add your own Firebase project first: create a Firebase project, enable Cloud Messaging, and drop `google-services.json` (Android) or `GoogleService-Info.plist` (iOS) into the appropriate directory before building. See the {doc}`../building/ANDROID` and {doc}`../building/IOS` guides.
 
 ### Per-Monitor Configuration

@@ -65,6 +65,28 @@ function clearProfileBuckets(id: string, clearNotifications: (id: string) => voi
   clearNotifications(id);
 }
 
+/**
+ * Deregister each profile that has notifications on from its server's push
+ * list, so a deleted server stops pushing alerts the app would file under
+ * another profile. Never throws: deregisterProfile times out on an
+ * unreachable server, and a failure must not block the delete.
+ */
+async function deregisterPush(ids: string[]): Promise<void> {
+  const { useNotificationStore } = await import('./notifications');
+  const enabled = ids.filter((id) => useNotificationStore.getState().getProfileSettings(id).enabled);
+  if (enabled.length === 0) return;
+  const { getPushService } = await import('../services/pushNotifications');
+  await Promise.all(
+    enabled.map((id) =>
+      getPushService()
+        .deregisterProfile(id)
+        .catch((error) =>
+          log.profileService('Push deregistration failed; deleting anyway', LogLevel.WARN, { profileId: id, error })
+        )
+    )
+  );
+}
+
 interface ProfileState {
   profiles: Profile[];
   /** Named groups of real profiles, each aggregating like All Servers over
@@ -298,6 +320,12 @@ export const useProfileStore = create<ProfileState>()(
          * If the current profile is deleted, switches to another available profile or null.
          */
         deleteProfile: async (id) => {
+          // Tell its server to stop pushing to this device first: the
+          // temporary ES connection needs the password and direct mode needs
+          // the session, and both go below. Reads the notification settings
+          // before clearProfileBuckets drops them.
+          await deregisterPush([id]);
+
           // Remove password from secure storage
           await ProfileService.deletePassword(id);
 
@@ -375,6 +403,7 @@ export const useProfileStore = create<ProfileState>()(
          */
         deleteAllProfiles: async () => {
           const { profiles } = get();
+          await deregisterPush(profiles.map((p) => p.id));
 
           // Remove all passwords from secure storage, and each profile's
           // per-monitor seen-watermarks (refs #239)

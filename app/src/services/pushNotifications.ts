@@ -36,9 +36,11 @@ export interface PushServiceStoreGates {
   notifications: {
     getCurrentProfileId(): string | null;
     getProfileSettings(profileId: string): NotificationSettings;
-    isConnected(): boolean;
+    /** With an id, whether that profile has a live ES socket; without, the
+     *  connected anchor profile. */
+    isConnected(profileId?: string): boolean;
     updateProfileSettings(profileId: string, updates: Partial<NotificationSettings>): void;
-    deregisterPushToken(token: string, platform: 'ios' | 'android'): Promise<void>;
+    deregisterPushToken(token: string, platform: 'ios' | 'android', profileId?: string): Promise<void>;
     registerPushToken(token: string, platform: 'ios' | 'android'): Promise<void>;
     addEvent(profileId: string, event: ZMAlarmEvent, source: NotificationSource): void;
     markEventRead(profileId: string, eventId: number): void;
@@ -227,43 +229,8 @@ export class MobilePushService {
     log.push('Deregistering from push notifications', LogLevel.INFO);
 
     try {
-      const gates = getStoreGates().notifications;
-      const profileId = overrideProfileId || gates.getCurrentProfileId();
-
-      if (profileId) {
-        const settings = gates.getProfileSettings(profileId);
-
-        if (settings.notificationMode === 'direct') {
-          // Direct mode: delete via ZM REST API
-          const notifId = settings.notificationId;
-          if (notifId) {
-            log.push('Deleting notification via ZM API (direct mode)', LogLevel.INFO, { notificationId: notifId });
-            try {
-              await deleteNotification(getSession(asProfileId(profileId)).client, notifId);
-            } catch (error) {
-              // The row is already gone, which is the outcome we wanted.
-              // Keeping the id would make the next enable skip registration.
-              if (!isNotFound(error)) throw error;
-              log.push('Notification row already gone on the server', LogLevel.INFO, { notificationId: notifId });
-            }
-            gates.updateProfileSettings(profileId, { notificationId: null, notificationToken: null });
-            this.registrationKey = null;
-          }
-        } else {
-          // ES mode: deregister via websocket
-          const platform = Capacitor.getPlatform() as 'ios' | 'android';
-
-          if (gates.isConnected()) {
-            // Already connected: send directly
-            log.push('Sending disabled state to notification server', LogLevel.INFO, { platform });
-            await gates.deregisterPushToken(this.currentToken, platform);
-          } else {
-            // Not connected: temporarily connect to send the deregister
-            log.push('Not connected to ES, using temporary connection to deregister', LogLevel.INFO, { platform });
-            await this._deregisterViaTemporaryConnection(profileId, this.currentToken, platform);
-          }
-        }
-      }
+      const profileId = overrideProfileId || getStoreGates().notifications.getCurrentProfileId();
+      if (profileId) await this.deregisterProfile(profileId);
     } catch (error) {
       log.push('Failed to deregister from push notifications', LogLevel.ERROR, error);
       throw error;
@@ -271,6 +238,63 @@ export class MobilePushService {
       // The user asked for no more pushes: drop the device token even when the
       // server could not be told, so this phone stops receiving them.
       await this._unregister();
+    }
+  }
+
+  /**
+   * Tell one profile's server to forget this device's token, and nothing
+   * else: no other profile's socket is used and the FCM token stays, since
+   * other profiles may still push to it. Rejects after
+   * NOTIFICATIONS_SERVICE.deregisterTimeoutMs so an unreachable server
+   * cannot hold up a profile delete or a mode switch.
+   */
+  public async deregisterProfile(profileId: string): Promise<void> {
+    if (!Platform.isNative || !this.currentToken) return;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error('Push deregistration timed out')),
+        NOTIFICATIONS_SERVICE.deregisterTimeoutMs
+      );
+    });
+    try {
+      await Promise.race([this._deregisterOnServer(profileId, this.currentToken), timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async _deregisterOnServer(profileId: string, token: string): Promise<void> {
+    const gates = getStoreGates().notifications;
+    const settings = gates.getProfileSettings(profileId);
+
+    if (settings.notificationMode === 'direct') {
+      // Direct mode: delete via ZM REST API
+      const notifId = settings.notificationId;
+      if (!notifId) return;
+      log.push('Deleting notification via ZM API (direct mode)', LogLevel.INFO, { notificationId: notifId });
+      try {
+        await deleteNotification(getSession(asProfileId(profileId)).client, notifId);
+      } catch (error) {
+        // The row is already gone, which is the outcome we wanted.
+        // Keeping the id would make the next enable skip registration.
+        if (!isNotFound(error)) throw error;
+        log.push('Notification row already gone on the server', LogLevel.INFO, { notificationId: notifId });
+      }
+      gates.updateProfileSettings(profileId, { notificationId: null, notificationToken: null });
+      if (this.registrationKey?.startsWith(`${profileId}:`)) this.registrationKey = null;
+      return;
+    }
+
+    // ES mode: deregister over this profile's own socket, or a temporary one.
+    const platform = Capacitor.getPlatform() as 'ios' | 'android';
+    if (gates.isConnected(profileId)) {
+      log.push('Sending disabled state to notification server', LogLevel.INFO, { platform, profileId });
+      await gates.deregisterPushToken(token, platform, profileId);
+    } else {
+      log.push('Not connected to ES, using temporary connection to deregister', LogLevel.INFO, { platform, profileId });
+      await this._deregisterViaTemporaryConnection(profileId, token, platform);
     }
   }
 

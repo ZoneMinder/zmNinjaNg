@@ -228,6 +228,17 @@ export default function NotificationSettings() {
 
     log.notificationSettings('Switching notification mode', LogLevel.INFO, { from: currentMode, to: mode });
 
+    // Drop the outgoing backend's registration while the old mode is still
+    // set, or both backends keep the token and push the same event twice.
+    if (Platform.isNative) {
+      try {
+        const { getPushService } = await import('../services/pushNotifications');
+        await getPushService().deregisterProfile(currentProfile.id);
+      } catch (error) {
+        log.notificationSettings('Failed to deregister the outgoing mode', LogLevel.WARN, error);
+      }
+    }
+
     if (currentMode === 'es' && mode === 'direct') {
       // Switching from ES to Direct: disconnect websocket, start poller on desktop
       disconnect();

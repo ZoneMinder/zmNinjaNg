@@ -1890,6 +1890,17 @@ A foreground push is added to the notification store, unless the WebSocket is
 already connected, in which case it is dropped to avoid showing the same event
 twice. Tapping a notification navigates to the event detail screen.
 
+Two calls take a registration back. ``deregister(profileId)`` is the user
+turning notifications off: it tells that profile's server, then deletes the FCM
+token on the device even if the server call failed, and rethrows the failure so
+the page can say so. ``deregisterProfile(profileId)`` tells one server and
+keeps the token, because other profiles may still push to it. It uses that
+profile's own WebSocket when connected, otherwise a temporary one, and gives up
+after ``NOTIFICATIONS_SERVICE.deregisterTimeoutMs``. ``deleteProfile`` and
+``deleteAllProfiles`` call it before the password and session are removed, and
+a mode switch calls it for the outgoing mode. In Direct mode a 404 on the
+server row counts as done.
+
 Like the API client, this service takes its store reads through a gate
 (``PushServiceStoreGates`` via ``setPushServiceStoreGates``, registered by
 ``stores/notifications.ts`` at module load). See

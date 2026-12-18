@@ -358,6 +358,10 @@ export const NOTIFICATIONS_SERVICE = {
   // Width (px) requested for event snapshot images in notifications
   snapshotImageWidth: 600,
 
+  // How long a profile delete or a mode switch waits for the server to drop
+  // this device's push token before carrying on without it (ms)
+  deregisterTimeoutMs: 8000,
+
   // Minimum gap between event-poller reloads of the monitor name map, after an
   // event names a monitor the map does not know. The startup load can lose a
   // race with authentication and leave the map empty, which used to strand

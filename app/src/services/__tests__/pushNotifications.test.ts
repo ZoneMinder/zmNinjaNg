@@ -457,7 +457,7 @@ describe('deregister()', () => {
 
     await service.deregister();
 
-    expect(gates.notifications.deregisterPushToken).toHaveBeenCalledWith('fcm-token-123', 'android');
+    expect(gates.notifications.deregisterPushToken).toHaveBeenCalledWith('fcm-token-123', 'android', 'profile-1');
     expect(mockConnect).not.toHaveBeenCalled();
     expect(mockRemoveAllListeners).toHaveBeenCalled();
   });
@@ -585,7 +585,57 @@ describe('deregister()', () => {
     await service.deregister('profile-1');
 
     expect(gates.notifications.getProfileSettings).toHaveBeenCalledWith('profile-1');
-    expect(gates.notifications.deregisterPushToken).toHaveBeenCalledWith('fcm-token-123', 'android');
+    expect(gates.notifications.deregisterPushToken).toHaveBeenCalledWith('fcm-token-123', 'android', 'profile-1');
+  });
+});
+
+describe('deregisterProfile() (refs #643 P4-2)', () => {
+  const PROFILE_B: Profile = { ...PROFILE, id: asProfileId('profile-b'), name: 'Work', username: 'bob' };
+
+  it('[A47] deregisters B over its own connection, sends nothing on A\'s socket, and keeps the FCM token', async () => {
+    // A is the connected anchor; B has no live socket.
+    gates.notifications.isConnected = vi.fn((id?: string) => id === undefined || id === 'profile-1');
+    gates.profile.getProfiles = vi.fn().mockReturnValue([PROFILE, PROFILE_B]);
+    const service = new MobilePushService();
+    await service.initialize();
+
+    vi.useFakeTimers();
+    const done = service.deregisterProfile('profile-b');
+    await vi.runAllTimersAsync();
+    await done;
+
+    expect(gates.notifications.deregisterPushToken).not.toHaveBeenCalled();
+    expect(mockConnect).toHaveBeenCalled();
+    expect(mockDeregisterPushTokenOnService).toHaveBeenCalledWith('fcm-token-123', 'android', 'Work');
+    expect(mockDeleteToken).not.toHaveBeenCalled();
+    expect(service.getToken()).toBe('fcm-token-123');
+  });
+
+  it('[A47] sends on B\'s own socket when B is connected', async () => {
+    gates.notifications.isConnected = vi.fn().mockReturnValue(true);
+    const service = new MobilePushService();
+    await service.initialize();
+
+    await service.deregisterProfile('profile-b');
+
+    expect(gates.notifications.deregisterPushToken).toHaveBeenCalledWith('fcm-token-123', 'android', 'profile-b');
+    expect(mockDeleteToken).not.toHaveBeenCalled();
+  });
+
+  it('[A47] gives up after a timeout when the server never answers', async () => {
+    gates.notifications.getProfileSettings = vi.fn().mockReturnValue(
+      makeSettings({ notificationMode: 'direct', notificationId: 5 })
+    );
+    mockDeleteNotification.mockReturnValueOnce(new Promise(() => {}));
+    const service = new MobilePushService();
+    await service.initialize();
+
+    vi.useFakeTimers();
+    const done = service.deregisterProfile('profile-b');
+    const outcome = expect(done).rejects.toThrow('timed out');
+    await vi.runAllTimersAsync();
+    await outcome;
+    expect(mockDeleteToken).not.toHaveBeenCalled();
   });
 });
 

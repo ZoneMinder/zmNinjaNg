@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
 import { useProfileStore } from '../profile';
 import { useAuthStore, getAuthSlice } from '../auth';
@@ -14,6 +14,7 @@ import { useDeleteSelectionStore, eventSelectionKey } from '../deleteSelection';
 import { useSettingsStore } from '../settings';
 import { useDashboardStore } from '../dashboard';
 import { useEventFavoritesStore } from '../eventFavorites';
+import { MobilePushService } from '../../services/pushNotifications';
 
 vi.mock('../../api/store-gates', () => ({
   createStoreApiClient: vi.fn(() => ({ mock: true })),
@@ -767,6 +768,64 @@ describe('Profile Store', () => {
       await useProfileStore.getState().deleteProfile('p1');
 
       expect(useProfileStore.getState().currentProfileId).toBeNull();
+    });
+  });
+
+  describe('deleteProfile deregisters push first (refs #643 P4-2)', () => {
+    const push = {} as { deregisterProfile: MockInstance<MobilePushService['deregisterProfile']> };
+    const p1 = { id: asProfileId('p1'), name: 'Home', apiUrl: 'http://a', portalUrl: 'http://a', cgiUrl: 'http://a/cgi-bin', isDefault: true, createdAt: 1 };
+    const p2 = { id: asProfileId('p2'), name: 'Away', apiUrl: 'http://b', portalUrl: 'http://b', cgiUrl: 'http://b/cgi-bin', isDefault: false, createdAt: 2 };
+
+    beforeEach(() => {
+      useProfileStore.setState({ profiles: [p1, p2], currentProfileId: asProfileId('p2') });
+      useNotificationStore.setState({ profileSettings: {}, profileEvents: {} });
+      push.deregisterProfile = vi.spyOn(MobilePushService.prototype, 'deregisterProfile').mockResolvedValue(undefined);
+    });
+
+    afterEach(() => {
+      push.deregisterProfile.mockRestore();
+    });
+
+    it('[A47] deregisters the profile on its server before its password and session go', async () => {
+      useNotificationStore.getState().updateProfileSettings('p1', { enabled: true });
+      getSession(asProfileId('p1'));
+      let sessionAtCall: boolean | undefined;
+      push.deregisterProfile.mockImplementationOnce(async () => {
+        sessionAtCall = hasSession(asProfileId('p1'));
+      });
+
+      await useProfileStore.getState().deleteProfile('p1');
+
+      expect(push.deregisterProfile).toHaveBeenCalledWith('p1');
+      expect(sessionAtCall).toBe(true);
+      expect(push.deregisterProfile.mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(removeSecureValue).mock.invocationCallOrder[0]
+      );
+    });
+
+    it('[A47] skips deregistration when the profile never enabled notifications', async () => {
+      await useProfileStore.getState().deleteProfile('p1');
+
+      expect(push.deregisterProfile).not.toHaveBeenCalled();
+    });
+
+    it('[A47] still deletes the profile when deregistration fails', async () => {
+      useNotificationStore.getState().updateProfileSettings('p1', { enabled: true });
+      push.deregisterProfile.mockRejectedValueOnce(new Error('Push deregistration timed out'));
+
+      await useProfileStore.getState().deleteProfile('p1');
+
+      expect(useProfileStore.getState().profiles.map((p) => p.id)).toEqual(['p2']);
+      expect(removeSecureValue).toHaveBeenCalledWith('password_p1');
+    });
+
+    it('[A47] deleteAllProfiles deregisters every profile that enabled notifications', async () => {
+      useNotificationStore.getState().updateProfileSettings('p2', { enabled: true });
+
+      await useProfileStore.getState().deleteAllProfiles();
+
+      expect(push.deregisterProfile).toHaveBeenCalledTimes(1);
+      expect(push.deregisterProfile).toHaveBeenCalledWith('p2');
     });
   });
 });
