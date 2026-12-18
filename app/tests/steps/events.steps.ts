@@ -833,18 +833,17 @@ Then('I should see event detail elements if on detail page', async ({ page }) =>
     return;
   }
 
-  // Check for common event detail elements
-  const videoPlayer = page.getByTestId('video-player').or(page.locator('video'));
-  const favoriteBtn = page.getByTestId('event-detail-favorite-button');
-  const downloadBtn = page.getByTestId('download-video-button');
-
-  // At least one of these should be visible
-  const hasVideo = await videoPlayer.isVisible({ timeout: testConfig.timeouts.element }).catch(() => false);
-  const hasFavorite = await favoriteBtn.isVisible({ timeout: 500 }).catch(() => false);
-  const hasDownload = await downloadBtn.isVisible({ timeout: 500 }).catch(() => false);
-
-  expect(hasVideo || hasFavorite || hasDownload).toBeTruthy();
-  log.info('E2E: Event detail elements visible', { component: 'e2e', hasVideo, hasFavorite, hasDownload });
+  // Each control the event supports ([A64]); "any one of three" passed with
+  // the player gone. Whether there is a video comes from the API.
+  await expect(page.getByTestId('event-detail-favorite-button')).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+  const eventId = page.url().match(/events\/(\d+)/)?.[1];
+  expect(eventId).toBeTruthy();
+  if (await eventHasVideo(eventId!)) {
+    // MP4 playback renders a <video>; playback through ZMS its own image area.
+    await expect(page.locator('video').or(page.getByTestId('zms-video-area')).first())
+      .toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+    await expect(page.getByTestId('download-video-button')).toBeVisible();
+  }
 });
 
 // Downloads & Background Tasks

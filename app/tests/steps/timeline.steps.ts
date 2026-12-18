@@ -190,24 +190,44 @@ Then('I should see monitor filter options', async ({ page }) => {
   }, { timeout: testConfig.timeouts.element }).toBeTruthy();
 });
 
+// Timeline monitor filter by name ([A64]). The first checkbox in the popover
+// is All, so clicking it selected nothing in particular and any page passed.
+let filteredMonitorName = '';
+
 When('I select a monitor from the filter', async ({ page }) => {
-  const checkbox = page.locator('[role="checkbox"]').first();
-  if (await checkbox.isVisible().catch(() => false)) {
-    await checkbox.click();
-  }
+  // Prefer a monitor with a row on screen, so the Then has rows to compare.
+  const rowTitle = await page.getByTestId('timeline-monitor-labels').locator(':scope > div').first()
+    .getAttribute('title', { timeout: testConfig.timeouts.element }).catch(() => null);
+  const all = page.getByRole('checkbox', { name: 'All' });
+  await expect(all).toBeVisible({ timeout: testConfig.timeouts.element });
+  const target = rowTitle
+    ? page.getByRole('checkbox', { name: new RegExp(`^${rowTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`) })
+    : page.getByRole('checkbox').nth(1); // the first checkbox is All
+  const targetId = await target.first().getAttribute('id');
+  filteredMonitorName = rowTitle
+    ?? (await page.locator(`label[for="${targetId}"] span`).first().innerText()).trim();
+  expect(filteredMonitorName).not.toBe('');
+  await all.click();
+  await expect(all).toHaveAttribute('data-state', 'unchecked');
+  await target.first().click();
+  await expect(target.first()).toHaveAttribute('data-state', 'checked');
+  await page.keyboard.press('Escape');
 });
 
 Then("the timeline should show only that monitor's events", async ({ page }) => {
-  // Wait for timeline to reload after filter change
   const content = page.getByTestId('timeline-content');
   const emptyState = page.getByTestId('timeline-empty-state');
-
-  // Timeline should show content or empty state after filtering
+  await expect(content.or(emptyState)).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+  // Every row left is the chosen monitor's, compared by name the way
+  // "that monitor should no longer have a timeline row" does; or the empty
+  // state when that monitor has nothing in the window.
+  const rows = page.getByTestId('timeline-monitor-labels').locator(':scope > div');
   await expect.poll(async () => {
-    const hasContent = await content.isVisible().catch(() => false);
-    const hasEmpty = await emptyState.isVisible().catch(() => false);
-    return hasContent || hasEmpty;
-  }, { timeout: testConfig.timeouts.pageLoad }).toBeTruthy();
+    const empty = await emptyState.isVisible();
+    const titles = await rows.evaluateAll((els) => els.map((el) => el.getAttribute('title')));
+    if (empty) return 'empty';
+    return titles.length > 0 && titles.every((t) => t === filteredMonitorName) ? 'only-chosen' : JSON.stringify(titles);
+  }, { timeout: testConfig.timeouts.pageLoad }).toMatch(/^(empty|only-chosen)$/);
 });
 
 // Cause Filter
@@ -244,17 +264,18 @@ Then('the timeline controls should be accessible', async ({ page }) => {
 });
 
 Then('the timeline should be scrollable', async ({ page }) => {
-  // Check for timeline content area or empty state - both are valid for this test
-  const content = page.getByTestId('timeline-content');
-  const emptyState = page.getByTestId('timeline-empty-state');
-  const container = page.getByTestId('timeline-container');
-
-  await expect.poll(async () => {
-    const hasContent = await content.isVisible().catch(() => false);
-    const hasEmpty = await emptyState.isVisible().catch(() => false);
-    const hasContainer = await container.isVisible().catch(() => false);
-    return hasContent || hasEmpty || hasContainer;
-  }, { timeout: testConfig.timeouts.element }).toBeTruthy();
+  // The page's own scroller moves ([A64]); before, any rendered container
+  // passed without scrolling anything.
+  const pageEl = page.getByTestId('timeline-page');
+  await expect(pageEl).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+  await expect.poll(() => pageEl.evaluate((el) => {
+    let s: HTMLElement | null = el.parentElement;
+    while (s && !(s.scrollHeight > s.clientHeight && /(auto|scroll)/.test(getComputedStyle(s).overflowY))) s = s.parentElement;
+    const scroller = s ?? (document.scrollingElement as HTMLElement);
+    scroller.scrollTop = 0;
+    scroller.scrollTop = 120;
+    return scroller.scrollTop;
+  }), { timeout: testConfig.timeouts.pageLoad }).toBeGreaterThan(0);
 });
 
 // Alarm markers (refs #622). The switch is a profile setting, so it survives

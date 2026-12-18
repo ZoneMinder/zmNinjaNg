@@ -9,18 +9,11 @@ const { When, Then } = createBdd();
 
 // Video Player / Monitor Detail
 Then('I should see the monitor player', async ({ page }) => {
-  // MonitorDetail page has video-player (from LiveMonitorPlayer) and monitor-detail-settings
-  const videoPlayer = page.getByTestId('video-player');
-  const detailSettings = page.getByTestId('monitor-detail-settings');
-  const monitorPlayer = page.getByTestId('monitor-player');
-
-  // Check for any of these to be visible
-  await expect.poll(async () => {
-    const hasVideoPlayer = await videoPlayer.isVisible().catch(() => false);
-    const hasDetailSettings = await detailSettings.isVisible().catch(() => false);
-    const hasMonitorPlayer = await monitorPlayer.isVisible().catch(() => false);
-    return hasVideoPlayer || hasDetailSettings || hasMonitorPlayer;
-  }, { timeout: testConfig.timeouts.pageLoad }).toBeTruthy();
+  // The detail page's one player ([A64]); the settings button satisfied the
+  // old check, and so did a montage full of players.
+  await expect(page).toHaveURL(/\/monitors\/\d+/, { timeout: testConfig.timeouts.pageLoad });
+  await expect(page.getByTestId('video-player')).toHaveCount(1, { timeout: testConfig.timeouts.pageLoad });
+  await expect(page.getByTestId('video-player')).toBeVisible();
 });
 
 // Go2RTC / LiveMonitorPlayer Steps

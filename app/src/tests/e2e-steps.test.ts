@@ -258,7 +258,7 @@ describe('e2e step definitions', () => {
    */
   const VISIBLE_TIMEOUT_BUDGET: Record<string, number> = {
     'developer-notice.steps.ts': 1,
-    'events.steps.ts': 4,
+    'events.steps.ts': 1,
     'kiosk.steps.ts': 3,
     'logs.steps.ts': 1,
     'settings.steps.ts': 1,
@@ -299,7 +299,7 @@ describe('e2e step definitions', () => {
     'hidden-monitors.steps.ts': 1,
     'kiosk.steps.ts': 5,
     'profiles.steps.ts': 2,
-    'settings.steps.ts': 4,
+    'settings.steps.ts': 2,
     'timeline.steps.ts': 2,
   };
 

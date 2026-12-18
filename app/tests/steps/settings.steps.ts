@@ -5,7 +5,7 @@ import { log } from '../../src/lib/logger';
 
 const { When, Then } = createBdd();
 
-let previousBgColor = '';
+let wasDark = false;
 let postToggleBgColor = '';
 let previousSettingsHeading = '';
 let notificationToggleState = false;
@@ -67,33 +67,23 @@ Then('I should see language selector', async ({ page }) => {
 });
 
 When('I toggle the theme', async ({ page }) => {
-  // Capture the current background color before toggling
-  previousBgColor = await page.evaluate(() => {
-    return window.getComputedStyle(document.body).backgroundColor;
-  });
-
   // The Settings Theme row shares its state with the header toggle
   // (useTheme). Pick whichever of Light and Dark is not showing now.
-  const isDark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
+  wasDark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
   await page.getByTestId('settings-theme-select').click();
-  await page.getByTestId(`settings-theme-option-${isDark ? 'light' : 'dark'}`).click();
+  await page.getByTestId(`settings-theme-option-${wasDark ? 'light' : 'dark'}`).click();
 });
 
 Then('the app background color should change', async ({ page }) => {
-  // Wait briefly for theme transition to complete
-  await page.waitForTimeout(300);
-  postToggleBgColor = await page.evaluate(() => {
-    return window.getComputedStyle(document.body).backgroundColor;
+  // The theme provider sets exactly one of `dark` and `light` on <html>, so
+  // the flip of `dark` is the change itself ([A64]); "has either class" holds
+  // before and after any click.
+  await expect(page.locator('html')).toHaveClass(wasDark ? /\blight\b/ : /\bdark\b/, {
+    timeout: testConfig.timeouts.element,
   });
-  log.info('E2E: Theme toggle result', { component: 'e2e', previousBgColor, postToggleBgColor });
-
-  // Verify the theme changed: check background color or the class/attribute on <html>
-  const themeChanged = postToggleBgColor !== previousBgColor;
-  const htmlClass = await page.evaluate(() => document.documentElement.className);
-  const hasThemeClass = htmlClass.includes('dark') || htmlClass.includes('light');
-
-  // At least one indicator of theme change must be present
-  expect(themeChanged || hasThemeClass).toBeTruthy();
+  const isDark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
+  expect(isDark).toBe(!wasDark);
+  postToggleBgColor = await page.evaluate(() => window.getComputedStyle(document.body).backgroundColor);
 });
 
 Then('the theme selection should persist', async ({ page }) => {
@@ -101,7 +91,7 @@ Then('the theme selection should persist', async ({ page }) => {
   const currentBgColor = await page.evaluate(() => {
     return window.getComputedStyle(document.body).backgroundColor;
   });
-  log.info('E2E: Theme persistence check', { component: 'e2e', previousBgColor, postToggleBgColor, currentBgColor });
+  log.info('E2E: Theme persistence check', { component: 'e2e', postToggleBgColor, currentBgColor });
   // The background color should match what it was right after toggling (theme persisted)
   expect(currentBgColor).toBe(postToggleBgColor);
 });
@@ -234,44 +224,24 @@ Then('I should see server information displayed', async ({ page }) => {
 
 // Notification Steps
 Then('I should see notification interface elements', async ({ page }) => {
-  // Poll for the notification page's content instead of a fixed sleep.
-  await expect.poll(async () => {
-    const hasSettings = await page.getByTestId('notification-settings').isVisible().catch(() => false);
-    const hasEmpty = await page.getByTestId('notification-settings-empty').isVisible().catch(() => false);
-    const hasSwitches = await page.locator('[role="switch"]').count() > 0;
-    const hasHeading = await page.getByRole('heading').first().isVisible().catch(() => false);
-    return hasSettings || hasEmpty || hasSwitches || hasHeading;
-  }, { timeout: testConfig.timeouts.transition }).toBeTruthy();
+  // The page renders its settings, or its empty state when push is not set
+  // up ([A64]). Any heading or switch on the page matched before either.
+  await expect(page.getByTestId('notification-settings').or(page.getByTestId('notification-settings-empty')))
+    .toBeVisible({ timeout: testConfig.timeouts.transition });
 });
 
 // Logs Steps
 Then('I should see log entries or empty state', async ({ page }) => {
-  // Wait for the logs page to load
-  await page.waitForTimeout(500);
-
-  const logEntries = page.getByTestId('log-entry');
-  const emptyState = page.getByTestId('logs-empty-state');
-
-  // Check for any log content at all (the page may show ZM logs or app logs)
-  await expect.poll(async () => {
-    const count = await logEntries.count();
-    const emptyVisible = await emptyState.isVisible().catch(() => false);
-    // Also check for any table rows or list items
-    const hasTable = await page.locator('table').isVisible().catch(() => false);
-    const hasContent = await page.locator('main').locator('h1, h2, table, [role="table"]').count() > 0;
-    return count > 0 || emptyVisible || hasTable || hasContent;
-  }, { timeout: testConfig.timeouts.pageLoad }).toBeTruthy();
+  // Log rows or the empty state ([A64]); any h1 or table matched before.
+  await expect(page.getByTestId('log-entry').first().or(page.getByTestId('logs-empty-state')))
+    .toBeVisible({ timeout: testConfig.timeouts.pageLoad });
 });
 
 Then('I should see log control elements', async ({ page }) => {
-  // Look for any filter/control elements on the logs page
-  const hasLevelFilter = await page.getByRole('combobox').isVisible().catch(() => false);
-  const hasComponentFilter = await page.getByTestId('log-component-filter-trigger').isVisible().catch(() => false);
-  const hasClearButton = await page.getByRole('button', { name: /clear/i }).isVisible().catch(() => false);
-  const hasSaveButton = await page.getByRole('button', { name: /save|download|share/i }).isVisible().catch(() => false);
-  const hasAnyButton = await page.locator('main').locator('button').count() > 0;
-
-  expect(hasLevelFilter || hasComponentFilter || hasClearButton || hasSaveButton || hasAnyButton).toBeTruthy();
+  // The log page's own controls ([A64]); any button in <main> matched before.
+  await expect(page.getByTestId('log-level-select')).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+  await expect(page.getByTestId('log-component-filter-trigger')).toBeVisible();
+  await expect(page.getByTestId('logs-clear-button')).toBeVisible();
 });
 
 When('I change the log level to {string}', async ({ page }, level: string) => {
