@@ -7,6 +7,7 @@ import { getEvents } from '../../api/events';
 import { useEventFavoritesStore } from '../../stores/eventFavorites';
 import { queryKeys } from '../../lib/query/query-keys';
 import { formatForServerInTz } from '../../lib/time';
+import { eventInstant } from '../../lib/event/event-instant';
 import { ALL_PROFILES_ID, asProfileId, type Profile } from '../../api/types';
 import type { ApiClient } from '../../api/client';
 import type { EventData, EventsResponse } from '../../api/types';
@@ -19,6 +20,12 @@ vi.mock('../../lib/security/secureStorage', () => import('../../tests/fake-secur
 vi.mock('../../api/events', () => ({
   getEvents: vi.fn(),
 }));
+
+// Pass-through spy, so a test can count the time zone conversions (refs #643).
+vi.mock('../../lib/event/event-instant', async () => {
+  const actual = await vi.importActual<typeof import('../../lib/event/event-instant')>('../../lib/event/event-instant');
+  return { ...actual, eventInstant: vi.fn(actual.eventInstant) };
+});
 
 // Spy on the real useQueries (delegates to actual react-query) so the
 // polling-opt-in tests can inspect exactly what query config the hook
@@ -541,3 +548,32 @@ describe('useScopedEvents', () => {
     expect(queries[1].refetchInterval).toBeLessThanOrEqual(15000 * 1.5);
   });
 });
+
+describe('useScopedEvents merge cost', () => {
+  afterEach(() => {
+    resetProfileFixture();
+    resetFakeStoreGates();
+  });
+
+  it('[A28] does not merge again on a re-render with unchanged data', async () => {
+    setupScope([profileA, profileB]);
+    vi.mocked(getEvents).mockImplementation(async (_client, profileId) =>
+      eventsResponse(profileId === profileA.id
+        ? [event('1', '2026-06-10 10:00:00'), event('2', '2026-06-10 09:00:00')]
+        : [event('3', '2026-06-10 08:00:00')]));
+
+    const { result, rerender } = renderHook((opts) => useScopedEvents(opts), {
+      wrapper: createWrapper(),
+      initialProps: baseOptions,
+    });
+    await waitFor(() => expect(result.current.events).toHaveLength(3));
+    const calls = vi.mocked(eventInstant).mock.calls.length;
+    expect(calls).toBeGreaterThan(0);
+
+    rerender(baseOptions);
+    rerender(baseOptions);
+
+    expect(vi.mocked(eventInstant).mock.calls.length).toBe(calls);
+  });
+});
+
