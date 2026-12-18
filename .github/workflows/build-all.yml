@@ -13,6 +13,10 @@ on:
         default: 'android,macos,linux,windows'
         type: string
 
+# Dependency install scripts run in this workflow, so its token only reads.
+permissions:
+  contents: read
+
 jobs:
   build-android:
     if: contains(github.event.inputs.platforms, 'android')

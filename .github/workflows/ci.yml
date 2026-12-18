@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
 
+# Dependency install scripts run in this workflow, so its token only reads.
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   # Cancel superseded runs on PR branches, but never on main: each commit to

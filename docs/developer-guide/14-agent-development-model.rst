@@ -712,6 +712,14 @@ locally, because no macOS runner builds it in CI. After the tag,
 (``scripts/upload-ios.sh``). Once the tag's workflow has built the Android
 bundle, it offers to upload that to Google Play (``scripts/upload-android.sh``).
 
+``ci.yml`` and ``build-all.yml`` set ``permissions: contents: read`` at the top,
+because they run every dependency's install scripts and the repository's
+default token can write. The release jobs run two third-party actions with
+write access, ``softprops/action-gh-release`` and ``ruby/setup-ruby``. Both are
+pinned to a commit SHA with the version in a comment, since a tag can be moved
+by its owner. Nothing bumps those pins for you: to update one, look up the
+commit of the new release tag and change the SHA and the comment together.
+
 The native build numbers (the Android ``versionCode`` and the iOS
 ``CURRENT_PROJECT_VERSION``) are computed at build time, so no build changes a
 tracked file. A hand edit to those lines belongs only in a deliberate
