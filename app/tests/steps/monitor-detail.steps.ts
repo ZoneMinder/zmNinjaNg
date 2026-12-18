@@ -20,6 +20,20 @@ Then('I should see the monitor player', async ({ page }) => {
 Then('I should see a video player element', async ({ page }) => {
   const videoPlayer = page.getByTestId('video-player');
   await expect(videoPlayer).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+  // [A81] The wrapper stays visible in the no-video state, so also require a
+  // decoded frame: an MJPEG <img> with a natural size, or a WebRTC/MSE
+  // <video> with video dimensions.
+  await expect
+    .poll(
+      () =>
+        videoPlayer.evaluate((root) => {
+          const img = root.querySelector<HTMLImageElement>('[data-testid="video-player-mjpeg"]');
+          const video = root.querySelector('video');
+          return (img?.naturalWidth ?? 0) > 0 || (video?.videoWidth ?? 0) > 0;
+        }),
+      { message: 'live feed must decode a frame', timeout: testConfig.timeouts.pageLoad }
+    )
+    .toBe(true);
 });
 
 Then('the snapshot should be saved successfully', async ({ page }) => {
