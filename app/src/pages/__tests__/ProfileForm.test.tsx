@@ -362,5 +362,30 @@ describe('ProfileForm add-server', () => {
     });
     expect(useAuthStore.getState().slices[profile.id]?.accessToken ?? null).toBeNull();
   });
-});
 
+  it('[A82] says the profile uses http when save anyway keeps an http-only server', async () => {
+    client = server('/zm/cgi-bin/nph-zms', {
+      '/host/login.json': () => { throw Object.assign(new Error('Unauthorized'), { status: 401 }); },
+    });
+    const gate = vi.mocked(createStoreApiClient);
+    const original = gate.getMockImplementation()!;
+    gate.mockImplementation((base) => (base.startsWith('https://') ? fakeApiClient() : client));
+    try {
+      const user = userEvent.setup();
+      render(<ProfileForm />);
+
+      await user.clear(screen.getByTestId('setup-portal-url'));
+      await user.type(screen.getByTestId('setup-portal-url'), 'zm.example.com');
+      await user.type(screen.getByTestId('setup-username'), 'admin');
+      await user.type(screen.getByTestId('setup-password'), 'wrong');
+      await user.click(screen.getByTestId('connect-button'));
+      await user.click(await screen.findByTestId('setup-save-anyway'));
+
+      await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith('/monitors'));
+      expect(useProfileStore.getState().profiles[0]?.portalUrl).toBe('http://zm.example.com/zm');
+      expect(toast.warning).toHaveBeenCalledWith('setup.http_fallback', { duration: HTTP_FALLBACK_TOAST_MS, closeButton: true });
+    } finally {
+      gate.mockImplementation(original);
+    }
+  });
+});

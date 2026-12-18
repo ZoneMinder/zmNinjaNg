@@ -95,7 +95,8 @@ export default function ProfileForm() {
   const abortControllerRef = useRef<AbortController | null>(null);
 
   // The URLs the last attempt worked out before it failed, for Save anyway (refs #613).
-  const attemptUrlsRef = useRef<{ portalUrl: string; apiUrl: string; cgiUrl: string } | null>(null);
+  // httpFallback rides along so Save anyway still warns about the http downgrade.
+  const attemptUrlsRef = useRef<{ portalUrl: string; apiUrl: string; cgiUrl: string; httpFallback: boolean } | null>(null);
 
   // Handle QR code scan result
   const handleQRScan = (data: string) => {
@@ -144,7 +145,7 @@ export default function ProfileForm() {
   // (refs #613). The Profiles page then shows what fails.
   const handleSaveAnyway = async () => {
     const typed = (/^https?:\/\//.test(portalUrl) ? portalUrl : `https://${portalUrl}`).replace(/\/+$/, '');
-    const urls = attemptUrlsRef.current ?? (showManualUrls && manualApiUrl && manualCgiUrl
+    const { httpFallback = false, ...urls } = attemptUrlsRef.current ?? (showManualUrls && manualApiUrl && manualCgiUrl
       ? { portalUrl: typed, apiUrl: manualApiUrl, cgiUrl: manualCgiUrl }
       : { portalUrl: typed, apiUrl: `${typed}/api`, cgiUrl: `${typed}/cgi-bin/nph-zms` });
     try {
@@ -162,6 +163,9 @@ export default function ProfileForm() {
         useSettingsStore.getState().updateProfileSettings(id, { allowSelfSignedCerts: true, trustedCertFingerprint: null });
       }
       log.profileForm('Profile saved without a working connection', LogLevel.INFO, { profileId: id });
+      if (httpFallback) {
+        toast.warning(t('setup.http_fallback'), { duration: HTTP_FALLBACK_TOAST_MS, closeButton: true });
+      }
       navigate(isFirstProfile ? returnTo : '/profiles');
     } catch (err: unknown) {
       setError(profileErrorMessage(err, t));
@@ -301,7 +305,7 @@ export default function ProfileForm() {
         log.profileForm('URLs discovered', LogLevel.INFO, { portalUrl: confirmedPortalUrl, apiUrl, cgiUrl });
       }
 
-      attemptUrlsRef.current = { portalUrl: confirmedPortalUrl, apiUrl, cgiUrl };
+      attemptUrlsRef.current = { portalUrl: confirmedPortalUrl, apiUrl, cgiUrl, httpFallback };
 
       // Manual URLs skip discovery, so their trust question comes here.
       if (askTrust && !acceptedFingerprint) await pinServerCert(confirmedPortalUrl);
