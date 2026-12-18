@@ -225,3 +225,49 @@ Then('the montage should show no server sections or grouping button', async ({ p
   await expect(page.locator('[data-testid^="montage-group-section-"]')).toHaveCount(0);
   await expect(page.getByTestId('montage-group-by-server')).toHaveCount(0);
 });
+
+// --- The Layout menu on a short screen (refs #643 P8-3) ---
+
+const LAST_TEMPLATE = 't14';
+
+When('I open the montage layout menu', async ({ page }) => {
+  await page.getByTestId('montage-layout-trigger').click();
+  await expect(page.getByTestId('montage-template-option-t1')).toBeVisible({ timeout: testConfig.timeouts.element });
+  // The sheet slides in from below; measure where it comes to rest.
+  await page.locator('[role="dialog"], [role="menu"]').first()
+    .evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+});
+
+Then('the montage layout sheet should show its close button and first preset', async ({ page }) => {
+  await expect(page.getByTestId('sheet-close-button')).toBeInViewport();
+  await expect(page.getByTestId('montage-grid-preset-1')).toBeInViewport();
+});
+
+Then('the montage layout sheet should scroll to its last template and apply it', async ({ page }) => {
+  const last = page.getByTestId(`montage-template-option-${LAST_TEMPLATE}`);
+  await expect(last).not.toBeInViewport();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  // The body scrolls, not the sheet, so the close button stays put.
+  await expect(page.getByTestId('sheet-close-button')).toBeInViewport();
+  await last.click();
+  await expect(page.getByRole('dialog')).toBeHidden({ timeout: testConfig.timeouts.element });
+  // The label is hidden below sm: but stays in the button's text.
+  await expect(page.getByTestId('montage-layout-trigger')).toContainText('T14', {
+    timeout: testConfig.timeouts.element,
+  });
+});
+
+Then('the montage layout menu should fit the window and apply its last template', async ({ page }) => {
+  const height = page.viewportSize()?.height ?? 0;
+  const menu = page.getByRole('menu');
+  const box = await menu.boundingBox();
+  expect(box && box.y >= 0 && box.y + box.height <= height, 'menu inside the window').toBe(true);
+  const last = page.getByTestId(`montage-template-option-${LAST_TEMPLATE}`);
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  await last.click();
+  await expect(page.getByTestId('montage-layout-trigger')).toContainText('T14', {
+    timeout: testConfig.timeouts.element,
+  });
+});

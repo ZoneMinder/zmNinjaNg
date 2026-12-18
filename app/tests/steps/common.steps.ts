@@ -166,6 +166,11 @@ Given('the viewport is shorter than a dialog', async ({ page }) => {
   await page.setViewportSize({ width: 812, height: 140 });
 });
 
+// Any size a scenario names, such as a short phone at 360 by 640.
+Given('the viewport is {int} by {int}', async ({ page }, width: number, height: number) => {
+  await page.setViewportSize({ width, height });
+});
+
 // Generic dialog steps used across multiple features
 When('I click outside the dialog', async ({ page }) => {
   await page.locator('body').click({ position: { x: 10, y: 10 } });
