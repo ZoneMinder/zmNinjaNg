@@ -116,6 +116,16 @@ describe('VirtualProfileDialog', () => {
     expect(addVirtualProfileSpy).not.toHaveBeenCalled();
   });
 
+  // The error was a plain paragraph, so a screen reader did not read it out
+  // (refs #643 P8-11).
+  it('[A38] announces the error as an alert', async () => {
+    const user = userEvent.setup();
+    render(<VirtualProfileDialog group={null} onClose={vi.fn()} />);
+    await user.click(screen.getByTestId('virtual-profile-member-p1'));
+    await user.click(screen.getByTestId('virtual-profile-save'));
+    expect(screen.getByRole('alert').textContent).toBe('profiles.group_name_required');
+  });
+
   it('refuses a name another profile already uses', async () => {
     const user = userEvent.setup();
     const profileExistsSpy = vi.spyOn(useProfileStore.getState(), 'profileExists');

@@ -74,6 +74,11 @@ export function PinPad({ mode, onSubmit, onCancel, error, cooldownSeconds }: Pin
   }, [setPin]);
 
   const isCooling = cooldownSeconds != null && cooldownSeconds > 0;
+  // The visible countdown ticks every second; a screen reader hears the
+  // length once, when the cooldown starts (refs #643 P8-11).
+  const [announcedCooldown, setAnnouncedCooldown] = useState<number | null>(null);
+  if (isCooling && announcedCooldown === null) setAnnouncedCooldown(cooldownSeconds);
+  if (!isCooling && announcedCooldown !== null) setAnnouncedCooldown(null);
 
   // Handle keyboard input for PIN entry
   useEffect(() => {
@@ -123,14 +128,19 @@ export function PinPad({ mode, onSubmit, onCancel, error, cooldownSeconds }: Pin
 
         {/* Error message */}
         {error && (
-          <p className="text-destructive text-xs text-center mb-2">{error}</p>
+          <p role="alert" className="text-destructive text-xs text-center mb-2">{error}</p>
         )}
 
         {/* Cooldown message */}
         {isCooling && (
-          <p className="text-destructive text-xs text-center mb-2">
-            {t('kiosk.pin_cooldown', { seconds: cooldownSeconds })}
-          </p>
+          <>
+            <p aria-hidden="true" className="text-destructive text-xs text-center mb-2">
+              {t('kiosk.pin_cooldown', { seconds: cooldownSeconds })}
+            </p>
+            <p role="alert" className="sr-only">
+              {t('kiosk.pin_cooldown', { seconds: announcedCooldown ?? cooldownSeconds })}
+            </p>
+          </>
         )}
 
         {/* Number pad */}

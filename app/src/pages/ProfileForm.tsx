@@ -28,6 +28,7 @@ import { QRScanner } from '../components/QRScanner';
 import { parseQRProfile } from '../services/qr-profile';
 import { toast } from 'sonner';
 import { CertTrustDialog } from '../components/CertTrustDialog';
+import { ErrorBanner } from '../components/ui/query-state';
 import { Platform } from '../lib/platform';
 import type { CertInfo } from '../lib/security/ssl-trust';
 
@@ -634,9 +635,7 @@ export default function ProfileForm() {
           )}
 
           {error && (
-            <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-3 text-sm text-destructive">
-              {error}
-            </div>
+            <ErrorBanner message={error} className="border border-destructive/20 p-3 text-sm items-start" />
           )}
 
           {success && (

@@ -246,6 +246,20 @@ describe('ProfileForm add-server', () => {
     expect(hint.textContent).toMatch(/^Could not find ZoneMinder API.* setup\.self_signed_hint$/);
    }, 10_000);
 
+  // The failure was a plain div with no toast, so a screen reader user heard
+  // nothing after pressing Connect (refs #643 P8-11).
+  it('[A38] announces a failed connection as an alert', async () => {
+    installDefaultApiClient(fakeApiClient({}));
+    const user = userEvent.setup();
+    render(<ProfileForm />);
+    await user.clear(screen.getByTestId('setup-portal-url'));
+    await user.type(screen.getByTestId('setup-portal-url'), 'https://zm.example.com');
+    await user.click(screen.getByTestId('connect-button'));
+
+    const alert = await screen.findByRole('alert', {}, { timeout: 8000 });
+    expect(alert.textContent).toMatch(/^Could not find ZoneMinder API/);
+  }, 10_000);
+
   // ZM 1.39.45 answers an empty ZM_PATH_ZMS (refs #584, #603): the saved path
   // is a guess, and the user hears so after the form moves on.
   it('warns that the stream path is a guess when the server reports none', async () => {

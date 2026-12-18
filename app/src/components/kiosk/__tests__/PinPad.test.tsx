@@ -8,7 +8,7 @@ import { PinPad } from '../PinPad';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, params?: { seconds?: number }) => (params?.seconds != null ? `${key} ${params.seconds}` : key),
   }),
 }));
 
@@ -25,6 +25,22 @@ describe('PinPad', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  // Neither message was announced; the cooldown, once announced, must not be
+  // read out again on every one-second tick (refs #643 P8-11).
+  it('[A38] announces a wrong PIN as an alert', () => {
+    render(<PinPad mode="unlock" onSubmit={() => {}} onCancel={() => {}} error="kiosk.wrong_pin" />);
+    expect(screen.getByRole('alert').textContent).toBe('kiosk.wrong_pin');
+  });
+
+  it('[A38] announces the cooldown once, not on each tick', () => {
+    const { rerender } = render(<PinPad mode="unlock" onSubmit={() => {}} onCancel={() => {}} cooldownSeconds={30} />);
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe('kiosk.pin_cooldown 30');
+    rerender(<PinPad mode="unlock" onSubmit={() => {}} onCancel={() => {}} cooldownSeconds={29} />);
+    expect(screen.getByRole('alert')).toBe(alert);
+    expect(alert.textContent).toBe('kiosk.pin_cooldown 30');
   });
 
   it('auto-submits 100ms after the fourth digit', () => {
