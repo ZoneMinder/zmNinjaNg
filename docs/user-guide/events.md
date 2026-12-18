@@ -40,7 +40,7 @@ Once at least one event is selected, a floating bar appears showing how many eve
 - **Cancel** - Clears the selection without deleting anything
 - **Delete** - Permanently deletes all selected events from your ZoneMinder server
 
-Deletion is permanent and cannot be undone. If some events fail to delete (for example, a server error), the app shows an error and leaves the successful ones deleted.
+Deletion is permanent and cannot be undone. If some events fail to delete (for example, a server error), the app shows an error and leaves the successful ones deleted. An event the server no longer has (for example, one your server already pruned) counts as deleted.
 
 The same selection and delete flow is available in the Recent Events list on a monitor's detail page.
 

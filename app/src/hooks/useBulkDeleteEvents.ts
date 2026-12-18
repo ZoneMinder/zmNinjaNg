@@ -22,6 +22,7 @@ import { toast } from 'sonner';
 import { deleteEvent as apiDeleteEvent } from '../api/events';
 import { getSession } from '../services/sessions';
 import { isPermissionDenied } from '../lib/permissions/permission-error';
+import { isNotFound } from '../lib/http/types';
 import { markPermissionDenied } from '../stores/permissions';
 import type { EventData, EventsResponse, ProfileId } from '../api/types';
 import { queryKeys } from '../lib/query/query-keys';
@@ -100,7 +101,12 @@ export function useBulkDeleteEvents(profileId?: ProfileId): {
           }
 
           const results = await Promise.allSettled(events.map((e) => apiDeleteEvent(client, e.eventId)));
-          const deleted = events.filter((_, i) => results[i].status === 'fulfilled');
+          // A 404 means the server no longer has the event (a pruning server
+          // got there first), which is the outcome the user asked for.
+          const deleted = events.filter((_, i) => {
+            const r = results[i];
+            return r.status === 'fulfilled' || isNotFound(r.reason);
+          });
           failed += events.length - deleted.length;
           if (results.some((r) => r.status === 'rejected' && isPermissionDenied(r.reason))) {
             refusedByPermission = true;
