@@ -317,6 +317,16 @@ Then('the URL should match the all-mode monitor detail route', async ({ page }) 
   await expect(page.getByTestId('monitor-detail-name')).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
 });
 
+When('I click the first event montage tile', async ({ page }) => {
+  await page.getByTestId('event-montage-tile').first().click();
+});
+
+Then('the URL should match the all-mode event detail route', async ({ page }) => {
+  await expect(page).toHaveURL(/\/all\/events\/[^/]+\/[^/]+$/, { timeout: testConfig.timeouts.transition });
+  // Only a loaded event renders this button; the error state has none.
+  await expect(page.getByTestId('event-detail-view-camera')).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+});
+
 Then('the profile switcher should still show the group', async ({ page }) => {
   await expect(page.getByTestId('profile-switcher-trigger')).toHaveText(/Everything/, {
     timeout: testConfig.timeouts.element,
