@@ -666,7 +666,7 @@ export default function Server() {
               </div>
               <div className="flex gap-2">
                 <Select value={effectiveAction} onValueChange={setSelectedAction}>
-                  <SelectTrigger className="flex-1 [&>span]:!block [&>span]:!overflow-visible" data-testid="server-state-select">
+                  <SelectTrigger aria-label={t('server.select_action')} className="flex-1 [&>span]:!block [&>span]:!overflow-visible" data-testid="server-state-select">
                     <SelectValue placeholder={t('server.select_state_or_action')} />
                   </SelectTrigger>
                   <SelectContent>

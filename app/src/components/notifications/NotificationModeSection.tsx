@@ -117,7 +117,7 @@ export function NotificationModeSection({
                   onPollingIntervalRestart();
                 }}
               >
-                <SelectTrigger className="w-28" data-testid="polling-interval-select">
+                <SelectTrigger aria-label={t('notification_settings.polling_interval')} className="w-28" data-testid="polling-interval-select">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

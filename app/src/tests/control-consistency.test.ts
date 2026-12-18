@@ -84,8 +84,8 @@ function classNameExpression(tag: string): string {
  */
 const SELECTION_TERNARY = /\b(is\w*Selected|selected|isActive|active|\w*[mM]ode\b[^?]*===)[^?]*\?/;
 
-function sourceFiles(): { path: string; rel: string; text: string }[] {
-  return globSync('{pages,components}/**/*.tsx', { cwd: SRC, absolute: false })
+function sourceFiles(pattern = '{pages,components}/**/*.tsx'): { path: string; rel: string; text: string }[] {
+  return globSync(pattern, { cwd: SRC, absolute: false })
     .filter((rel) => !rel.includes('__tests__'))
     .map((rel) => {
       const normalizedRel = rel.replaceAll('\\', '/');
@@ -137,6 +137,52 @@ describe('pressable controls', () => {
       for (const tag of openingTags(text, 'button')) {
         if (!SELECTION_TERNARY.test(classNameExpression(tag))) continue;
         if (!/aria-(pressed|selected|checked|current)/.test(tag)) offenders.push(rel);
+      }
+    }
+
+    expect(offenders).toEqual([]);
+  });
+});
+
+/**
+ * Spans of `<SettingsRow ...>...</SettingsRow>` that name their control: the
+ * row gives its label element an id and the shared Switch, SelectTrigger and
+ * Input take it as aria-labelledby. That needs a label in the row: a
+ * `<RowLabel>` (settings) or the row's own `label` prop (monitor dialog).
+ */
+function labelledRowSpans(source: string): Array<[number, number]> {
+  const spans: Array<[number, number]> = [];
+  for (const m of source.matchAll(/<SettingsRow\b/g)) {
+    const end = source.indexOf('</SettingsRow>', m.index);
+    if (end < 0) continue;
+    const body = source.slice(m.index, end);
+    const opening = openingTags(body, 'SettingsRow')[0] ?? '';
+    if (/\blabel=/.test(opening) || body.includes('<RowLabel')) spans.push([m.index, end]);
+  }
+  return spans;
+}
+
+/** Form controls that render no text of their own, so need a name given. */
+const UNNAMED_BY_DEFAULT = ['SelectTrigger', 'Switch', 'Input'];
+
+describe('form controls', () => {
+  it('[A35] every select, switch and input has an accessible name', () => {
+    const offenders: string[] = [];
+
+    for (const { rel, text } of sourceFiles('{pages,components,hooks}/**/*.tsx')) {
+      if (rel.startsWith('components/ui/')) continue;
+      const rows = labelledRowSpans(text);
+      for (const name of UNNAMED_BY_DEFAULT) {
+        let from = 0;
+        for (const tag of openingTags(text, name)) {
+          const at = text.indexOf(tag, from);
+          from = at + 1;
+          if (/\baria-label(ledby)?=|\btitle=|\bplaceholder=/.test(tag)) continue;
+          const id = tag.match(/\bid=("[^"]+"|\{[^}]+\})/);
+          if (id && text.includes(`htmlFor=${id[1]}`)) continue;
+          if (rows.some(([start, end]) => at > start && at < end)) continue;
+          offenders.push(`${rel}:${text.slice(0, at).split('\n').length} <${name}>`);
+        }
       }
     }
 

@@ -248,7 +248,7 @@ export function WidgetEditDialog({ open, onOpenChange, widget, profileId }: Widg
                         <div className="space-y-2">
                             <Label>{t('dashboard.feed_fit')}</Label>
                             <Select value={feedFit} onValueChange={(value) => setFeedFit(value as MonitorFeedFit)}>
-                                <SelectTrigger data-testid="widget-edit-feed-fit-select">
+                                <SelectTrigger aria-label={t('dashboard.feed_fit')} data-testid="widget-edit-feed-fit-select">
                                     <SelectValue placeholder={t('dashboard.feed_fit')} />
                                 </SelectTrigger>
                                 <SelectContent>

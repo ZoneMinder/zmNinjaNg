@@ -431,7 +431,7 @@ export default function Logs() {
                         </Button>
                     </div>
                     <Select value={logLevel.toString()} onValueChange={handleLevelChange}>
-                        <SelectTrigger className="w-[100px] h-8" data-testid="log-level-select">
+                        <SelectTrigger aria-label={t('logs.level_placeholder')} className="w-[100px] h-8" data-testid="log-level-select">
                             <SelectValue placeholder={t('logs.level_placeholder')} />
                         </SelectTrigger>
                         <SelectContent>

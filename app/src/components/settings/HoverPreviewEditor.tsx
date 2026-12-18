@@ -156,7 +156,7 @@ export function HoverPreviewEditor({
             value={String(playbackRate)}
             onValueChange={(v) => onPlaybackRateChange(Number(v) as HoverPreviewPlaybackRate)}
           >
-            <SelectTrigger
+            <SelectTrigger aria-label={t('settings.appearance.hover_preview.playback_speed')}
               className="w-24 min-w-0"
               data-testid="settings-hover-preview-playback-rate"
             >

@@ -5,11 +5,12 @@
  */
 
 import type React from 'react';
-import { Children, createContext, isValidElement, useContext, useState } from 'react';
+import { Children, createContext, isValidElement, useContext, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { STORAGE_KEYS } from '../../lib/zmninja-ng-constants';
 import { SettingsAggregateContext, useSettingsSearching } from './settings-search';
+import { ControlLabelContext } from '../ui/control-label';
 
 /**
  * A whole settings section behind its own header. The open state is remembered
@@ -91,18 +92,23 @@ export function SettingsCard({ children }: { children: React.ReactNode }) {
   return lifted.length ? <>{card}{lifted}</> : card;
 }
 
+/** A row's label id names the row's control; see `ControlLabelContext`. */
 export function SettingsRow({ children }: { children: React.ReactNode }) {
+  const labelId = useId();
   return (
-    <div className="flex items-center justify-between px-4 py-3 gap-3">
-      {children}
-    </div>
+    <ControlLabelContext.Provider value={labelId}>
+      <div className="flex items-center justify-between px-4 py-3 gap-3">
+        {children}
+      </div>
+    </ControlLabelContext.Provider>
   );
 }
 
 export function RowLabel({ label, desc }: { label: string; desc?: string }) {
+  const labelId = useContext(ControlLabelContext);
   return (
     <div className="min-w-0 flex-1">
-      <div className="text-sm font-medium">{label}</div>
+      <div id={labelId} className="text-sm font-medium">{label}</div>
       {desc && <div className="text-xs text-muted-foreground">{desc}</div>}
     </div>
   );

@@ -23,7 +23,7 @@ export function ProfilePicker({ profiles, value, onChange, className }: ProfileP
 
   return (
     <Select value={value ?? ''} onValueChange={(v) => onChange(v as ProfileId)}>
-      <SelectTrigger className={className ?? 'w-48'} data-testid="page-profile-picker">
+      <SelectTrigger aria-label={t('profile_picker.label')} className={className ?? 'w-48'} data-testid="page-profile-picker">
         <SelectValue placeholder={t('profile_picker.label')} />
       </SelectTrigger>
       <SelectContent>

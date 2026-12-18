@@ -80,7 +80,7 @@ export function DateTimeFormatRows({
               value={settings.dateFormat}
               onValueChange={(v) => update('dateFormat', v as DateFormatPreset)}
             >
-              <SelectTrigger className="w-36" data-testid="settings-date-format">
+              <SelectTrigger aria-label={t('settings.date_format')} className="w-36" data-testid="settings-date-format">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -127,7 +127,7 @@ export function DateTimeFormatRows({
               value={settings.timeFormat}
               onValueChange={(v) => update('timeFormat', v as TimeFormatPreset)}
             >
-              <SelectTrigger className="w-36" data-testid="settings-time-format">
+              <SelectTrigger aria-label={t('settings.time_format')} className="w-36" data-testid="settings-time-format">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

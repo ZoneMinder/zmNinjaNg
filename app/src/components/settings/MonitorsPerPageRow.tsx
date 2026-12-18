@@ -27,7 +27,7 @@ export function MonitorsPerPageRow({
         desc={t('settings.monitors_per_page_desc')}
       />
       <div className="flex flex-wrap items-center gap-3">
-        <Input
+        <Input aria-label={t('settings.monitors_per_page')}
           id="monitors-per-page"
           type="number"
           min="0"

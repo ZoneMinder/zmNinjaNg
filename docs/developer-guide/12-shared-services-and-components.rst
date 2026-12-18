@@ -843,6 +843,20 @@ few pixels. It returns a function that removes the listeners.
 
 **Used by:** ``main.tsx``, on iOS only.
 
+Control names from the row label (``components/ui/control-label.ts``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A ``Switch``, ``SelectTrigger`` or ``Input`` draws no text of its own, so
+without a label a screen reader says "switch, on" and nothing else. Both
+``SettingsRow`` components (``components/settings/SettingsLayout.tsx`` and
+``components/monitor-detail/SettingsRow.tsx``) make an id with ``useId`` and
+put it in ``ControlLabelContext``. ``RowLabel``, or the monitor row's
+``label``, puts that id on the label text, and the three controls use it as
+``aria-labelledby`` unless the call site gives ``aria-label`` or
+``aria-labelledby`` itself. A control outside such a row needs an
+``aria-label``, a ``title``, a ``placeholder`` or a ``<Label htmlFor>``;
+``app/src/tests/control-consistency.test.ts`` fails on one that has none.
+
 API validator (``lib/zm/api-validator.ts``)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

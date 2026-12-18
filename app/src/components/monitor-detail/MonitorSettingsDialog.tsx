@@ -375,7 +375,7 @@ export function MonitorSettingsDialog({
             {/* Source Path: stacked layout for long value */}
             <div className="py-2.5 border-b border-border/40 " data-testid="settings-source-row">
               <span className="text-sm text-muted-foreground flex items-center gap-1">{t('monitor_detail.source_path')}<Pencil className="h-2 w-2 shrink-0 opacity-50" /></span>
-              <Input
+              <Input aria-label={t('monitor_detail.source_path')}
                 value={localPath}
                 onChange={(e) => setLocalPath(e.target.value)}
                 disabled={!editable || isSaving}
@@ -517,7 +517,7 @@ export function MonitorSettingsDialog({
             {/* Event Start Cmd: stacked layout */}
             <div className="py-2.5 border-b border-border/40 " data-testid="settings-event-start-cmd-row">
               <span className="text-sm text-muted-foreground flex items-center gap-1">{t('monitor_detail.event_start_cmd')}<Pencil className="h-2 w-2 shrink-0 opacity-50" /></span>
-              <Input
+              <Input aria-label={t('monitor_detail.event_start_cmd')}
                 value={localEventStartCmd}
                 onChange={(e) => setLocalEventStartCmd(e.target.value)}
                 disabled={!editable || isSaving}
@@ -529,7 +529,7 @@ export function MonitorSettingsDialog({
             {/* Event End Cmd: stacked layout */}
             <div className="py-2.5 border-b border-border/40 " data-testid="settings-event-end-cmd-row">
               <span className="text-sm text-muted-foreground flex items-center gap-1">{t('monitor_detail.event_end_cmd')}<Pencil className="h-2 w-2 shrink-0 opacity-50" /></span>
-              <Input
+              <Input aria-label={t('monitor_detail.event_end_cmd')}
                 value={localEventEndCmd}
                 onChange={(e) => setLocalEventEndCmd(e.target.value)}
                 disabled={!editable || isSaving}
