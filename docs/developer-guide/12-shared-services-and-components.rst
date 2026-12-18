@@ -845,7 +845,7 @@ few pixels. It returns a function that removes the listeners.
 **Used by:** ``main.tsx``, on iOS only.
 
 Control names from the row label (``components/ui/control-label.ts``)
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 A ``Switch``, ``SelectTrigger`` or ``Input`` draws no text of its own, so
 without a label a screen reader says "switch, on" and nothing else. Both
