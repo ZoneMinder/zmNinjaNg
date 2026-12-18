@@ -20,7 +20,10 @@
  * These need an Appium/Playwright-for-Electron integration harness per
  * AGENTS.md rule 27 (native/Electron changes need a manual device pass).
  */
-import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown;
 
@@ -387,8 +390,10 @@ describe('renderer crash recovery', () => {
 });
 
 describe('app lifecycle wiring', () => {
-  it('sets the max-connections-per-host command line switch before startup', () => {
-    expect(mockAppendSwitch).toHaveBeenCalledWith('max-connections-per-host', '32');
+  // Electron's Chromium has no max-connections-per-host switch: with it, the
+  // server still saw at most six streams per host.
+  it('[A54] does not set the dead max-connections-per-host switch', () => {
+    expect(mockAppendSwitch).not.toHaveBeenCalledWith('max-connections-per-host', expect.anything());
   });
 
   it('creates a BrowserWindow once whenReady resolves', () => {
@@ -416,6 +421,64 @@ describe('app lifecycle wiring', () => {
     } finally {
       Object.defineProperty(process, 'platform', { value: originalPlatform });
     }
+  });
+});
+
+// Chromium caps each host at six connections, and every MJPEG tile holds one
+// open. ignore-connections-limit lifts the cap for listed hosts, but only when
+// set before the app is ready, so main saves the hosts the renderer sends and
+// applies them on the next launch.
+describe('stream hosts and the connection limit', () => {
+  let userData: string;
+  const hostsFile = () => path.join(userData, 'stream-hosts.json');
+  const setHosts = (hosts: unknown) => ipcHandlers['connections:set-stream-hosts'](null, hosts);
+
+  beforeEach(() => {
+    userData = fs.mkdtempSync(path.join(os.tmpdir(), 'zmng-hosts-'));
+    fakeElectron.app.getPath.mockReturnValue(userData);
+  });
+  afterEach(() => {
+    fakeElectron.app.getPath.mockReturnValue('/tmp/zmninja-ng-test-userdata');
+    fs.rmSync(userData, { recursive: true, force: true });
+  });
+
+  it('[A54] saves the hosts and applies ignore-connections-limit before ready on the next launch', async () => {
+    expect(setHosts(['zm.example.com', '192.168.1.5', 'ZM.example.com'])).toBe(true);
+    expect(JSON.parse(fs.readFileSync(hostsFile(), 'utf8'))).toEqual(['192.168.1.5', 'zm.example.com']);
+
+    mockAppendSwitch.mockClear();
+    delete (require.cache as Record<string, unknown>)[require.resolve('../main.cjs')];
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('../main.cjs');
+    // Checked before the whenReady microtask runs: the switch only works pre-ready.
+    expect(mockAppendSwitch).toHaveBeenCalledWith('ignore-connections-limit', '192.168.1.5,zm.example.com');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  it('[A54] rejects host input that is not a list of plain host names', () => {
+    expect(setHosts(['zm.example.com'])).toBe(true);
+    for (const bad of [
+      'zm.example.com',
+      [42],
+      ['a.example.com,b.example.com'],
+      ['zm.example.com --no-sandbox'],
+      ['zm.example.com:8080'],
+      [''],
+      Array.from({ length: 65 }, (_, i) => `h${i}.example.com`),
+      null,
+    ]) {
+      expect(setHosts(bad)).toBe(false);
+    }
+    expect(JSON.parse(fs.readFileSync(hostsFile(), 'utf8'))).toEqual(['zm.example.com']);
+  });
+
+  it('[A54] ignores a saved hosts file that is malformed', () => {
+    fs.writeFileSync(hostsFile(), JSON.stringify(['ok.example.com', 'bad,host']));
+    mockAppendSwitch.mockClear();
+    delete (require.cache as Record<string, unknown>)[require.resolve('../main.cjs')];
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('../main.cjs');
+    expect(mockAppendSwitch).not.toHaveBeenCalledWith('ignore-connections-limit', expect.anything());
   });
 });
 

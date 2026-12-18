@@ -481,8 +481,23 @@ Every platform fetches MJPEG feeds the same way: the ``<img>`` element loads
 memory is managed by that runtime (Chromium on web and Electron, the Android
 WebView, WKWebView on iOS and iPadOS). There is no per-platform decoding path
 and no JavaScript in the frame loop. The default view mode is Snapshot on all
-four. The browser per-origin connection cap (~6 / origin) applies everywhere,
-mitigated by Snapshot mode and multi-port streaming.
+four. The browser per-origin connection cap (~6 / origin) applies on web,
+Android and iOS, mitigated by Snapshot mode and multi-port streaming.
+
+Electron lifts the cap for saved servers. Chromium's
+``ignore-connections-limit`` switch takes a comma-separated host list and is
+read only before the app is ready, so it cannot follow profile edits live.
+``installElectronStreamHostSync`` (``src/lib/http/electron-stream-hosts.ts``,
+started from ``main.tsx``) subscribes to the profile store and sends the host
+names of every profile's portal, API and CGI URLs through the preload bridge
+``electronConnections.setStreamHosts``. The ``connections:set-stream-hosts``
+handler in ``electron/main.cjs`` rejects anything but an array of at most 64
+plain host names or IPv4 addresses (no port, comma or space, since the list
+becomes a switch value) and writes the list to ``stream-hosts.json`` in
+``userData``. On the next launch, main reads that file before ready and
+applies the switch. IPv6 hosts are left out and keep the cap. Lifting the cap
+moves the limit to the server: each streaming tile is one ``zms`` process, and
+``zms`` answers 503 once its slots are used up.
 
 Go2RTC-enabled monitors take a different path on every platform: native
 WebRTC/MSE/HLS into a ``<video>`` element, always continuous and

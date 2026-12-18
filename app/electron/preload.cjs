@@ -13,6 +13,11 @@ contextBridge.exposeInMainWorld('electronSsl', {
   setTrustSelfSigned: (enabled) => ipcRenderer.invoke('ssl:set-trust', enabled),
 });
 
+// Server hosts whose connection limit main lifts on the next launch.
+contextBridge.exposeInMainWorld('electronConnections', {
+  setStreamHosts: (hosts) => ipcRenderer.invoke('connections:set-stream-hosts', hosts),
+});
+
 contextBridge.exposeInMainWorld('electronSecure', {
   isAvailable: () => ipcRenderer.invoke('secure:available'),
   encrypt: (plaintext) => ipcRenderer.invoke('secure:encrypt', plaintext),

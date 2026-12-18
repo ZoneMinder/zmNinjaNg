@@ -229,10 +229,10 @@ How a live MJPEG feed reaches the screen differs by platform, and that decides w
 | Web browser | Loaded directly from ZoneMinder by the browser | Yes, about 6 per server |
 | Android | Loaded directly through the app WebView | Yes, about 6 per server |
 | iOS / iPadOS | Loaded directly through the app WebView | Yes, about 6 per server |
-| Desktop (Windows, macOS, Linux) | Read natively by the app, not through the webview | No limit |
+| Desktop (Windows, macOS, Linux) | Loaded through the app's built-in Chromium, the same way as the web | No, for servers saved before the app was last started; yes, about 6, until then |
 
 :::{note}
-On **iOS, Android, and the web app**, a ZoneMinder server keeps only about 6 live streams open at a time, so a montage with more than ~6 live tiles stalls after the first few. To show more than 6 live feeds at once, either keep **Snapshot** mode (which fetches a still on an interval instead of holding a connection) or enable multi-port streaming on the server by setting `ZM_MIN_STREAMING_PORT`. That spreads each camera across a different port, so the limit no longer applies. On **desktop** the app reads feeds natively, so this limit never applies. See [Multi-Server](#multi-server).
+On **iOS, Android, and the web app**, a ZoneMinder server keeps only about 6 live streams open at a time, so a montage with more than ~6 live tiles stalls after the first few. To show more than 6 live feeds at once, either keep **Snapshot** mode (which fetches a still on an interval instead of holding a connection) or enable multi-port streaming on the server by setting `ZM_MIN_STREAMING_PORT`. That spreads each camera across a different port, so the limit no longer applies. The **desktop** app loads feeds the same way, but lifts the limit for every server you have saved. Chromium only reads that list at startup, so a server you just added keeps the limit of about 6 until you quit and reopen the app. With no limit, every live tile opens its own streaming process on the server, and a large montage can use up the server's streaming slots: tiles past that point show no picture, and the server answers 503. If that happens, switch those tiles to **Snapshot** or show fewer at once. See [Multi-Server](#multi-server).
 :::
 
 #### Where Streaming Mode applies

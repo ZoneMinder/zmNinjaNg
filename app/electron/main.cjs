@@ -7,14 +7,54 @@
 // <img src> streaming path. no Rust reader, no cache purge, no auto-restart.
 
 const { app, BrowserWindow, Menu, nativeImage, net, ipcMain, session, shell, safeStorage, screen } = require('electron');
+const fs = require('node:fs');
 const path = require('node:path');
 const { isBoundsVisible, loadWindowState, saveWindowState } = require('./window-state.cjs');
 
-// Lift Chromium's default 6-connection-per-origin cap so Montage views with
-// many MJPEG tiles aren't bottlenecked. Each MJPEG stream holds an HTTP/1.1
-// connection open for as long as the tile is on screen; 6 monitors saturates
-// the pool and starves the rest of the app. Must be set before app.whenReady().
-app.commandLine.appendSwitch('max-connections-per-host', '32');
+// Chromium allows six connections per host, and each MJPEG tile holds one open
+// for as long as it is on screen, so a montage of more than six streams on one
+// port leaves the rest waiting. ignore-connections-limit lifts the cap for the
+// listed hosts, but Chromium reads it only before the app is ready. The
+// renderer sends the saved server hosts (connections:set-stream-hosts), main
+// keeps them in userData, and they take effect on the next launch.
+const STREAM_HOSTS_FILE = 'stream-hosts.json';
+const MAX_STREAM_HOSTS = 64;
+// A host name or IPv4 address: no port, comma, space or switch syntax, since
+// the list is joined into a command-line switch value.
+const STREAM_HOST_PATTERN = /^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$/i;
+
+/** Sorted, de-duplicated lowercase hosts, or null when the input is not a valid host list. */
+function validStreamHosts(hosts) {
+  if (!Array.isArray(hosts) || hosts.length > MAX_STREAM_HOSTS) return null;
+  if (!hosts.every((h) => typeof h === 'string' && STREAM_HOST_PATTERN.test(h))) return null;
+  return [...new Set(hosts.map((h) => h.toLowerCase()))].sort();
+}
+
+const streamHostsFile = () => path.join(app.getPath('userData'), STREAM_HOSTS_FILE);
+
+function loadStreamHosts() {
+  try {
+    return validStreamHosts(JSON.parse(fs.readFileSync(streamHostsFile(), 'utf8'))) || [];
+  } catch {
+    return [];
+  }
+}
+
+const savedStreamHosts = loadStreamHosts();
+if (savedStreamHosts.length > 0) {
+  app.commandLine.appendSwitch('ignore-connections-limit', savedStreamHosts.join(','));
+}
+
+ipcMain.handle('connections:set-stream-hosts', (_event, hosts) => {
+  const valid = validStreamHosts(hosts);
+  if (!valid) return false;
+  try {
+    fs.writeFileSync(streamHostsFile(), JSON.stringify(valid));
+    return true;
+  } catch {
+    return false;
+  }
+});
 
 // Whether to trust self-signed/invalid TLS certificates. Secure default: reject
 // until the renderer enables it during bootstrap, gated on the per-profile
