@@ -172,8 +172,9 @@ doc changes). State completed checks in handoff.
   gives a reason under `## Docs` or in a `Docs:` commit line.
 - `dependencies` (C1): a manifest that gains a line needs a reason under
   `## Dependencies` or in a `Dependency:` commit line.
-- `tamper`: fails a changed gate, baseline, config, or rule file, a deleted or
-  skipped test, and a weaker assertion. Never apply its
+- `tamper` (own workflow, `tamper.yml`, on `pull_request_target`; runs the
+  base copy, never a head file): fails a changed gate, baseline, config, or
+  rule file, a deleted or skipped test, and a weaker assertion. Never apply its
   `gate-change-approved` label unasked; it records the maintainer's approval.
 
 ## Playbooks

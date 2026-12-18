@@ -106,7 +106,7 @@ Where the instruction files live
      GP === GATE
      CL === GATE
      PR["every PR"] === CI["ci.yml<br/>tests, lints, build,<br/>proven-red"]
-     PR === PG["pr-gates.yml<br/>acceptance lines, docs,<br/>dependencies, tamper"]
+     PR === PG["pr-gates.yml, tamper.yml<br/>acceptance lines, docs,<br/>dependencies, tamper"]
      GATE --> CI
      FAIL["breakage or review finding"] -- "fix PR proposes rule + gate<br/>(self-improvement protocol)" --> AG
      FAIL -- "durable fact (M5)" --> PP
@@ -182,8 +182,8 @@ CI runs the gates again on every pull request. Branch protection on ``main``
 blocks a merge until the required checks pass: unit tests, lint, build, the
 accessibility and React correctness lints, the native version guard (described
 under "Builds, releases, and CI workflows"), proven red, the docs build, the
-flake check, and the four ``pr-gates.yml`` jobs below (``tamper``,
-``dependencies``, ``docs-moved`` and ``pr-acceptance``). An agent turns on
+flake check, the three ``pr-gates.yml`` jobs below (``dependencies``,
+``docs-moved`` and ``pr-acceptance``), and ``tamper`` from ``tamper.yml``. An agent turns on
 GitHub auto-merge only after the maintainer approves the merge (rule P8).
 GitHub then merges the pull request when those checks go green.
 
@@ -298,6 +298,13 @@ Many real changes do one of these. The maintainer approves them with the
 warnings. It accepts the label only from a login in the ``GT_APPROVERS``
 repository variable. ``.github/CODEOWNERS`` names the maintainer on the same
 paths, so GitHub requests their review.
+
+``tamper`` lives in its own workflow, ``tamper.yml``, on
+``pull_request_target``. GitHub reads that workflow from the base branch, and
+the job checks out the base and fetches the PR head only as data for
+``git diff``. A PR therefore cannot edit the copy of the gate that judges it.
+The trigger is safe only while no file from the head runs, which
+``scripts/__tests__/tamper-workflow.test.mjs`` checks.
 
 All four of these jobs are required checks, so a red one blocks the merge.
 
@@ -727,7 +734,10 @@ existing workflows instead of adding new ones.
        build, and web e2e when the ZoneMinder secrets are set
    * - ``pr-gates.yml``
      - every PR, and again when its body or labels change
-     - acceptance lines, docs, dependencies, and the tamper check
+     - acceptance lines, docs, and dependencies
+   * - ``tamper.yml``
+     - every PR, and again when its labels change; read from the base branch
+     - the tamper check, run from the base branch's copy of the gate
    * - ``claude.yml``
      - @claude mention on issues and PRs
      - brings an agent into the thread
