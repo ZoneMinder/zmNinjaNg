@@ -1,9 +1,10 @@
 /**
  * Hook for Montage grid layout management
  *
- * Uses a fixed 12-column internal grid. The user's "display columns" setting
- * (1–5) controls the default item width (12/displayCols). Items can be resized
- * to any width 1–12 for mixed sizes; vertical compaction reflows items.
+ * The internal grid has COL_SUBDIVISION units per display column
+ * (internalColsForCols), so N display columns span N * COL_SUBDIVISION units.
+ * A default tile is one display column wide; a tile can be resized to any
+ * width from 1 unit to the full grid, and vertical compaction reflows tiles.
  */
 
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -127,7 +128,7 @@ export function useMontageGrid({
     (state) => state.updateMontageGroupLayout
   );
 
-  // displayCols = user's chosen number of visible columns (1–5)
+  // displayCols = the user's chosen number of visible columns
   const bucketGridCols =
     settings.montageByGroup?.[groupKey]?.gridCols ?? DEFAULT_MONTAGE_GROUP_LAYOUT.gridCols;
   const [displayCols, setDisplayCols] = useState<number>(bucketGridCols);
@@ -142,9 +143,14 @@ export function useMontageGrid({
   // Skip the restore effect when commitLayout already set the layout
   const skipRestoreRef = useRef(false);
 
+  // The container's width as the resize observer last saw it. The observer
+  // writes it at once and calls handleWidthChange only after its debounce.
   const currentWidthRef = useRef(0);
-  // Width at which heights were last calculated: used to skip trivial changes
-  const lastCalcWidthRef = useRef(0);
+  // The width the layout in state is sized for, set by handleWidthChange.
+  // Every builder sizes from it, so a layout built inside the resize
+  // debounce matches its sizedAt stamp and the pending handleWidthChange
+  // scales it from the right width.
+  const fittedWidthRef = useRef(0);
 
   // Refs for stable access in callbacks without causing re-renders
   const monitorMapRef = useRef<Map<string, Monitor>>(new Map());
@@ -165,7 +171,7 @@ export function useMontageGrid({
   // records it, so a later load can scale the stored layout to the size it
   // opens at instead of rebuilding its heights (refs #631).
   const layoutSize = useCallback(
-    (): MontageLayoutSize => ({ width: lastCalcWidthRef.current, headerPx: tileHeaderPxRef.current }),
+    (): MontageLayoutSize => ({ width: fittedWidthRef.current, headerPx: tileHeaderPxRef.current }),
     []
   );
   const updateMontageGroupLayout = useCallback(
@@ -228,7 +234,7 @@ export function useMontageGrid({
     (stored: Layout[], size: unknown, cols: number): Layout[] =>
       isLayoutSize(size)
         ? rescaleLayout(stored, monitorMapRef.current, internalColsForCols(cols), size, layoutSize())
-        : recalcHeights(stored, currentWidthRef.current, cols),
+        : recalcHeights(stored, fittedWidthRef.current, cols),
     [recalcHeights, layoutSize]
   );
 
@@ -239,7 +245,7 @@ export function useMontageGrid({
     const from = tileHeaderPxRef.current;
     if (from === tileHeaderPx) return;
     tileHeaderPxRef.current = tileHeaderPx;
-    const width = currentWidthRef.current;
+    const width = fittedWidthRef.current;
     if (width === 0) return;
     setLayout((prev) => rescaleLayout(
       prev, monitorMapRef.current, internalColsForCols(displayColsRef.current),
@@ -256,7 +262,7 @@ export function useMontageGrid({
   // Also re-runs when displayCols changes (user picked a new column count).
   useEffect(() => {
     if (monitors.length === 0) return;
-    if (!hasWidth || currentWidthRef.current === 0) return;
+    if (!hasWidth || fittedWidthRef.current === 0) return;
 
     // commitLayout already set the layout for this column count
     if (skipRestoreRef.current) {
@@ -278,10 +284,10 @@ export function useMontageGrid({
       const filtered = stored.filter((item) => existingIds.has(item.i));
       const presentIds = new Set(filtered.map((item) => item.i));
       const missing = monitors.filter((item) => !presentIds.has(tileIdFor(item)));
-      const defaults = buildDefaultLayout(missing, displayCols, currentWidthRef.current);
+      const defaults = buildDefaultLayout(missing, displayCols, fittedWidthRef.current);
       normalized = [...fitStoredLayout(filtered, bucket?.sizedAt, displayCols), ...defaults];
     } else {
-      normalized = buildDefaultLayout(monitors, displayCols, currentWidthRef.current);
+      normalized = buildDefaultLayout(monitors, displayCols, fittedWidthRef.current);
     }
 
     setLayout((prev) => (areLayoutsEqual(prev, normalized) ? prev : normalized));
@@ -309,7 +315,7 @@ export function useMontageGrid({
         const filtered = prev.filter((item) => currentIds.has(item.i));
         return filtered.length === prev.length ? prev : filtered;
       }
-      const defaults = buildDefaultLayout(newMonitors, displayCols, currentWidthRef.current);
+      const defaults = buildDefaultLayout(newMonitors, displayCols, fittedWidthRef.current);
       return [...prev, ...defaults];
     });
   }, [monitors, displayCols, buildDefaultLayout]);
@@ -335,7 +341,7 @@ export function useMontageGrid({
       const profileId = profileIdRef.current;
       if (!profileId) return;
 
-      commitLayout(profileId, cols, buildDefaultLayout(monitors, cols, currentWidthRef.current));
+      commitLayout(profileId, cols, buildDefaultLayout(monitors, cols, fittedWidthRef.current));
       toast.success(t('montage.grid_applied', { columns: cols }));
     },
     [monitors, commitLayout, buildDefaultLayout, t]
@@ -360,7 +366,7 @@ export function useMontageGrid({
       const profileId = profileIdRef.current;
       if (!profileId) return;
 
-      const width = currentWidthRef.current;
+      const width = fittedWidthRef.current;
       const placed = monitors.slice(0, config.cells.length);
       const rowUnit = templateRowUnits(
         monitorMapRef.current, width, internalColsForCols(config.cols), tileHeaderPxRef.current
@@ -377,12 +383,12 @@ export function useMontageGrid({
 
   const handleWidthChange = useCallback(
     (width: number) => {
-      const isFirstMeasurement = lastCalcWidthRef.current === 0;
+      const isFirstMeasurement = fittedWidthRef.current === 0;
       currentWidthRef.current = width;
       setGridWidth(width);
 
       if (isFirstMeasurement) {
-        lastCalcWidthRef.current = width;
+        fittedWidthRef.current = width;
         setHasWidth(true);
         return;
       }
@@ -391,8 +397,8 @@ export function useMontageGrid({
       // width it was last fitted to so repeated resizes don't compound
       // rounding. Jiggle is prevented by handleLayoutChange being a no-op in
       // non-edit mode: RGL compaction won't trigger re-render loops.
-      const from = lastCalcWidthRef.current;
-      lastCalcWidthRef.current = width;
+      const from = fittedWidthRef.current;
+      fittedWidthRef.current = width;
       const headerPx = tileHeaderPxRef.current;
       setLayout((prev) => rescaleLayout(
         prev, monitorMapRef.current, internalColsForCols(displayColsRef.current),
@@ -440,7 +446,7 @@ export function useMontageGrid({
         map,
         newItem.i,
         newItem.w,
-        currentWidthRef.current,
+        fittedWidthRef.current,
         0,
         internalColsForCols(displayColsRef.current),
         tileHeaderPxRef.current
@@ -482,7 +488,7 @@ export function useMontageGrid({
       }));
 
       // Recalculate heights for new widths
-      const recalculated = recalcHeights(nextLayout, currentWidthRef.current, cols);
+      const recalculated = recalcHeights(nextLayout, fittedWidthRef.current, cols);
 
       updateMontageGroupLayout(profileId, groupKeyRef.current, {
         workingLayout: recalculated,

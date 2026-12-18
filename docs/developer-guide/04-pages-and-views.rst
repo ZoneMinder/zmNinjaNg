@@ -342,6 +342,12 @@ immediately so the initial layout can be built. Later changes update
 ``currentWidthRef.current`` right away but debounce the callback by
 ``GRID_LAYOUT.resizeDebounceMs`` (500 ms), so the layout is re-fitted once the
 user stops dragging the window edge rather than on every intermediate frame.
+``useMontageGrid`` keeps a second ref, ``fittedWidthRef``, for the width the
+layout in state is sized for, and only ``handleWidthChange`` moves it. Every
+builder (a column preset, a template, a saved layout, a resize, Fill window)
+sizes from ``fittedWidthRef`` rather than ``currentWidthRef``, so a layout
+built inside the debounce is stamped with the width it was built at, and the
+pending callback scales it from that width.
 
 That callback reads store values and writes back to them, which can loop. To
 prevent that, ``useMontageGrid`` mirrors every unstable value it needs into a ref,
@@ -395,7 +401,7 @@ resizes (``handleResizeStop``), Fill window, and a stored layout with no
 recorded size. A window resize or a header change (fullscreen hides the
 header bar) does not rebuild heights. ``rescaleLayout`` in the same file
 re-fits the layout from the width and header it was last sized for
-(``lastCalcWidthRef`` and ``tileHeaderPxRef``): a tile whose height is its monitor's height at the old size gets
+(``fittedWidthRef`` and ``tileHeaderPxRef``): a tile whose height is its monitor's height at the old size gets
 its monitor's height at the new one, which keeps the column grid exactly as a
 rebuild would, and any other tile scales by the template row unit (see
 `Templates`_ below). Every tile's ``y`` scales by the same factor, so

@@ -777,6 +777,19 @@ describe('template shape', () => {
     expectTemplateShape('t6', result.current.layout);
   });
 
+  // The resize observer moves currentWidthRef at once and calls
+  // handleWidthChange only after its debounce.
+  it('[A31] ends with the settled heights when a template lands inside the resize debounce', () => {
+    const settled = renderTemplate('t6', 12, 700).result.current.layout;
+    const { result } = renderTemplate('t6', 12, 1200);
+    act(() => { result.current.currentWidthRef.current = 700; });
+    act(() => { result.current.applyTemplate(TEMPLATES.t6); });
+    act(() => { result.current.handleWidthChange(700); });
+
+    expect(result.current.layout.map(({ i, h }) => ({ i, h })))
+      .toEqual(settled.map(({ i, h }) => ({ i, h })));
+  });
+
   it.each(['t1', 't11', 't14'])('sizes every %s cell from the template', (id) => {
     const { result } = renderTemplate(id, 20);
     expectTemplateShape(id, result.current.layout);

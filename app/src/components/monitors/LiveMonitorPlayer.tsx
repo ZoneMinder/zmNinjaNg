@@ -81,8 +81,12 @@ function markGo2rtcFailed(profileId: ProfileId | undefined, monitorId: string): 
  *                     (empty) <video> container + the connecting badge.
  *   mse-playing       WebRTC decoded frames flowing. Shows the <video> only.
  *   mjpeg             MJPEG is the real stream and a frame is available.
- *   no-video          MJPEG is the real stream but no frame yet / errored. Shows
- *                     the VideoOff placeholder.
+ *   awaiting-frame    MJPEG is the real stream, its <img> is mounted on a src and
+ *                     nothing has errored, but no frame has arrived yet. Shows
+ *                     a skeleton.
+ *   no-video          MJPEG is the real stream, has no frame and is not waiting
+ *                     for one (errored, or no src). Shows the VideoOff
+ *                     placeholder.
  *
  * Transitions are driven by the effect-managed signals, not by this function:
  *   isWebRTC        flips false when go2rtcFailed latches (Go2RTC error, no-frame
@@ -90,6 +94,7 @@ function markGo2rtcFailed(profileId: ProfileId | undefined, monitorId: string): 
  *   hasVideoFrames  flips true when the frame poll / timeout sees videoWidth>0;
  *                   flips false when the freeze watchdog retries the connection.
  *   hasMjpegFrame   tracks the MJPEG <img> having a live, non-errored connkey.
+ *   isAwaitingFrame the MJPEG <img> is mounted and has no frame yet.
  *
  * The error overlay (Go2RTC 'error' state) composites on top of these and is kept
  * as a direct status.state check in render rather than a mutually-exclusive state,
@@ -283,7 +288,7 @@ function LiveMonitorPlayerForProfile({
   // the pause would instead arm the freeze watchdog against a connection that
   // has not finished negotiating, and its GO2RTC_FREEZE_THRESHOLD_S clock
   // would run out before any frame could arrive. Derived during render, in
-  // the same style as the streamingMethod reset above.
+  // the same style as the streamingMethod reset below.
   const prevPausedRef = useRef(paused);
   if (paused && !prevPausedRef.current && hasVideoFrames) {
     setHasVideoFrames(false);
