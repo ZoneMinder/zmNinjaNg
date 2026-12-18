@@ -1530,6 +1530,7 @@
     "connecting": "Connexion...",
     "connection_error": "Erreur de Connexion",
     "connection_failed": "Échec de la connexion de diffusion",
+    "load_error": "Erreur de chargement de la vidéo : {{error}}",
     "fallback_to_mjpeg": "Passage à MJPEG",
     "retry_connection": "Réessayer la Connexion",
     "analysis_frames": "Images d'analyse",

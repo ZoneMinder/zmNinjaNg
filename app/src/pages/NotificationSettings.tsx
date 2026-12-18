@@ -209,7 +209,7 @@ export default function NotificationSettings() {
       // Push token will be registered automatically by the connect method
     } catch (error) {
       log.notificationSettings('Connection failed', LogLevel.ERROR, error);
-      toast.error(t('notification_settings.connect_failed', { error: error instanceof Error ? error.message : 'Unknown error' }));
+      toast.error(t('notification_settings.connect_failed'));
     } finally {
       setIsConnecting(false);
     }

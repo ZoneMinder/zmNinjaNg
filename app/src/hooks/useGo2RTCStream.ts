@@ -7,6 +7,7 @@
  */
 
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { VideoRTC } from '../lib/vendor/go2rtc/video-rtc';
 import { getGo2RTCWebSocketUrl } from '../lib/zm/url-builder';
 import { GO2RTC_CONNECT_DELAY_MS, GO2RTC_STUN_SERVERS } from '../lib/zmninja-ng-constants';
@@ -108,6 +109,7 @@ export interface UseGo2RTCStreamResult {
 }
 
 export function useGo2RTCStream(options: UseGo2RTCStreamOptions): UseGo2RTCStreamResult {
+  const { t } = useTranslation();
   const {
     go2rtcUrl,
     monitorId,
@@ -200,7 +202,7 @@ export function useGo2RTCStream(options: UseGo2RTCStreamOptions): UseGo2RTCStrea
     if (!containerRef.current) {
       log.videoPlayer('GO2RTC: Container ref not available', LogLevel.WARN, { monitorId });
       setState('error');
-      setError('Container element not available');
+      setError(t('video.connection_failed'));
       return;
     }
 
@@ -286,7 +288,7 @@ export function useGo2RTCStream(options: UseGo2RTCStreamOptions): UseGo2RTCStrea
         if (!wsConnectedRef.current) {
           log.videoPlayer('GO2RTC: WebSocket failed to connect', LogLevel.WARN, { monitorId });
           setState('error');
-          setError('Go2RTC WebSocket connection failed');
+          setError(t('video.connection_failed'));
           return false;
         }
         return originalOnclose();
@@ -318,9 +320,9 @@ export function useGo2RTCStream(options: UseGo2RTCStreamOptions): UseGo2RTCStrea
     } catch (err) {
       log.videoPlayer('GO2RTC: Connection failed', LogLevel.ERROR, { monitorId, error: err });
       setState('error');
-      setError(err instanceof Error ? err.message : 'Connection failed');
+      setError(err instanceof Error ? err.message : t('video.connection_failed'));
     }
-  }, [cleanup, containerRef, monitorId, go2rtcUrl, expectedHost, rtspServer, protocols, channel, applyMuted, handleVolumeChange, useStun]);
+  }, [cleanup, containerRef, monitorId, go2rtcUrl, expectedHost, rtspServer, protocols, channel, applyMuted, handleVolumeChange, useStun, t]);
 
   const retry = useCallback(() => {
     log.videoPlayer('GO2RTC: Retry requested', LogLevel.INFO, { monitorId });

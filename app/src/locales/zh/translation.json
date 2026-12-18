@@ -1530,6 +1530,7 @@
     "connecting": "连接中...",
     "connection_error": "连接错误",
     "connection_failed": "流媒体连接失败",
+    "load_error": "加载视频出错：{{error}}",
     "fallback_to_mjpeg": "切换至 MJPEG",
     "retry_connection": "重试连接",
     "analysis_frames": "分析画面",

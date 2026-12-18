@@ -1530,6 +1530,7 @@
     "connecting": "در حال اتصال...",
     "connection_error": "خطای اتصال",
     "connection_failed": "اتصال استریم ناموفق",
+    "load_error": "خطا در بارگذاری ویدیو: {{error}}",
     "fallback_to_mjpeg": "بازگشت به MJPEG",
     "retry_connection": "تلاش مجدد اتصال",
     "analysis_frames": "فریم‌های تحلیل",

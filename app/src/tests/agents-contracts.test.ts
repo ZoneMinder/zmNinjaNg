@@ -566,6 +566,17 @@ describe('contract Never clauses a grep can decide', () => {
       ),
     ).toEqual([]);
   });
+
+  // An English phrase ahead of an expression (`<p>Error loading video: {error}</p>`)
+  // slipped past the one-line pattern, as did an English fallback handed to
+  // setError (refs #643 P11-6).
+  it('[A50] Localization: no English JSX text before an expression, and no English fallback in setError(', () => {
+    expect(
+      offenders(
+        /<[a-z]\w*(?:\s[^<>]*)?>\s*[A-Z][a-z]+(?:\s+[A-Za-z]+)*[.!?:]?\s*\{|\bsetError\([^;]*?(?:\|\||\?\?|:)\s*['"`][A-Z][a-z]/,
+      ),
+    ).toEqual([]);
+  });
 });
 
 describe('Sessions contract', () => {

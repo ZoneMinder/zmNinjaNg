@@ -1530,6 +1530,7 @@
     "connecting": "Connecting...",
     "connection_error": "Connection Error",
     "connection_failed": "Stream connection failed",
+    "load_error": "Error loading video: {{error}}",
     "fallback_to_mjpeg": "Falling back to MJPEG",
     "retry_connection": "Retry Connection",
     "analysis_frames": "Analysis frames",
