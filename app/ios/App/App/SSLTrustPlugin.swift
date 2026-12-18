@@ -382,8 +382,16 @@ class SSLTrustURLProtocol: URLProtocol, URLSessionDelegate, URLSessionDataDelega
         newRequest request: URLRequest,
         completionHandler: @escaping (URLRequest?) -> Void
     ) {
-        // Forward redirects to the URL loading system
-        client?.urlProtocol(self, wasRedirectedTo: request, redirectResponse: response)
+        // Forward redirects to the URL loading system. The new request inherits
+        // the handled mark from startLoading; drop it so canInit takes the
+        // redirect too and self-signed trust still applies to it.
+        guard let redirected = (request as NSURLRequest).mutableCopy() as? NSMutableURLRequest else {
+            client?.urlProtocol(self, wasRedirectedTo: request, redirectResponse: response)
+            completionHandler(nil)
+            return
+        }
+        URLProtocol.removeProperty(forKey: SSLTrustURLProtocol.handledKey, in: redirected)
+        client?.urlProtocol(self, wasRedirectedTo: redirected as URLRequest, redirectResponse: response)
         completionHandler(nil)
     }
 }
