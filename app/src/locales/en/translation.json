@@ -1025,6 +1025,7 @@
     "push_enabled": "Push Notifications Enabled",
     "push_registered": "Device registered for push notifications",
     "notifications_disabled": "Notifications Disabled",
+    "disable_failed": "Turned off on this device, but the server could not be told to stop",
     "notifications_enabled": "Notifications enabled",
     "server_config_title": "Server Configuration",
     "server_config_desc": "Configure the notification server",

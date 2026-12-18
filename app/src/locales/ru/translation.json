@@ -1045,6 +1045,7 @@
     "push_enabled": "Push-уведомления включены",
     "push_registered": "Устройство зарегистрировано для push-уведомлений",
     "notifications_disabled": "Уведомления отключены",
+    "disable_failed": "Отключено на этом устройстве, но сервер уведомить не удалось",
     "notifications_enabled": "Уведомления включены",
     "server_config_title": "Конфигурация сервера",
     "server_config_desc": "Настройка сервера уведомлений",

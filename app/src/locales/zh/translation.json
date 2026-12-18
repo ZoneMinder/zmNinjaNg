@@ -1025,6 +1025,7 @@
     "push_enabled": "推送通知已启用",
     "push_registered": "设备已注册推送通知",
     "notifications_disabled": "通知已禁用",
+    "disable_failed": "已在此设备上关闭，但无法通知服务器",
     "server_config_title": "服务器配置",
     "server_config_desc": "配置通知服务器",
     "server_host": "服务器主机",

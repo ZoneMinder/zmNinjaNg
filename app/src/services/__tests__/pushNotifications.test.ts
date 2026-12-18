@@ -528,16 +528,50 @@ describe('deregister()', () => {
     );
   });
 
-  it('rethrows and does not run local unregister when the server-side deregister fails', async () => {
+  it('[A48] rethrows but still deletes the FCM token when the server-side deregister fails', async () => {
     gates.notifications.isConnected = vi.fn().mockReturnValue(true);
     gates.notifications.deregisterPushToken = vi.fn().mockRejectedValue(new Error('deregister rejected'));
     const service = new MobilePushService();
     await service.initialize();
 
     await expect(service.deregister()).rejects.toThrow('deregister rejected');
-    expect(mockRemoveAllListeners).not.toHaveBeenCalled();
-    // Token is only cleared by the local unregister step, which never ran.
-    expect(service.getToken()).toBe('fcm-token-123');
+    // A server we could not reach must not leave this device holding a live
+    // token: the local half of the disable runs regardless.
+    expect(mockDeleteToken).toHaveBeenCalled();
+    expect(service.getToken()).toBeNull();
+  });
+
+  it('[A48] treats a 404 on the server row as gone and clears notificationId', async () => {
+    gates.notifications.getProfileSettings = vi.fn().mockReturnValue(
+      makeSettings({ notificationMode: 'direct', notificationId: 99, notificationToken: 'fcm-token-123' })
+    );
+    mockDeleteNotification.mockRejectedValueOnce(Object.assign(new Error('Not Found'), { status: 404 }));
+    const service = new MobilePushService();
+    await service.initialize();
+
+    await service.deregister();
+
+    expect(gates.notifications.updateProfileSettings).toHaveBeenCalledWith('profile-1', {
+      notificationId: null,
+      notificationToken: null,
+    });
+    expect(mockDeleteToken).toHaveBeenCalled();
+  });
+
+  it('[A48] a network failure in direct mode still deletes the FCM token and rejects', async () => {
+    gates.notifications.getProfileSettings = vi.fn().mockReturnValue(
+      makeSettings({ notificationMode: 'direct', notificationId: 99 })
+    );
+    mockDeleteNotification.mockRejectedValueOnce(new Error('Network Error'));
+    const service = new MobilePushService();
+    await service.initialize();
+
+    await expect(service.deregister()).rejects.toThrow('Network Error');
+    expect(mockDeleteToken).toHaveBeenCalled();
+    expect(gates.notifications.updateProfileSettings).not.toHaveBeenCalledWith('profile-1', {
+      notificationId: null,
+      notificationToken: null,
+    });
   });
 
   it('accepts an overrideProfileId when the store profile has already been cleared', async () => {

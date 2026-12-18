@@ -1025,6 +1025,7 @@
     "push_enabled": "اعلان‌های پوش فعال",
     "push_registered": "دستگاه برای اعلان‌های پوش ثبت شد",
     "notifications_disabled": "اعلان‌ها غیرفعال",
+    "disable_failed": "در این دستگاه غیرفعال شد، اما به سرور اطلاع داده نشد",
     "notifications_enabled": "اعلان‌ها فعال شد",
     "server_config_title": "پیکربندی سرور",
     "server_config_desc": "پیکربندی سرور اعلان",

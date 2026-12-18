@@ -15,6 +15,7 @@ import type { NotificationSettings, NotificationSource } from '../types/notifica
 import type { Profile } from '../api/types';
 import { asProfileId, isAggregateProfileId } from '../api/types';
 import { registerToken, deleteNotification } from '../api/notifications';
+import { isNotFound } from '../lib/http/types';
 import { getSession } from './sessions';
 import { getAppVersion } from '../lib/version';
 import { getEventImageUrl } from '../lib/zm/url-builder';
@@ -237,7 +238,14 @@ export class MobilePushService {
           const notifId = settings.notificationId;
           if (notifId) {
             log.push('Deleting notification via ZM API (direct mode)', LogLevel.INFO, { notificationId: notifId });
-            await deleteNotification(getSession(asProfileId(profileId)).client, notifId);
+            try {
+              await deleteNotification(getSession(asProfileId(profileId)).client, notifId);
+            } catch (error) {
+              // The row is already gone, which is the outcome we wanted.
+              // Keeping the id would make the next enable skip registration.
+              if (!isNotFound(error)) throw error;
+              log.push('Notification row already gone on the server', LogLevel.INFO, { notificationId: notifId });
+            }
             gates.updateProfileSettings(profileId, { notificationId: null, notificationToken: null });
             this.registrationKey = null;
           }
@@ -256,12 +264,13 @@ export class MobilePushService {
           }
         }
       }
-
-      // Unregister locally
-      await this._unregister();
     } catch (error) {
       log.push('Failed to deregister from push notifications', LogLevel.ERROR, error);
       throw error;
+    } finally {
+      // The user asked for no more pushes: drop the device token even when the
+      // server could not be told, so this phone stops receiving them.
+      await this._unregister();
     }
   }
 

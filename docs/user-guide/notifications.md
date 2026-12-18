@@ -46,6 +46,8 @@ If you build the app from source and want push notifications, you will need to p
 1. In zmNinjaNg **Notification Settings**, enable notifications and select your mode (ES or Direct)
 2. The app registers its FCM token with the appropriate backend (ES via WebSocket, or ZM via REST API)
 
+Turning notifications off tells the backend to forget this device and then deletes the FCM token on the phone. If the server can't be reached, the token is still deleted, and an error says the server was not told. Pushes stop either way, because the server no longer holds a token that works.
+
 For custom-built mobile apps, add your own Firebase project first: create a Firebase project, enable Cloud Messaging, and drop `google-services.json` (Android) or `GoogleService-Info.plist` (iOS) into the appropriate directory before building. See the {doc}`../building/ANDROID` and {doc}`../building/IOS` guides.
 
 ### Per-Monitor Configuration

@@ -167,6 +167,9 @@ export default function NotificationSettings() {
           log.notificationSettings('Deregistered from push notifications', LogLevel.INFO);
         } catch (error) {
           log.notificationSettings('Failed to deregister from push notifications', LogLevel.ERROR, error);
+          disconnect();
+          toast.error(t('notification_settings.disable_failed'));
+          return;
         }
       }
 

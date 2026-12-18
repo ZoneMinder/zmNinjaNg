@@ -1025,6 +1025,7 @@
     "push_enabled": "Push-Benachrichtigungen aktiviert",
     "push_registered": "Gerät für Push-Benachrichtigungen registriert",
     "notifications_disabled": "Benachrichtigungen deaktiviert",
+    "disable_failed": "Auf diesem Gerät deaktiviert, aber der Server konnte nicht benachrichtigt werden",
     "server_config_title": "Server-Konfiguration",
     "server_config_desc": "Benachrichtigungsserver konfigurieren",
     "server_host": "Server-Host",
