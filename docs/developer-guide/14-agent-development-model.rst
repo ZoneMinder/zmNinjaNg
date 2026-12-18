@@ -181,7 +181,9 @@ schema rules funnel values into them by design.
 CI runs the gates again on every pull request. Branch protection on ``main``
 blocks a merge until the required checks pass: unit tests, lint, build, the
 accessibility and React correctness lints, the native version guard (described
-under "Builds, releases, and CI workflows"), and proven red. An agent turns on
+under "Builds, releases, and CI workflows"), proven red, the docs build, the
+flake check, and the four ``pr-gates.yml`` jobs below (``tamper``,
+``dependencies``, ``docs-moved`` and ``pr-acceptance``). An agent turns on
 GitHub auto-merge only after the maintainer approves the merge (rule P8).
 GitHub then merges the pull request when those checks go green.
 
@@ -297,8 +299,7 @@ warnings. It accepts the label only from a login in the ``GT_APPROVERS``
 repository variable. ``.github/CODEOWNERS`` names the maintainer on the same
 paths, so GitHub requests their review.
 
-These jobs and the flake check are not required by branch protection, so a red
-one does not block a merge by itself.
+All four of these jobs are required checks, so a red one blocks the merge.
 
 Checks in an agent's session
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~

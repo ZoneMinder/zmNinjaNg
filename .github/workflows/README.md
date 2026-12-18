@@ -2,10 +2,6 @@
 
 This directory contains automated build workflows for zmNinjaNg across multiple platforms.
 
-## Quick Fix: macOS "Damaged App" Error
-
-If you downloaded a macOS build and get a "damaged" error, that is not because the app is damaged. It is because macOS blocks unsigned binaries. In more recent versions this has become painful. Simple answer: use [Sentinel](https://github.com/alienator88/Sentinel).
-
 ## Available Workflows
 
 ### Individual Platform Builds
@@ -33,7 +29,7 @@ The easiest way to create a release is using the automated release script:
 ```
 
 This script will:
-1. Verify all changes are committed and pushed
+1. Check that `ci.yml` passed on the commit it starts from, and verify all changes are committed and pushed
 2. Read the version from `app/package.json`
 3. Create a git tag in the format `zmNinjaNg-{version}`
 4. Push the tag to trigger all build workflows
@@ -46,6 +42,7 @@ manual step in App Store Connect and the Play Console. See the
 build guides.
 
 **Safety Checks**: The script performs validation before creating a release:
+- Fails unless `ci.yml` finished green on the starting commit (read with `gh run list --commit`)
 - Fails if there are uncommitted changes
 - Fails if there are unpushed commits
 - Asks for confirmation before proceeding
@@ -87,19 +84,20 @@ This will:
 After a successful build, artifacts are available for download:
 
 ### Android
-- `zmNinjaNg-android-debug-{version}.apk` — Debug-signed APK for sideloading
-- `zmNinjaNg-android-debug-{version}.aab` — Debug-signed App Bundle for testing
+- `zmNinjaNg-{version}-android.apk` - APK signed with the upload key, for sideloading
+- `zmNinjaNg-{version}-android.aab` - signed App Bundle for Google Play
+- `zmNinjaNg-{version}-android-mapping.txt` - R8 mapping for reading crash stacks
 
 ### macOS
-- `zmNinjaNg-{version}-macos-aarch64.dmg` — Electron DMG (signed + notarized when secrets are set)
+- `zmNinjaNg-{version}-b{build}-macos-aarch64.dmg` - Electron DMG, signed and notarized
 
 ### Linux
-- `zmNinjaNg-{version}-linux-{arch}.AppImage` — Universal AppImage
-- `zmNinjaNg-{version}-linux-{arch}.deb` — Debian package
-- `zmNinjaNg-{version}-linux-{arch}.rpm` — RPM package
+- `zmNinjaNg-{version}-b{build}-linux-{arch}.AppImage` - AppImage
+- `zmNinjaNg-{version}-b{build}-linux-{arch}.deb` - Debian package
+- `zmNinjaNg-{version}-b{build}-linux-{arch}.rpm` - RPM package
 
 ### Windows
-- `zmNinjaNg-{version}-windows-x64-setup.exe` — Electron NSIS installer
+- `zmNinjaNg-{version}-b{build}-windows-x64-setup.exe` - Electron NSIS installer, unsigned
 
 ## Customizing Release Notes
 
@@ -126,118 +124,10 @@ For automated releases to work, you must enable write permissions:
 Without this, you'll get 403 errors when trying to create releases.
 
 ### Android
-- No additional secrets required
-- Builds debug-signed APK and AAB by default
-- For release signing, configure signing in `app/android/app/build.gradle`
+`build-android.yml` builds a signed release APK and AAB, and needs the keystore secrets. See [CI/CD in the Android build guide](../../docs/building/ANDROID.rst) for the secrets and how to make them, and for Firebase setup.
 
 ### Desktop Platforms (macOS, Linux, Windows)
-- Uses Electron + electron-builder for desktop builds
-- **All builds are unsigned by default** (no secrets required)
-- macOS will require users to bypass security warnings unless signed (see below)
-- **Optional macOS code signing + notarization** (to avoid the "damaged" error):
-  - `APPLE_CERTIFICATE` — Base64-encoded .p12 certificate
-  - `APPLE_CERTIFICATE_PASSWORD` — Certificate password
-  - `APPLE_ID` — Apple ID email
-  - `APPLE_PASSWORD` — App-specific password
-  - `APPLE_TEAM_ID` — Team ID from Apple Developer account
-
-## Firebase Configuration
-
-**Important**: Ensure `google-services.json` (Android) and `GoogleService-Info.plist` (iOS) are properly configured in your repository for push notifications to work.
-
-See `ANDROID_BUILD.md` for Firebase setup instructions.
-
-## Customization
-
-### Changing Build Settings
-
-- **Android**: Edit `app/android/app/build.gradle`
-- **Desktop**: Edit `app/electron-builder.json` and the Electron main process at `app/electron/`
-
-### Adding Code Signing
-
-**Android**: Add signing configuration to gradle
-**macOS**: Set up Apple Developer certificates (see the macOS section below)
-**Windows**: Configure code signing certificate via electron-builder
-
-## macOS "Damaged" App Error
-
-If you get a **"zmNinjaNg.app is damaged and can't be opened"** error, this is because the app is not signed/notarized. You have two options:
-
-### Option 1: Bypass Security
-Use [Sentinel](https://github.com/alienator88/Sentinel)
-
-### Option 2: Set Up Code Signing (Recommended for Distribution)
-
-To produce properly signed and notarized builds:
-
-1. **Get Apple Developer Account** ($99/year)
-
-2. **Create Developer ID Certificate**:
-   - Go to Apple Developer Portal → Certificates
-   - Create "Developer ID Application" certificate
-   - Download and install in Keychain
-
-3. **Export Certificate**:
-   ```bash
-   # Export from Keychain as .p12, then convert to base64
-   base64 -i certificate.p12 | pbcopy
-   ```
-
-4. **Create App-Specific Password**:
-   - Go to appleid.apple.com
-   - Sign In → Security → App-Specific Passwords
-   - Generate password for "GitHub Actions"
-
-5. **Add GitHub Secrets**:
-   - Go to repository Settings → Secrets → Actions
-   - Add the following secrets:
-     - `APPLE_CERTIFICATE`: Paste base64 certificate
-     - `APPLE_CERTIFICATE_PASSWORD`: Certificate password
-     - `APPLE_ID`: Your Apple ID email
-     - `APPLE_PASSWORD`: App-specific password
-     - `APPLE_TEAM_ID`: Team ID from developer portal
-
-6. **Re-run Workflow** — The app will now be signed and notarized
-
-## Troubleshooting
-
-### Build Fails
-
-Check the Actions tab for detailed error logs. Common issues:
-
-- **Missing dependencies**: Check the Node.js version
-- **Build errors**: Ensure local builds work first
-- **Artifact upload fails**: Check file paths match the build output
-
-### Android Build Issues
-
-- Ensure `google-services.json` exists at `app/android/app/google-services.json`
-- Verify Java 17 is being used
-- Check Gradle version compatibility
-
-### Desktop Build Issues
-
-- Confirm Electron and electron-builder versions in `app/package.json`
-- Check `app/electron-builder.json` for the target platform
-- Verify all platform-specific dependencies are installed (e.g., `rpm` on Linux runners for RPM packaging)
-
-## Local Testing
-
-Before pushing, test builds locally:
-
-```bash
-# Android
-cd app
-npm run android:release
-
-# Desktop (macOS / Linux / Windows)
-cd app
-npm run electron:build
-```
-
-## More Information
-
-- [Capacitor Android Documentation](https://capacitorjs.com/docs/android)
-- [electron-builder Documentation](https://www.electron.build/)
-- [GitHub Actions Documentation](https://docs.github.com/en/actions)
+- Uses Electron + electron-builder; edit `app/electron-builder.json` and `app/electron/` to change the build
+- `build-macos.yml` signs and notarizes the DMG with these secrets: `APPLE_CERTIFICATE` (base64 .p12), `APPLE_CERTIFICATE_PASSWORD`, `APPLE_ID`, `APPLE_PASSWORD` (app-specific password) and `APPLE_TEAM_ID`
+- Linux and Windows builds are unsigned
+- For local builds and macOS signing on your own machine, see the [building guide](../../docs/building/index.rst)
