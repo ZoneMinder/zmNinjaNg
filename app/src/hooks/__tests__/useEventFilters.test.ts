@@ -755,6 +755,10 @@ describe('useEventFilters in All Servers mode', () => {
 // two directions map to ZoneMinder's REGEXP and NOT REGEXP on Cause (refs
 // #493).
 describe('useEventFilters - linked event cause', () => {
+  beforeEach(() => {
+    mockSearchParams = new URLSearchParams();
+  });
+
   it('asks for no cause at all by default', () => {
     setupMocks();
     const { result } = renderHook(() => useEventFilters());
