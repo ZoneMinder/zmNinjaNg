@@ -139,7 +139,7 @@ export function useMontageGrid({
   const [gridWidth, setGridWidth] = useState(0);
   // Track whether initial layout has been built (prevent re-running on monitor refetch)
   const initializedRef = useRef(false);
-  // Skip the restore effect when handleApplyGridLayout/handleLoadSavedLayout already set layout
+  // Skip the restore effect when commitLayout already set the layout
   const skipRestoreRef = useRef(false);
 
   const currentWidthRef = useRef(0);
@@ -209,12 +209,15 @@ export function useMontageGrid({
     (current: Layout[], gridWidth: number, cols: number): Layout[] => {
       const map = monitorMapRef.current;
       const internalCols = internalColsForCols(cols);
-      return current.map((item) => ({
-        ...item,
-        w: Math.min(item.w, internalCols),
-        x: Math.min(item.x, internalCols - item.w),
-        h: calculateHeightUnits(map, item.i, item.w, gridWidth, 0, internalCols, tileHeaderPxRef.current),
-      }));
+      return current.map((item) => {
+        const w = Math.min(item.w, internalCols);
+        return {
+          ...item,
+          w,
+          x: Math.min(item.x, internalCols - w),
+          h: calculateHeightUnits(map, item.i, w, gridWidth, 0, internalCols, tileHeaderPxRef.current),
+        };
+      });
     },
     [] // Uses ref, stable identity
   );
@@ -255,7 +258,7 @@ export function useMontageGrid({
     if (monitors.length === 0) return;
     if (!hasWidth || currentWidthRef.current === 0) return;
 
-    // handleApplyGridLayout / handleLoadSavedLayout already set layout directly
+    // commitLayout already set the layout for this column count
     if (skipRestoreRef.current) {
       skipRestoreRef.current = false;
       initializedRef.current = true;
@@ -311,25 +314,31 @@ export function useMontageGrid({
     });
   }, [monitors, displayCols, buildDefaultLayout]);
 
+  // Every whole-layout replace ends here. The restore effect runs only when
+  // the column count changes, so the skip flag is set only then; a flag left
+  // set would swallow the next group's restore.
+  const commitLayout = useCallback(
+    (profileId: ProfileId, cols: number, nextLayout: Layout[]) => {
+      skipRestoreRef.current = cols !== displayColsRef.current;
+      setDisplayCols(cols);
+      setLayout(nextLayout);
+      updateMontageGroupLayout(profileId, groupKeyRef.current, {
+        gridCols: cols,
+        workingLayout: nextLayout,
+      });
+    },
+    [updateMontageGroupLayout]
+  );
+
   const handleApplyGridLayout = useCallback(
     (cols: number) => {
       const profileId = profileIdRef.current;
       if (!profileId) return;
 
-      const nextLayout = buildDefaultLayout(monitors, cols, currentWidthRef.current);
-
-      skipRestoreRef.current = true;
-      setDisplayCols(cols);
-      setLayout(nextLayout);
-
-      updateMontageGroupLayout(profileId, groupKeyRef.current, {
-        gridCols: cols,
-        workingLayout: nextLayout,
-      });
-
+      commitLayout(profileId, cols, buildDefaultLayout(monitors, cols, currentWidthRef.current));
       toast.success(t('montage.grid_applied', { columns: cols }));
     },
-    [monitors, updateMontageGroupLayout, buildDefaultLayout, t]
+    [monitors, commitLayout, buildDefaultLayout, t]
   );
 
   const handleLoadSavedLayout = useCallback(
@@ -337,17 +346,9 @@ export function useMontageGrid({
       const profileId = profileIdRef.current;
       if (!profileId) return;
 
-      skipRestoreRef.current = true;
-      const normalized = fitStoredLayout(savedLayout, sizedAt, cols);
-      setDisplayCols(cols);
-      setLayout(normalized);
-
-      updateMontageGroupLayout(profileId, groupKeyRef.current, {
-        gridCols: cols,
-        workingLayout: normalized,
-      });
+      commitLayout(profileId, cols, fitStoredLayout(savedLayout, sizedAt, cols));
     },
-    [updateMontageGroupLayout, fitStoredLayout]
+    [commitLayout, fitStoredLayout]
   );
 
   // A template is only a starting layout (refs #631): monitors take its
@@ -369,19 +370,9 @@ export function useMontageGrid({
       const below = config.rows * rowUnit;
       const extra = buildDefaultLayout(monitors.slice(config.cells.length), config.cols, width)
         .map((item) => ({ ...item, y: item.y + below }));
-      const nextLayout = [...cells, ...extra];
-
-      // The restore effect runs only when the column count changes.
-      skipRestoreRef.current = config.cols !== displayColsRef.current;
-      setDisplayCols(config.cols);
-      setLayout(nextLayout);
-
-      updateMontageGroupLayout(profileId, groupKeyRef.current, {
-        gridCols: config.cols,
-        workingLayout: nextLayout,
-      });
+      commitLayout(profileId, config.cols, [...cells, ...extra]);
     },
-    [monitors, updateMontageGroupLayout, buildDefaultLayout]
+    [monitors, commitLayout, buildDefaultLayout]
   );
 
   const handleWidthChange = useCallback(

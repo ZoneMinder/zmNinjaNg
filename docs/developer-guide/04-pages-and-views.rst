@@ -471,7 +471,10 @@ beside it would end at a different height.
 
 Monitors past the last cell come from ``buildDefaultLayout``, shifted below
 the template's bottom row. The hook persists ``gridCols`` and
-``workingLayout`` like ``handleApplyGridLayout`` does. From then on the
+``workingLayout`` through ``commitLayout``, the step ``handleApplyGridLayout``
+and ``handleLoadSavedLayout`` also end with. It tells the restore effect to
+skip only when the column count changes, because the effect runs only then;
+a skip left pending would swallow the next group's stored layout. From then on the
 layout is like any other; it keeps its shape through a resize because
 ``rescaleLayout`` scales a tile that isn't at its monitor's height by the
 ratio of the new row unit to the old one, which keeps every cell a whole

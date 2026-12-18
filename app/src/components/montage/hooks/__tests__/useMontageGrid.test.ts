@@ -414,6 +414,53 @@ describe('group-switch re-init', () => {
       expect(monitorIds.has(item.i)).toBe(true);
     }
   });
+
+  // Same column count in both groups, so only the group change runs the restore.
+  it('[A29] loads the next group\'s stored layout after the current column count is applied again', () => {
+    const S = COL_SUBDIVISION;
+    const storedC: Layout[] = [
+      { i: '20', x: 0, y: 0, w: S, h: 2 },
+      { i: '10', x: S, y: 0, w: S, h: 2 },
+    ];
+    useSettingsStore.getState().updateMontageGroupLayout(profileId, 'C', { gridCols: 2, workingLayout: storedC });
+    type HookProps = Parameters<typeof useMontageGrid>[0];
+    const props: HookProps = {
+      monitors,
+      profileId: asProfileId(profileId),
+      settings: useSettingsStore.getState().getProfileSettings(profileId),
+      isEditMode: false,
+      groupKey: 'A',
+    };
+    const { result, rerender } = renderHook((p: HookProps) => useMontageGrid(p), { initialProps: props });
+    act(() => { result.current.handleWidthChange(800); });
+    act(() => { result.current.handleApplyGridLayout(2); });
+
+    rerender({ ...props, groupKey: 'C', settings: useSettingsStore.getState().getProfileSettings(profileId) });
+
+    expect(result.current.layout.map(({ i, x }) => ({ i, x }))).toEqual([
+      { i: '20', x: 0 },
+      { i: '10', x: S },
+    ]);
+  });
+
+  it('[A30] keeps an over-wide tile stored without sizedAt inside the grid', () => {
+    const tooWide: Layout[] = [{ i: '10', x: 0, y: 0, w: 3 * COL_SUBDIVISION, h: 2 }];
+    useSettingsStore.getState().updateMontageGroupLayout(profileId, 'D', { gridCols: 2, workingLayout: tooWide });
+    const bucket = useSettingsStore.getState().getProfileSettings(profileId).montageByGroup.D;
+    const settings = useSettingsStore.getState().getProfileSettings(profileId);
+    const unsized = {
+      ...settings,
+      montageByGroup: { ...settings.montageByGroup, D: { ...bucket, sizedAt: undefined } },
+    };
+    type HookProps = Parameters<typeof useMontageGrid>[0];
+    const { result } = renderHook((p: HookProps) => useMontageGrid(p), {
+      initialProps: { monitors: [monitors[0]], profileId: asProfileId(profileId), settings: unsized, isEditMode: false, groupKey: 'D' },
+    });
+    act(() => { result.current.handleWidthChange(800); });
+
+    expect(result.current.layout[0].x).toBe(0);
+    expect(result.current.layout[0].w).toBe(2 * COL_SUBDIVISION);
+  });
 });
 
 // All mode has no real profile, but the montage layout is a view preference:
