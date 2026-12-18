@@ -75,6 +75,15 @@ design at all, which leaves the look entirely to Tailwind while keeping
 keyboard navigation and screen-reader semantics correct, and those are the part
 that is expensive to get right by hand (I3).
 
+The colours come from HSL tokens in ``app/src/index.css``, one block per theme,
+and ``tailwind.config.js`` maps them to class names. ``text-destructive`` reads
+``--destructive-text`` and ``bg-destructive`` reads ``--destructive``: the fill
+is dark enough to sit behind white text, which makes it unreadable as text on
+the dark themes. Secondary text uses ``text-muted-foreground`` at full strength;
+a faded ``/70`` or ``/50`` is for icons only. ``app/src/tests/theme-contrast.test.ts``
+checks every text pair at 4.5:1 in all five themes and fails on faded
+secondary text.
+
 recharts
 ~~~~~~~~
 

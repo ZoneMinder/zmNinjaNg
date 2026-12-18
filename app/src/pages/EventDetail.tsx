@@ -794,8 +794,8 @@ export default function EventDetail() {
                         onFullscreenChange={setFullscreen}
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center text-muted-foreground/70">
-                        <Loader2 className="h-8 w-8 animate-spin" />
+                      <div className="w-full h-full flex items-center justify-center">
+                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground/70" />
                       </div>
                     )}
                   </div>

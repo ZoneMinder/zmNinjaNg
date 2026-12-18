@@ -52,6 +52,14 @@ export default {
           foreground: "hsl(var(--card-foreground))",
         },
       },
+      // Error text and icons read a lighter token than the button fill, which
+      // is too dark to be text on the dark themes. `foreground` comes along
+      // from `colors` by the deep merge.
+      textColor: {
+        destructive: {
+          DEFAULT: "hsl(var(--destructive-text))",
+        },
+      },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",

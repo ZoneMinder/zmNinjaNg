@@ -79,7 +79,7 @@ export function useNotificationAllModeToasts(): void {
           </div>
           <div className="flex-1 min-w-0">
             <div className="font-semibold text-sm">{event.MonitorName}</div>
-            <div className="text-xs text-muted-foreground/70">{profileName}</div>
+            <div className="text-xs text-muted-foreground">{profileName}</div>
             {(() => {
               const CauseIcon = getEventCauseIcon(event.Cause);
               return (
