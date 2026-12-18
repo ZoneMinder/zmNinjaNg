@@ -135,7 +135,8 @@ describe('Logs page with saved logs', () => {
 
     await user.click(screen.getByTestId('logs-load-more'));
 
-    await waitFor(() => expect(rows()).toHaveLength(LOGGING.maxLogEntries + 10));
+    // 1010 rows can take over a second to render under a full parallel run.
+    await waitFor(() => expect(rows()).toHaveLength(LOGGING.maxLogEntries + 10), { timeout: 5000 });
     expect(rows().at(-1)!.textContent).toContain('saved entry 0');
   });
 
