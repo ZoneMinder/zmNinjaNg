@@ -9,6 +9,7 @@ import { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { useProfileStore, ProfileGuardError } from '../stores/profile';
+import { profileErrorMessage } from '../lib/profile/profile-error';
 import { useSettingsStore } from '../stores/settings';
 import { useCurrentProfile } from '../hooks/useCurrentProfile';
 import { useAggregateLabel } from '../hooks/useAggregateLabel';
@@ -258,7 +259,7 @@ export default function Profiles() {
       await applyTrustedCertificates();
       toast({
         title: t('common.error'),
-        description: error instanceof Error ? error.message : t('profiles.update_error'),
+        description: profileErrorMessage(error, t),
         variant: 'destructive',
       });
     } finally {
@@ -297,7 +298,7 @@ export default function Profiles() {
     } catch (error) {
       toast({
         title: t('common.error'),
-        description: error instanceof Error ? error.message : t('profiles.delete_error'),
+        description: profileErrorMessage(error, t),
         variant: 'destructive',
       });
     }
@@ -319,7 +320,7 @@ export default function Profiles() {
     } catch (error) {
       toast({
         title: t('common.error'),
-        description: error instanceof Error ? error.message : t('profiles.delete_all_error'),
+        description: profileErrorMessage(error, t),
         variant: 'destructive',
       });
     }

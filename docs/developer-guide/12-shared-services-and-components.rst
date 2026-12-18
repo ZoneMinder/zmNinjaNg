@@ -24,6 +24,7 @@ Tell a wrong CGI path from an offline monitor   Stream path probe (``lib/zm/zms-
 Store a password or a PIN                       Secure storage, Crypto utilities
 Give a monitor its own streaming port           Multi-port resolution (``lib/monitor/multiport.ts``)
 Show a query error to the user                  Query error resolution (``lib/query/query-error.ts``)
+Show a failed profile add, edit or switch       Profile error message (``lib/profile/profile-error.ts``)
 Navigate from outside a React component         Navigation service (``lib/navigation.ts``)
 Save a montage layout per monitor group         Group-keyed montage settings (``stores/settings.ts``)
 Count events the user has not seen yet          Monitor seen watermarks (``stores/monitorSeen.ts``)
@@ -1008,6 +1009,21 @@ The ``excludedMonitorIds`` setting itself lives on ``ProfileSettings`` in
 to an empty array.
 
 **Used by:** ``api/monitors.ts`` and ``api/events.ts``.
+
+Profile error message (``lib/profile/profile-error.ts``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Discovery and the profile store throw English messages meant for the log.
+``profileErrorMessage(err, t)`` turns the ones a user can cause into locale
+text: a ``DiscoveryError`` by its ``code`` (``API_NOT_FOUND`` keeps the tried
+URLs as the ``urls`` value; ``STOPPED`` already carries a translated message),
+and a ``ProfileGuardError`` with code ``NAME_TAKEN``. Anything else goes
+through ``resolveQueryError``. The original message is logged. It matches on
+``name`` and ``code`` rather than ``instanceof``, so it imports neither the
+service nor the store.
+
+**Used by:** ``pages/ProfileForm.tsx``, ``pages/Profiles.tsx`` and
+``components/profile-switcher.tsx``.
 
 
 Watermark date math (``lib/event/watermark.ts``)

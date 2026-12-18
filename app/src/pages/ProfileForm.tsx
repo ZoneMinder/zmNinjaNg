@@ -23,6 +23,7 @@ import { Switch } from '../components/ui/switch';
 import { Video, Server, ShieldCheck, ArrowRight, Loader2, Eye, EyeOff, ArrowLeft, QrCode, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { log, LogLevel } from '../lib/logger';
+import { profileErrorMessage } from '../lib/profile/profile-error';
 import { fetchGo2RTCPath } from '../api/auth';
 import { QRScanner } from '../components/QRScanner';
 import { parseQRProfile } from '../services/qr-profile';
@@ -163,7 +164,7 @@ export default function ProfileForm() {
       log.profileForm('Profile saved without a working connection', LogLevel.INFO, { profileId: id });
       navigate(isFirstProfile ? returnTo : '/profiles');
     } catch (err: unknown) {
-      setError((err as Error).message || t('setup.connection_failed'));
+      setError(profileErrorMessage(err, t));
     }
   };
 
@@ -347,7 +348,11 @@ export default function ProfileForm() {
           }
         } catch (loginError: unknown) {
           log.profileForm('Login failed', LogLevel.ERROR, loginError);
-          throw new Error(t('setup.login_failed', { error: (loginError as Error).message || 'Unknown error' }));
+          // STOPPED carries a message already written for the user.
+          throw new DiscoveryError(
+            t('setup.login_failed', { error: (loginError as Error).message || t('common.unknown_error') }),
+            'STOPPED'
+          );
         }
       }
 
@@ -427,7 +432,7 @@ export default function ProfileForm() {
         log.profileForm('Discovery cancelled by user', LogLevel.INFO);
         return;
       }
-      const message = (err as Error).message || t('setup.connection_failed');
+      const message = profileErrorMessage(err, t);
       // An untrusted self-signed certificate fails every probe, so it reads as
       // "API not found". Plain http has no certificate, so no hint there.
       const maybeCert = !allowSelfSignedCerts && !portalUrl.startsWith('http://')

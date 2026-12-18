@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import { useProfileStore } from '../stores/profile';
 import { useShallow } from 'zustand/react/shallow';
 import { log, LogLevel } from '../lib/logger';
+import { profileErrorMessage } from '../lib/profile/profile-error';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -97,9 +98,8 @@ export function ProfileSwitcher() {
       if (abort.signal.aborted) return;
 
       toast.dismiss(loadingToast);
-      const message = error instanceof Error ? error.message : String(error);
       toast.error(t('profiles.switch_failed'), {
-        description: message || t('common.unknown_error'),
+        description: profileErrorMessage(error, t),
       });
       setIsLoading(false);
     }

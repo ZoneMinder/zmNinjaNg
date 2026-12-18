@@ -194,6 +194,26 @@ describe('ProfileSwitcher', () => {
     });
   });
 
+  it('[A49] explains a failed switch with the shared error text, not the raw message', async () => {
+    setProfiles([profileA, profileB]);
+    setCurrentProfileId('profile-a');
+    const original = useProfileStore.getState().switchProfile;
+    useProfileStore.setState({
+      switchProfile: vi.fn().mockRejectedValue(Object.assign(new Error('Request failed with status code 401'), { status: 401 })),
+    });
+    const { toast } = await import('sonner');
+    try {
+      render(<ProfileSwitcher />);
+      fireEvent.click(screen.getByTestId('profile-switcher-item-profile-b'));
+
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('profiles.switch_failed', { description: 'common.auth_required' })
+      );
+    } finally {
+      useProfileStore.setState({ switchProfile: original });
+    }
+  });
+
   it('hides a disabled profile from the list (refs #337)', () => {
     setProfiles([profileA, { ...profileB, disabled: true }]);
 

@@ -43,9 +43,9 @@ import { handleProfileRehydration } from '../services/profile-initialization';
  * (services/discovery.ts). Refs #337.
  */
 export class ProfileGuardError extends Error {
-  public code: 'CANNOT_DISABLE_CURRENT';
+  public code: 'CANNOT_DISABLE_CURRENT' | 'NAME_TAKEN';
 
-  constructor(message: string, code: 'CANNOT_DISABLE_CURRENT') {
+  constructor(message: string, code: ProfileGuardError['code']) {
     super(message);
     this.name = 'ProfileGuardError';
     this.code = code;
@@ -158,7 +158,7 @@ function validateVirtualProfileWrite(
       throw new Error('A virtual profile name cannot be empty');
     }
     if (!isProfileNameAvailable(patch.name, namedProfiles(state), excludeId)) {
-      throw new Error(`Profile "${patch.name}" already exists`);
+      throw new ProfileGuardError(`Profile "${patch.name}" already exists`, 'NAME_TAKEN');
     }
   }
 
@@ -210,7 +210,7 @@ export const useProfileStore = create<ProfileState>()(
         addProfile: async (profileData, id) => {
           // Check for duplicate names, across both namespaces (refs #337)
           if (!isProfileNameAvailable(profileData.name, namedProfiles(get()))) {
-            throw new Error(`Profile "${profileData.name}" already exists`);
+            throw new ProfileGuardError(`Profile "${profileData.name}" already exists`, 'NAME_TAKEN');
           }
 
           // Boundary: this is where a profile id is minted, unless the caller
@@ -272,7 +272,7 @@ export const useProfileStore = create<ProfileState>()(
 
           // Check for duplicate names if name is being updated
           if (updates.name && !isProfileNameAvailable(updates.name, namedProfiles(get()), id)) {
-            throw new Error(`Profile "${updates.name}" already exists`);
+            throw new ProfileGuardError(`Profile "${updates.name}" already exists`, 'NAME_TAKEN');
           }
 
           // Store password in secure storage if provided

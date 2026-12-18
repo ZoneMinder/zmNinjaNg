@@ -82,11 +82,14 @@ export interface DiscoveryOptions {
 export class DiscoveryError extends Error {
     /** STOPPED: a caller's onApiFound ended discovery; the message is for the user. */
     public code: 'PORTAL_UNREACHABLE' | 'API_NOT_FOUND' | 'CANCELLED' | 'STOPPED' | 'UNKNOWN';
+    /** API_NOT_FOUND: the base URLs tried, shown to the user. */
+    public urls?: string[];
 
-    constructor(message: string, code: DiscoveryError['code']) {
+    constructor(message: string, code: DiscoveryError['code'], urls?: string[]) {
         super(message);
         this.name = 'DiscoveryError';
         this.code = code;
+        this.urls = urls;
     }
 }
 
@@ -383,7 +386,8 @@ export async function discoverZoneminder(inputUrl: string, options: DiscoveryOpt
     // No API found at any candidate
     throw new DiscoveryError(
         `Could not find ZoneMinder API. Tried /zm/api and /api at ${baseCandidates.join(', ')}`,
-        'API_NOT_FOUND'
+        'API_NOT_FOUND',
+        baseCandidates
     );
 }
 

@@ -27,9 +27,10 @@ vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
 }));
 
+const toastSpy = vi.hoisted(() => vi.fn());
 vi.mock('../../hooks/use-toast', () => ({
   useToast: () => ({
-    toast: vi.fn(),
+    toast: toastSpy,
   }),
 }));
 
@@ -189,6 +190,41 @@ describe('Profiles Page', () => {
     await waitFor(() => expect(screen.getByTestId('profile-edit-save')).not.toBeDisabled());
     expect(useProfileStore.getState().profiles.find((p) => p.id === 'p2')?.portalUrl).toBe('https://office.test');
     expect(await httpToasts()).toHaveLength(0);
+  });
+
+  it('[A49] reports a duplicate name in the user\'s language', async () => {
+    seedProfiles([HOME, OFFICE], { current: 'p1' });
+    toastSpy.mockClear();
+
+    await editToBareAddress('p2', 'Home');
+
+    await waitFor(() =>
+      expect(toastSpy).toHaveBeenCalledWith(expect.objectContaining({ description: 'profiles.name_taken' }))
+    );
+  });
+
+  it('[A49] reports a failed rediscovery in the user\'s language, with the tried URLs', async () => {
+    seedProfiles([HOME, OFFICE], { current: 'p1' });
+    toastSpy.mockClear();
+    const user = userEvent.setup();
+    const { discoverUrls } = await import('../../services/discovery');
+    vi.mocked(discoverUrls).mockRejectedValueOnce(
+      Object.assign(new Error('Could not find ZoneMinder API. Tried /zm/api and /api at https://office.test'), {
+        name: 'DiscoveryError', code: 'API_NOT_FOUND', urls: ['https://office.test'],
+      })
+    );
+    renderProfiles();
+    await user.click(screen.getByTestId('profile-actions-menu-p2'));
+    await user.click(await screen.findByTestId('profile-edit-button-p2'));
+    await user.clear(screen.getByTestId('profile-edit-api-url'));
+    await user.clear(screen.getByTestId('profile-edit-cgi-url'));
+    await user.click(screen.getByTestId('profile-edit-save'));
+
+    await waitFor(() =>
+      expect(toastSpy).toHaveBeenCalledWith(expect.objectContaining({
+        description: 'setup.api_not_found:{"urls":"https://office.test"}',
+      }))
+    );
   });
 
   // refs #337: per-profile disable toggle
