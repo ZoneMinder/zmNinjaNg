@@ -110,7 +110,7 @@ export function GridColumnsMenu({
           variant="ghost"
           size="sm"
           title={title}
-          aria-label={triggerLabel ? undefined : title}
+          aria-label={triggerLabel ? `${title}: ${triggerLabel}` : title}
           className="h-8 sm:h-9"
           data-testid={triggerTestId}
           data-grid-cols={showGridColsAttr ? gridCols : undefined}
@@ -173,7 +173,7 @@ export function GridColumnsMenu({
           variant="ghost"
           size="sm"
           title={title}
-          aria-label={triggerLabel ? undefined : title}
+          aria-label={triggerLabel ? `${title}: ${triggerLabel}` : title}
           className="h-8 sm:h-9"
           data-testid={triggerTestId}
           data-grid-cols={showGridColsAttr ? gridCols : undefined}

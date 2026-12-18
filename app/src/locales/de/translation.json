@@ -980,7 +980,7 @@
     "columns_section": "Spalten",
     "template_number": "Vorlage {{number}}",
     "template_short": "V{{number}}",
-    "swap_with": "Tauschen mit…",
+    "swap_with": "{{monitor}} tauschen mit…",
     "lock_template": "Vorlage sperren",
     "unlock_template": "Vorlage entsperren",
     "template_locked": "Vorlage gesperrt",

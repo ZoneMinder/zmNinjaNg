@@ -130,6 +130,13 @@ describe('GridLayoutControls', () => {
     expect(baseProps.onSaveLayout).toHaveBeenCalledWith('Garage view');
   });
 
+  // With a template applied the button showed only "T6", so that was its
+  // whole name (refs #643 P8-8).
+  it('[A42] names the layout button by its title as well as its label', () => {
+    render(<GridLayoutControls {...baseProps} activeLayoutName="T6" />);
+    expect(screen.getByTestId('montage-layout-trigger')).toHaveAccessibleName('montage.layout: T6');
+  });
+
   it('renders the mobile sheet with preset testids', async () => {
     const user = userEvent.setup();
     render(<GridLayoutControls {...baseProps} isMobile />);

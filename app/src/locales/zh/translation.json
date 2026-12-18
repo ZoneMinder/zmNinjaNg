@@ -980,7 +980,7 @@
     "columns_section": "列数",
     "template_number": "模板 {{number}}",
     "template_short": "模板{{number}}",
-    "swap_with": "交换位置…",
+    "swap_with": "将 {{monitor}} 交换位置…",
     "lock_template": "锁定模板",
     "unlock_template": "解锁模板",
     "template_locked": "模板已锁定",

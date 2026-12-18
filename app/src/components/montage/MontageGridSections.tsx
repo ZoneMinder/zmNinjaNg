@@ -300,6 +300,7 @@ export function MontageGridSections({
               return [{ tileId: otherId, name: other.Monitor.Name, profileChip: other.profileChip }];
             })}
             onSwap={(otherId) => (lockedTemplate ? lockedTemplate.onPick(tileId, otherId) : onSwapTiles(tileId, otherId))}
+            label={t('montage.swap_with', { monitor: Monitor.Name })}
           />
         )}
       </div>

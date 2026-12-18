@@ -504,6 +504,14 @@ describe('Montage Page', () => {
       expect(navigateMock).not.toHaveBeenCalled();
     });
 
+    // Every swap button was named "Swap with…", so a row of them could not be
+    // told apart (refs #643 P8-8).
+    it('[A42] names each swap button by its own monitor', () => {
+      renderEditing();
+      expect(screen.getByRole('button', { name: 'montage.swap_with-Front Door' }))
+        .toBe(screen.getByTestId('montage-swap-1'));
+    });
+
     it('leaves pinned tiles out of the menu and gives them no button', () => {
       renderEditing(['2']);
       expect(screen.queryByTestId('montage-swap-2')).not.toBeInTheDocument();

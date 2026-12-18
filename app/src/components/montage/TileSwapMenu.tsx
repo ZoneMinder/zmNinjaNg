@@ -8,7 +8,6 @@
 import type { ReactNode } from 'react';
 import { Replace } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { useTranslation } from 'react-i18next';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,8 +28,8 @@ interface TileSwapMenuProps {
   tileId: string;
   targets: SwapTarget[];
   onSwap: (otherTileId: string) => void;
-  /** The button's name; the swap wording by default. */
-  label?: string;
+  /** The button's name, which says whose button it is (refs #643 P8-8). */
+  label: string;
   /** The button's icon; the swap icon by default. */
   icon?: ReactNode;
   /** Stay open after a pick, so several can be picked in a row. */
@@ -39,9 +38,7 @@ interface TileSwapMenuProps {
 }
 
 export function TileSwapMenu({ tileId, targets, onSwap, label, icon, keepOpen, className }: TileSwapMenuProps) {
-  const { t } = useTranslation();
   if (targets.length === 0) return null;
-  const name = label ?? t('montage.swap_with');
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
@@ -54,8 +51,8 @@ export function TileSwapMenu({ tileId, targets, onSwap, label, icon, keepOpen, c
             className
           )}
           onClick={(e) => e.stopPropagation()}
-          title={name}
-          aria-label={name}
+          title={label}
+          aria-label={label}
           data-testid={`montage-swap-${tileId}`}
         >
           {icon ?? <Replace className="h-4 w-4" />}

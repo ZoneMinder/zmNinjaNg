@@ -980,7 +980,7 @@
     "columns_section": "Columnas",
     "template_number": "Plantilla {{number}}",
     "template_short": "P{{number}}",
-    "swap_with": "Intercambiar con…",
+    "swap_with": "Intercambiar {{monitor}} con…",
     "lock_template": "Bloquear plantilla",
     "unlock_template": "Desbloquear plantilla",
     "template_locked": "Plantilla bloqueada",

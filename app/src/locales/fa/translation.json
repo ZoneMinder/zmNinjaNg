@@ -980,7 +980,7 @@
     "columns_section": "ستون‌ها",
     "template_number": "قالب {{number}}",
     "template_short": "ق{{number}}",
-    "swap_with": "جابه‌جایی با…",
+    "swap_with": "جابه‌جایی {{monitor}} با…",
     "lock_template": "قفل کردن قالب",
     "unlock_template": "باز کردن قفل قالب",
     "template_locked": "قالب قفل است",

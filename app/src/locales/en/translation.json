@@ -980,7 +980,7 @@
     "columns_section": "Columns",
     "template_number": "Template {{number}}",
     "template_short": "T{{number}}",
-    "swap_with": "Swap with…",
+    "swap_with": "Swap {{monitor}} with…",
     "lock_template": "Lock template",
     "unlock_template": "Unlock template",
     "template_locked": "Template locked",
