@@ -136,6 +136,9 @@ const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL;
 // Persist the window size/position so it reopens where the user left it (refs
 // #195). Wayland ignores programmatic placement, so position only restores on
 // X11/macOS/Windows; the size restores everywhere.
+// Minimum time between automatic reloads after a renderer crash.
+const CRASH_RELOAD_INTERVAL_MS = 60_000;
+
 const stateFile = () => path.join(app.getPath('userData'), 'window-state.json');
 
 function createWindow() {
@@ -193,8 +196,15 @@ function createWindow() {
     console.error(`did-fail-load ${code} ${desc} ${url}`);
     reveal();
   });
+  // A dead renderer leaves a blank window (an unattended montage stays blank),
+  // so reload it, at most once a minute so a crash at startup cannot loop.
+  let lastCrashReload = -Infinity;
   win.webContents.on('render-process-gone', (_event, details) => {
     console.error(`render-process-gone ${JSON.stringify(details)}`);
+    if (details.reason === 'clean-exit' || win.isDestroyed()) return;
+    if (Date.now() - lastCrashReload < CRASH_RELOAD_INTERVAL_MS) return;
+    lastCrashReload = Date.now();
+    win.reload();
   });
 
   // Right-click context menu with Inspect Element (DevTools no longer opens

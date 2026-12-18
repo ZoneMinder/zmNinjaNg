@@ -13,8 +13,8 @@
  *     listeners actually calling saveWindowState) - the underlying
  *     isBoundsVisible/loadWindowState/saveWindowState helpers are unit
  *     tested directly in window-state.test.ts.
- *   - The did-fail-load / render-process-gone / context-menu webContents
- *     listeners and the external-link window-open handler.
+ *   - The did-fail-load / context-menu webContents listeners and the
+ *     external-link window-open handler.
  *   - Real OS keychain/libsecret/DPAPI behavior behind safeStorage (mocked
  *     here).
  * These need an Appium/Playwright-for-Electron integration harness per
@@ -46,6 +46,7 @@ const mockSafeStorage = {
 const browserWindowInstances: Array<Record<string, unknown>> = [];
 function makeFakeBrowserWindow() {
   const listeners: Record<string, () => void> = {};
+  const webContentsListeners: Record<string, (...args: unknown[]) => void> = {};
   const win = {
     on: vi.fn((event: string, cb: () => void) => {
       listeners[event] = cb;
@@ -62,13 +63,17 @@ function makeFakeBrowserWindow() {
     getNormalBounds: vi.fn().mockReturnValue({ x: 0, y: 0, width: 1280, height: 800 }),
     loadURL: vi.fn(),
     loadFile: vi.fn(),
+    reload: vi.fn(),
     webContents: {
-      on: vi.fn(),
+      on: vi.fn((event: string, cb: (...args: unknown[]) => void) => {
+        webContentsListeners[event] = cb;
+      }),
       once: vi.fn(),
       setWindowOpenHandler: vi.fn(),
       inspectElement: vi.fn(),
     },
     _listeners: listeners,
+    _webContentsListeners: webContentsListeners,
   };
   browserWindowInstances.push(win);
   return win;
@@ -353,6 +358,31 @@ describe('secure:available / secure:encrypt / secure:decrypt', () => {
       throw new Error('bad ciphertext');
     });
     expect(ipcHandlers['secure:decrypt'](null, 'not-real-ciphertext')).toBeNull();
+  });
+});
+
+describe('renderer crash recovery', () => {
+  it('[A53] reloads once when the renderer goes away, and not again within a minute', () => {
+    vi.useFakeTimers();
+    try {
+      const win = browserWindowInstances[0] as ReturnType<typeof makeFakeBrowserWindow>;
+      const gone = win._webContentsListeners['render-process-gone'];
+
+      gone({}, { reason: 'clean-exit', exitCode: 0 });
+      expect(win.reload).not.toHaveBeenCalled();
+
+      gone({}, { reason: 'oom', exitCode: 1 });
+      expect(win.reload).toHaveBeenCalledTimes(1);
+
+      gone({}, { reason: 'crashed', exitCode: 1 });
+      expect(win.reload).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(60_001);
+      gone({}, { reason: 'crashed', exitCode: 1 });
+      expect(win.reload).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
