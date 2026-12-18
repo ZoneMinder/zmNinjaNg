@@ -130,6 +130,21 @@ describe('GridLayoutControls', () => {
     expect(baseProps.onSaveLayout).toHaveBeenCalledWith('Garage view');
   });
 
+  // The delete button sat inside the load item; Radix moves focus between
+  // items only, so the keyboard never reached it (refs #643 P8-7).
+  it('[A41] reaches a saved layout\'s delete item with ArrowDown and deletes it with Enter', async () => {
+    const user = userEvent.setup();
+    render(<GridLayoutControls {...baseProps} savedLayouts={[savedLayout]} />);
+    await user.click(screen.getByTestId('montage-layout-trigger'));
+    screen.getByTestId('montage-load-layout-menu-0').focus();
+    await user.keyboard('{ArrowDown}');
+    const remove = screen.getByRole('menuitem', { name: 'common.delete: My layout' });
+    expect(document.activeElement).toBe(remove);
+    await user.keyboard('{Enter}');
+    expect(baseProps.onDeleteLayout).toHaveBeenCalledWith(0);
+    expect(baseProps.onLoadLayout).not.toHaveBeenCalled();
+  });
+
   // With a template applied the button showed only "T6", so that was its
   // whole name (refs #643 P8-8).
   it('[A42] names the layout button by its title as well as its label', () => {
