@@ -830,7 +830,12 @@ export default function Montage() {
         ref={setScrollContainer}
         {...pinchZoom.bind()}
         className={cn(
-          'flex-1 overflow-auto bg-muted/10',
+          // The stable gutter keeps a desktop scrollbar from changing the
+          // grid's width as it comes and goes. At zoom 1 the grid is exactly
+          // as wide as this box, and the tiles' rounding can still poke out
+          // by a pixel, so only a zoomed grid may scroll sideways.
+          'flex-1 overflow-y-auto [scrollbar-gutter:stable] bg-muted/10',
+          pinchZoom.scale > 1 ? 'overflow-x-auto' : 'overflow-x-hidden',
           isFullscreen
             ? 'pt-[calc(var(--fullscreen-toolbar-h)+var(--sai-top,env(safe-area-inset-top)))] overscroll-contain'
             : 'touch-pan-y'

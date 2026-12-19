@@ -83,30 +83,35 @@
 }
 
 @layer base {
-  /* Theme-aware scrollbars. macOS uses overlay scrollbars and ignores most of
-     these rules. Electron on Win/Linux, Capacitor Android, and Windows WebView2
-     pick this up via WebKit selectors. */
-  * {
-    scrollbar-color: hsl(var(--muted-foreground) / 0.4) transparent;
-  }
-  ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
-  ::-webkit-scrollbar-thumb {
-    background-color: hsl(var(--muted-foreground) / 0.35);
-    border-radius: 6px;
-    border: 2px solid transparent;
-    background-clip: content-box;
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    background-color: hsl(var(--muted-foreground) / 0.6);
-  }
-  ::-webkit-scrollbar-corner {
-    background: transparent;
+  /* Theme-aware scrollbars, for mouse and trackpad devices only. Styling a
+     scrollbar makes WebKit give it layout width, and on a touch device that
+     turned the overlay scrollbar into a 10px one: a page whose content sat at
+     the fold then grew and lost a scrollbar in a loop and wobbled. Touch
+     devices keep their overlay scrollbars. macOS uses overlay scrollbars and
+     ignores most of these rules. */
+  @media (hover: hover) and (pointer: fine) {
+    * {
+      scrollbar-color: hsl(var(--muted-foreground) / 0.4) transparent;
+    }
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background-color: hsl(var(--muted-foreground) / 0.35);
+      border-radius: 6px;
+      border: 2px solid transparent;
+      background-clip: content-box;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background-color: hsl(var(--muted-foreground) / 0.6);
+    }
+    ::-webkit-scrollbar-corner {
+      background: transparent;
+    }
   }
 }
 

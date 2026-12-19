@@ -319,7 +319,7 @@ export default function AppLayout() {
       )}
 
       {/* Main Content */}
-      <main ref={mainRef} className="flex-1 overflow-y-auto overflow-x-hidden relative w-full pt-[calc(3rem+var(--sai-top,env(safe-area-inset-top)))] md:pt-0 pb-[var(--sai-bottom,env(safe-area-inset-bottom))]" data-tv-region="main">
+      <main ref={mainRef} className="flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable] relative w-full pt-[calc(3rem+var(--sai-top,env(safe-area-inset-top)))] md:pt-0 pb-[var(--sai-bottom,env(safe-area-inset-bottom))]" data-tv-region="main">
         {/* md+ has no fixed header, so the safe-area inset is this sticky
             strip instead of padding: padding scrolls with the content and
             lets it slide behind the status bar icons (refs #357). Sticky
