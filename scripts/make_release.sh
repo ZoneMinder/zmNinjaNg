@@ -234,7 +234,7 @@ run_e2e() {
     echo "🧪 Running browser e2e against the server in app/.env..."
     echo "   168 scenarios, serial. Roughly 18 minutes."
     echo ""
-    if npm run test:e2e:full; then
+    if npm run test:e2e; then
         echo ""
         echo "✅ Browser e2e passed"
         echo ""
@@ -266,7 +266,7 @@ elif [ ! -t 0 ]; then
 else
     echo "The browser e2e suite takes about 18 minutes and is the only"
     echo "automated cover these user journeys get."
-    # npm run test:e2e:full writes a UTC date to app/.e2e-full-pass, and only
+    # npm run test:e2e (no args) writes a UTC date to app/.e2e-full-pass, and only
     # when the whole suite passed. Partial or failed runs never touch it.
     # Recommend a run when that date is missing or older than two weeks.
     E2E_MAX_AGE_DAYS=14

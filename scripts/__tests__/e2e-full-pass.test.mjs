@@ -30,7 +30,16 @@ test('root test:e2e runs the stamping full suite when given no arguments', () =>
 
 test('make_release.sh runs the full suite and reads only the full-pass stamp', () => {
   const release = read('scripts/make_release.sh');
-  assert.match(release, /npm run test:e2e:full/);
+  // The script runs from the repo root, so a bare test:e2e is the full suite.
+  assert.match(release, /if npm run test:e2e; then/);
   assert.match(release, /app\/\.e2e-full-pass/);
   assert.doesNotMatch(release, /\.e2e-last-run\.json/);
+});
+
+test('every npm run in make_release.sh names a root package.json script', () => {
+  const scripts = JSON.parse(read('package.json')).scripts;
+  const code = read('scripts/make_release.sh').split('\n').filter((l) => !/^\s*#/.test(l));
+  const names = code.flatMap((l) => [...l.matchAll(/npm run ([\w:-]+)/g)].map((m) => m[1]));
+  assert.ok(names.length > 0);
+  for (const name of names) assert.ok(scripts[name], `root package.json has no "${name}" script`);
 });
