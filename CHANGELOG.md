@@ -1,5 +1,32 @@
 # Changelog
 
+## [zmNinjaNg-2.11.0](https://github.com/ZoneMinder/zmNinjaNg/tree/zmNinjaNg-2.11.0) (2026-12-19)
+
+[Full Changelog](https://github.com/ZoneMinder/zmNinjaNg/compare/zmNinjaNg-2.10.0...zmNinjaNg-2.11.0)
+
+**Implemented enhancements:**
+
+- feat: add template layouts to the montage grid [\#631](https://github.com/ZoneMinder/zmNinjaNg/issues/631)
+- Logs: filter by date and time range [\#627](https://github.com/ZoneMinder/zmNinjaNg/issues/627)
+- Timeline: show alarm markers on continuous-recording events \(like web Montage Review\) [\#622](https://github.com/ZoneMinder/zmNinjaNg/issues/622)
+- feat: native MJPEG transport for iOS and Android live views [\#156](https://github.com/ZoneMinder/zmNinjaNg/issues/156)
+
+**Fixed bugs:**
+
+- Closing a monitor's fullscreen view should return to the page it was opened from [\#633](https://github.com/ZoneMinder/zmNinjaNg/issues/633)
+- Self-signed trust stays on after a failed connection test or a profile delete [\#629](https://github.com/ZoneMinder/zmNinjaNg/issues/629)
+- Switching profiles can leave "Authentication required" on screen after logins briefly fail with no HTTP status [\#625](https://github.com/ZoneMinder/zmNinjaNg/issues/625)
+
+**Refactoring:**
+
+- Fable codebase review, 2026-12-17 [\#643](https://github.com/ZoneMinder/zmNinjaNg/issues/643)
+
+**Closed issues:**
+
+- Fix the open Dependabot alerts in npm and gem dependencies [\#637](https://github.com/ZoneMinder/zmNinjaNg/issues/637)
+- Events tag filter sends one request per tag, so the filtered list loads slowly [\#635](https://github.com/ZoneMinder/zmNinjaNg/issues/635)
+- Mac OS desktop fails to connect to LAN server [\#621](https://github.com/ZoneMinder/zmNinjaNg/issues/621)
+
 ## [zmNinjaNg-2.10.0](https://github.com/ZoneMinder/zmNinjaNg/tree/zmNinjaNg-2.10.0) (2026-11-29)
 
 [Full Changelog](https://github.com/ZoneMinder/zmNinjaNg/compare/zmNinjaNg-2.9.0...zmNinjaNg-2.10.0)
