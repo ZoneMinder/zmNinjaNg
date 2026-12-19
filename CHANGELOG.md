@@ -9,7 +9,6 @@
 - feat: add template layouts to the montage grid [\#631](https://github.com/ZoneMinder/zmNinjaNg/issues/631)
 - Logs: filter by date and time range [\#627](https://github.com/ZoneMinder/zmNinjaNg/issues/627)
 - Timeline: show alarm markers on continuous-recording events \(like web Montage Review\) [\#622](https://github.com/ZoneMinder/zmNinjaNg/issues/622)
-- feat: native MJPEG transport for iOS and Android live views [\#156](https://github.com/ZoneMinder/zmNinjaNg/issues/156)
 
 **Fixed bugs:**
 

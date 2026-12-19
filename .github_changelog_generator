@@ -24,7 +24,7 @@ bug-labels=bug
 add-sections={"documentation":{"prefix":"**Documentation:**","labels":["documentation"]},"refactor":{"prefix":"**Refactoring:**","labels":["refactor"]}}
 
 # Exclude labels
-exclude-labels=duplicate,question,invalid,wontfix,good first issue,help wanted
+exclude-labels=duplicate,question,invalid,wontfix,good first issue,help wanted,do not merge
 
 # Formatting
 simple-list=false
