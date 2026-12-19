@@ -50,14 +50,28 @@ echo ""
 
 # --- Gate: CI on the commit this release starts from ---
 # Nothing else tests a tagged commit: the tag starts build workflows that run
-# no tests. Check before the version bump, so a red commit pushes nothing.
+# no tests. A run that has not finished yet is watched rather than ending the
+# script, so a release right after a push just waits.
 RELEASE_BASE=$(git rev-parse HEAD)
-CI_RESULT=$(gh run list --workflow ci.yml --commit "$RELEASE_BASE" --limit 1 \
-    --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"' 2>/dev/null || true)
+ci_run() {
+    gh run list --workflow ci.yml --commit "$RELEASE_BASE" --limit 1 \
+        --json databaseId,status,conclusion --jq '.[] | "\(.databaseId) \(.status) \(.conclusion)"' 2>/dev/null || true
+}
+CI_RUN=$(ci_run)
+case "$CI_RUN" in
+    ""|*" completed "*) ;;
+    *)
+        CI_ID=${CI_RUN%% *}
+        echo "⏳ ci.yml run $CI_ID has not finished on $RELEASE_BASE. Waiting for it..."
+        gh run watch "$CI_ID" --exit-status || true
+        CI_RUN=$(ci_run)
+        ;;
+esac
+CI_RESULT=${CI_RUN#* }
 if [ "$CI_RESULT" != "completed success" ]; then
     echo "❌ ci.yml has not passed on $RELEASE_BASE (${CI_RESULT:-no run found}). Not releasing."
     echo ""
-    echo "Push the commit, wait for ci.yml to finish green, then run this again."
+    echo "Push the commit, let ci.yml finish green, then run this again."
     echo "  gh run list --workflow ci.yml --commit $RELEASE_BASE"
     echo ""
     exit 1
@@ -68,113 +82,8 @@ echo ""
 # Get current branch
 CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
 
-# --- Step 1: Check if tag already exists ---
-TAG_EXISTS=false
-if git rev-parse "$TAG" >/dev/null 2>&1; then
-    TAG_EXISTS=true
-fi
-if git ls-remote --exit-code --tags origin "$TAG" >/dev/null 2>&1; then
-    TAG_EXISTS=true
-fi
-
-# Draft cache shared between the bump suggestion below and the developer-notice
-# step later, so Claude is called at most once per release. Cleaned up on exit.
-RELEASE_DRAFT_CACHE="$(mktemp -t zmninja-release-draft.XXXXXX)"
-DRAFT_CACHE_VALID=false
-OVERWRITE_TAG=false
-cleanup() { rm -f "$RELEASE_DRAFT_CACHE"; }
-trap cleanup EXIT
-
-# Commit and push a version bump, then update VERSION/TAG for the rest of the run.
-apply_bump() {
-    local new_ver="$1"
-    echo ""
-    echo "Bumping version: $VERSION -> $new_ver"
-    set_version "$new_ver"
-    VERSION="$new_ver"
-    TAG="zmNinjaNg-$VERSION"
-    git add "$PKG_JSON" app/ios/App/App.xcodeproj/project.pbxproj app/android/app/build.gradle
-    git commit -m "chore: bump version to $VERSION"
-    git push origin "$CURRENT_BRANCH"
-    echo "✅ Version bumped to $VERSION, committed and pushed"
-    echo ""
-}
-
-# Every release chooses its version here, whether or not $TAG already exists.
-# Deterministic bump targets for the menu (also the fallback when Claude is unavailable).
-MAJOR=$(echo "$VERSION" | cut -d. -f1)
-MINOR=$(echo "$VERSION" | cut -d. -f2)
-PATCH=$(echo "$VERSION" | cut -d. -f3)
-V_PATCH="${MAJOR}.${MINOR}.$((PATCH + 1))"
-V_MINOR="${MAJOR}.$((MINOR + 1)).0"
-V_MAJOR="$((MAJOR + 1)).0.0"
-
-if [ "$TAG_EXISTS" = true ]; then
-    echo "⚠️  Tag '$TAG' already exists. You likely want a new version."
-else
-    echo "Current version is $VERSION; tag '$TAG' does not exist yet."
-fi
-echo ""
-echo "Analyzing closed issues to recommend a bump (one Claude call, closed-issue based)..."
-
-# --plan is best-effort: it always exits 0. Human progress prints to stderr
-# (visible); the KEY=VALUE result lines print to stdout (captured here).
-PLAN_OUT="$(node scripts/generate_notice.mjs --plan --version "$VERSION" --cache "$RELEASE_DRAFT_CACHE")" || true
-REC_BUMP="$(printf '%s\n' "$PLAN_OUT" | sed -n 's/^RECOMMENDED_BUMP=//p' | tail -1)"
-SUGGESTED_VERSION="$(printf '%s\n' "$PLAN_OUT" | sed -n 's/^SUGGESTED_VERSION=//p' | tail -1)"
-
-if [ -n "$REC_BUMP" ] && [ -n "$SUGGESTED_VERSION" ]; then
-    DRAFT_CACHE_VALID=true
-    echo ""
-    echo "🤖 Claude recommends a ${REC_BUMP} release: $VERSION -> ${SUGGESTED_VERSION}"
-else
-    REC_BUMP="patch"
-    SUGGESTED_VERSION="$V_PATCH"
-    echo ""
-    echo "ℹ️  No Claude suggestion available. Defaulting to a patch bump; you can still choose below."
-fi
-
-echo ""
-echo "How should this release be versioned?"
-echo "  1) Suggested: ${REC_BUMP} -> ${SUGGESTED_VERSION}"
-echo "  2) patch      -> ${V_PATCH}"
-echo "  3) minor      -> ${V_MINOR}"
-echo "  4) major      -> ${V_MAJOR}"
-echo "  5) Enter a version manually"
-if [ "$TAG_EXISTS" = true ]; then
-    echo "  6) Move existing tag to current commit (no bump, overwrite)"
-else
-    echo "  6) Release $VERSION as-is (no bump)"
-fi
-read -p "Choose [1-6] or anything else to abort: " choice
-case "$choice" in
-    1) apply_bump "$SUGGESTED_VERSION" ;;
-    2) apply_bump "$V_PATCH" ;;
-    3) apply_bump "$V_MINOR" ;;
-    4) apply_bump "$V_MAJOR" ;;
-    5)
-        read -p "New version (X.Y.Z): " manual_ver
-        if ! printf '%s' "$manual_ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "❌ '$manual_ver' is not a valid X.Y.Z version. Aborting."
-            exit 1
-        fi
-        apply_bump "$manual_ver"
-        ;;
-    6)
-        if [ "$TAG_EXISTS" = true ]; then
-            echo ""
-            echo "Will move tag '$TAG' to current commit."
-            OVERWRITE_TAG=true
-            echo ""
-        fi
-        ;;
-    *)
-        echo "Aborted."
-        exit 0
-        ;;
-esac
-
-# --- Step 2: Check for uncommitted changes ---
+# --- Gate: clean tree, everything pushed ---
+# Before e2e, so the suite tests the commit CI tested.
 DIRTY_FILES=$(git status --porcelain)
 if [ -n "$DIRTY_FILES" ]; then
     echo "❌ Error: You have uncommitted changes in your working directory."
@@ -242,7 +151,7 @@ run_e2e() {
     fi
 
     echo ""
-    echo "❌ Browser e2e failed. Not tagging $TAG."
+    echo "❌ Browser e2e failed. Not releasing."
     echo ""
     echo "Fix the failures, or re-run and answer 'n' if the test server itself"
     echo "is down rather than the app being broken."
@@ -287,7 +196,7 @@ else
     else
         echo "⚠️  No full passing e2e run recorded on this machine. Recommended: run it now."
     fi
-    read -p "Run it before tagging $TAG? [Y/n] " -r
+    read -p "Run it before releasing? [Y/n] " -r
     if [[ $REPLY =~ ^[Nn]$ ]]; then
         warn_no_e2e
     else
@@ -295,15 +204,125 @@ else
     fi
 fi
 
+# --- Step 1: Check if tag already exists ---
+TAG_EXISTS=false
+if git rev-parse "$TAG" >/dev/null 2>&1; then
+    TAG_EXISTS=true
+fi
+if git ls-remote --exit-code --tags origin "$TAG" >/dev/null 2>&1; then
+    TAG_EXISTS=true
+fi
+
+# Draft cache shared between the bump suggestion below and the developer-notice
+# step later, so Claude is called at most once per release. Cleaned up on exit.
+RELEASE_DRAFT_CACHE="$(mktemp -t zmninja-release-draft.XXXXXX)"
+DRAFT_CACHE_VALID=false
+OVERWRITE_TAG=false
+NEW_VERSION=""
+cleanup() { rm -f "$RELEASE_DRAFT_CACHE"; }
+trap cleanup EXIT
+
+# Commit and push a version bump, then update VERSION/TAG for the rest of the run.
+apply_bump() {
+    local new_ver="$1"
+    echo ""
+    echo "Bumping version: $VERSION -> $new_ver"
+    set_version "$new_ver"
+    VERSION="$new_ver"
+    TAG="zmNinjaNg-$VERSION"
+    git add "$PKG_JSON" app/ios/App/App.xcodeproj/project.pbxproj app/android/app/build.gradle
+    git commit -m "chore: bump version to $VERSION"
+    git push origin "$CURRENT_BRANCH"
+    echo "✅ Version bumped to $VERSION, committed and pushed"
+    echo ""
+}
+
+# Every release chooses its version here, whether or not $TAG already exists.
+# Deterministic bump targets for the menu (also the fallback when Claude is unavailable).
+MAJOR=$(echo "$VERSION" | cut -d. -f1)
+MINOR=$(echo "$VERSION" | cut -d. -f2)
+PATCH=$(echo "$VERSION" | cut -d. -f3)
+V_PATCH="${MAJOR}.${MINOR}.$((PATCH + 1))"
+V_MINOR="${MAJOR}.$((MINOR + 1)).0"
+V_MAJOR="$((MAJOR + 1)).0.0"
+
+if [ "$TAG_EXISTS" = true ]; then
+    echo "⚠️  Tag '$TAG' already exists. You likely want a new version."
+else
+    echo "Current version is $VERSION; tag '$TAG' does not exist yet."
+fi
+echo ""
+echo "Analyzing closed issues to recommend a bump (one Claude call, closed-issue based)..."
+
+# --plan is best-effort: it always exits 0. Human progress prints to stderr
+# (visible); the KEY=VALUE result lines print to stdout (captured here).
+PLAN_OUT="$(node scripts/generate_notice.mjs --plan --version "$VERSION" --cache "$RELEASE_DRAFT_CACHE")" || true
+REC_BUMP="$(printf '%s\n' "$PLAN_OUT" | sed -n 's/^RECOMMENDED_BUMP=//p' | tail -1)"
+SUGGESTED_VERSION="$(printf '%s\n' "$PLAN_OUT" | sed -n 's/^SUGGESTED_VERSION=//p' | tail -1)"
+
+if [ -n "$REC_BUMP" ] && [ -n "$SUGGESTED_VERSION" ]; then
+    DRAFT_CACHE_VALID=true
+    echo ""
+    echo "🤖 Claude recommends a ${REC_BUMP} release: $VERSION -> ${SUGGESTED_VERSION}"
+else
+    REC_BUMP="patch"
+    SUGGESTED_VERSION="$V_PATCH"
+    echo ""
+    echo "ℹ️  No Claude suggestion available. Defaulting to a patch bump; you can still choose below."
+fi
+
+echo ""
+echo "How should this release be versioned?"
+echo "  1) Suggested: ${REC_BUMP} -> ${SUGGESTED_VERSION}"
+echo "  2) patch      -> ${V_PATCH}"
+echo "  3) minor      -> ${V_MINOR}"
+echo "  4) major      -> ${V_MAJOR}"
+echo "  5) Enter a version manually"
+if [ "$TAG_EXISTS" = true ]; then
+    echo "  6) Move existing tag to current commit (no bump, overwrite)"
+else
+    echo "  6) Release $VERSION as-is (no bump)"
+fi
+read -p "Choose [1-6] or anything else to abort: " choice
+case "$choice" in
+    1) NEW_VERSION="$SUGGESTED_VERSION" ;;
+    2) NEW_VERSION="$V_PATCH" ;;
+    3) NEW_VERSION="$V_MINOR" ;;
+    4) NEW_VERSION="$V_MAJOR" ;;
+    5)
+        read -p "New version (X.Y.Z): " manual_ver
+        if ! printf '%s' "$manual_ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "❌ '$manual_ver' is not a valid X.Y.Z version. Aborting."
+            exit 1
+        fi
+        NEW_VERSION="$manual_ver"
+        ;;
+    6)
+        if [ "$TAG_EXISTS" = true ]; then
+            echo ""
+            echo "Will move tag '$TAG' to current commit."
+            OVERWRITE_TAG=true
+            echo ""
+        fi
+        ;;
+    *)
+        echo "Aborted."
+        exit 0
+        ;;
+esac
+
 # --- Confirm before proceeding ---
 REMOTE_URL=$(git remote get-url origin)
 echo "--- Release summary ---"
-echo "  Version:  $VERSION"
-echo "  Tag:      $TAG"
+echo "  Version:  ${NEW_VERSION:-$VERSION}"
+echo "  Tag:      zmNinjaNg-${NEW_VERSION:-$VERSION}"
 echo "  Branch:   $CURRENT_BRANCH"
 echo "  Remote:   $REMOTE_URL"
 echo ""
 echo "This will:"
+if [ -n "$NEW_VERSION" ]; then
+    echo "  0. Commit and push the version bump $VERSION -> $NEW_VERSION"
+fi
 echo "  1. Generate CHANGELOG.md"
 echo "  2. Create and push git tag '$TAG'"
 echo "  3. Trigger GitHub Actions to build and create release"
@@ -312,6 +331,11 @@ read -p "Proceed? [y/N] " -r
 if [[ ! $REPLY =~ ^[Yy]$ ]]; then
     echo "Aborted."
     exit 0
+fi
+
+# Nothing has been committed or pushed before this point.
+if [ -n "$NEW_VERSION" ]; then
+    apply_bump "$NEW_VERSION"
 fi
 
 # --- Step 3: Generate changelog ---

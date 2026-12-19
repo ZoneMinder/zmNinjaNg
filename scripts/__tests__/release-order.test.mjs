@@ -1,0 +1,114 @@
+/**
+ * make_release.sh used to commit and push the version bump, then run the
+ * browser e2e suite. When e2e failed, the bump was already on main, and the
+ * fix had to land on top of it and wait for another ci.yml run. Now every
+ * check runs, and the final "Proceed?" is answered, before anything is
+ * committed or pushed. An unfinished ci.yml run is waited on instead of
+ * ending the script.
+ *
+ * Each case runs the working-tree script in a throwaway clone whose origin is
+ * a throwaway bare repo, so a push the script makes lands there and nowhere
+ * else. gh, node and npm are fakes on PATH.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync, execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, readFileSync, copyFileSync, chmodSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+
+// before: what `gh run list` answers until `gh run watch` runs; after: what it
+// answers once it has. watchExit is the exit code of `gh run watch`.
+function runRelease({ args = [], input = '', before, after = before, watchExit = 0 }) {
+  const dir = mkdtempSync(path.join(tmpdir(), 'release-order-'));
+  const origin = path.join(dir, 'origin.git');
+  const work = path.join(dir, 'work');
+  const bin = path.join(dir, 'bin');
+  execFileSync('git', ['clone', '-q', '--bare', root, origin]);
+  execFileSync('git', ['clone', '-q', origin, work]);
+  git(work, 'config', 'user.name', 'test');
+  git(work, 'config', 'user.email', 'test@example.invalid');
+  copyFileSync(path.join(root, 'scripts/make_release.sh'), path.join(work, 'scripts/make_release.sh'));
+  if (git(work, 'status', '--porcelain')) {
+    git(work, 'commit', '-qam', 'test: working-tree make_release.sh');
+    git(work, 'push', '-q', 'origin', 'HEAD');
+  }
+  writeFileSync(path.join(work, 'app/.env'), 'ZM_HOST_1=http://example.invalid\n');
+
+  execFileSync('mkdir', [bin]);
+  const log = path.join(bin, 'gh.log');
+  writeFileSync(
+    path.join(bin, 'gh'),
+    `#!/bin/sh
+echo "$*" >> "${log}"
+case "$1 $2" in
+  "run list") if [ -f "${bin}/watched" ]; then printf '%s' "${after}"; else printf '%s' "${before}"; fi ;;
+  "run watch") touch "${bin}/watched"; exit ${watchExit} ;;
+esac
+`,
+  );
+  writeFileSync(path.join(bin, 'node'), '#!/bin/sh\nexit 0\n');
+  writeFileSync(path.join(bin, 'npm'), '#!/bin/sh\nexit 1\n');
+  for (const f of ['gh', 'node', 'npm']) chmodSync(path.join(bin, f), 0o755);
+
+  const originHead = git(origin, 'rev-parse', 'HEAD');
+  const res = spawnSync('bash', ['scripts/make_release.sh', ...args], {
+    cwd: work,
+    encoding: 'utf8',
+    input,
+    env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+    timeout: 60_000,
+  });
+  return {
+    ...res,
+    ghCalls: existsSync(log) ? readFileSync(log, 'utf8') : '',
+    originMoved: git(origin, 'rev-parse', 'HEAD') !== originHead,
+    originTags: git(origin, 'tag'),
+    version: JSON.parse(readFileSync(path.join(work, 'app/package.json'), 'utf8')).version,
+    startVersion: JSON.parse(readFileSync(path.join(root, 'app/package.json'), 'utf8')).version,
+  };
+}
+
+const GREEN = '7 completed success';
+
+test('[A1] a failed e2e run stops the release before the version menu and pushes nothing', () => {
+  const tagsBefore = git(root, 'tag');
+  const res = runRelease({ before: GREEN });
+  assert.equal(res.status, 1);
+  assert.match(res.stdout, /Browser e2e failed/);
+  assert.doesNotMatch(res.stdout, /How should this release be versioned/);
+  assert.equal(res.originMoved, false);
+  assert.equal(res.originTags, tagsBefore);
+});
+
+test('[A2] answering n at Proceed leaves the version, the commits and origin untouched', () => {
+  const res = runRelease({ args: ['--skip-e2e'], input: '2\nn\n', before: GREEN });
+  assert.equal(res.status, 0, res.stdout + res.stderr);
+  assert.match(res.stdout, /Aborted/);
+  assert.equal(res.version, res.startVersion);
+  assert.equal(res.originMoved, false);
+});
+
+test('[A3] an unfinished ci.yml run is watched, and the release goes on when it ends green', () => {
+  const res = runRelease({ args: ['--skip-e2e'], before: '7 in_progress ', after: GREEN });
+  assert.match(res.ghCalls, /run watch 7/);
+  assert.match(res.stdout, /ci\.yml passed on/);
+  assert.match(res.stdout, /How should this release be versioned/);
+});
+
+test('[A4] a watched ci.yml run that ends red stops the release', () => {
+  const res = runRelease({
+    args: ['--skip-e2e'],
+    before: '7 in_progress ',
+    after: '7 completed failure',
+    watchExit: 1,
+  });
+  assert.equal(res.status, 1);
+  assert.match(res.ghCalls, /run watch 7/);
+  assert.match(res.stdout, /ci\.yml has not passed on/);
+  assert.doesNotMatch(res.stdout, /How should this release be versioned/);
+});
