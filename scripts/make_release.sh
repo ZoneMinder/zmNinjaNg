@@ -48,6 +48,15 @@ echo "Target Tag:       $TAG"
 echo "==================================================="
 echo ""
 
+# --- Gate: changelog tool ---
+# Checked now, not after "Proceed?", so a missing tool stops the release
+# before anything is committed.
+if [ ! -f "Gemfile" ] || ! command -v bundle &> /dev/null; then
+    echo "❌ Gemfile or bundler not found"
+    echo "   Run: bundle install"
+    exit 1
+fi
+
 # --- Gate: CI on the commit this release starts from ---
 # Nothing else tests a tagged commit: the tag starts build workflows that run
 # no tests. A run that has not finished yet is watched rather than ending the
@@ -219,7 +228,14 @@ RELEASE_DRAFT_CACHE="$(mktemp -t zmninja-release-draft.XXXXXX)"
 DRAFT_CACHE_VALID=false
 OVERWRITE_TAG=false
 NEW_VERSION=""
-cleanup() { rm -f "$RELEASE_DRAFT_CACHE"; }
+GENERATING=false
+cleanup() {
+    rm -f "$RELEASE_DRAFT_CACHE"
+    # A failure between "Proceed?" and the commits leaves no half-written files.
+    if [ "$GENERATING" = true ]; then
+        git checkout -- CHANGELOG.md docs/notices.json 2>/dev/null || true
+    fi
+}
 trap cleanup EXIT
 
 # Commit and push a version bump, then update VERSION/TAG for the rest of the run.
@@ -312,20 +328,30 @@ case "$choice" in
 esac
 
 # --- Confirm before proceeding ---
+RELEASE_VERSION="${NEW_VERSION:-$VERSION}"
+RELEASE_TAG="zmNinjaNg-$RELEASE_VERSION"
+if [ -n "$NEW_VERSION" ] && { git rev-parse -q --verify "refs/tags/$RELEASE_TAG" >/dev/null \
+        || git ls-remote --exit-code --tags origin "$RELEASE_TAG" >/dev/null 2>&1; }; then
+    echo "❌ Tag '$RELEASE_TAG' already exists. Run this again and pick another version."
+    exit 1
+fi
+
 REMOTE_URL=$(git remote get-url origin)
 echo "--- Release summary ---"
-echo "  Version:  ${NEW_VERSION:-$VERSION}"
-echo "  Tag:      zmNinjaNg-${NEW_VERSION:-$VERSION}"
+echo "  Version:  $RELEASE_VERSION"
+echo "  Tag:      $RELEASE_TAG"
 echo "  Branch:   $CURRENT_BRANCH"
 echo "  Remote:   $REMOTE_URL"
 echo ""
 echo "This will:"
+echo "  1. Generate CHANGELOG.md (and the developer notice, if you ask for one)"
 if [ -n "$NEW_VERSION" ]; then
-    echo "  0. Commit and push the version bump $VERSION -> $NEW_VERSION"
+    echo "  2. Commit and push the version bump $VERSION -> $NEW_VERSION and those files"
+else
+    echo "  2. Commit and push those files"
 fi
-echo "  1. Generate CHANGELOG.md"
-echo "  2. Create and push git tag '$TAG'"
-echo "  3. Trigger GitHub Actions to build and create release"
+echo "  3. Create and push git tag '$RELEASE_TAG'"
+echo "  4. Trigger GitHub Actions to build and create release"
 echo ""
 read -p "Proceed? [y/N] " -r
 if [[ ! $REPLY =~ ^[Yy]$ ]]; then
@@ -333,33 +359,15 @@ if [[ ! $REPLY =~ ^[Yy]$ ]]; then
     exit 0
 fi
 
-# Nothing has been committed or pushed before this point.
-if [ -n "$NEW_VERSION" ]; then
-    apply_bump "$NEW_VERSION"
-fi
+# Nothing has been committed or pushed before this point. The two steps below
+# only write files; if either fails, cleanup puts those files back.
+GENERATING=true
 
 # --- Step 3: Generate changelog ---
-if [ -f "Gemfile" ] && command -v bundle &> /dev/null; then
-    echo ""
-    echo "📋 Generating CHANGELOG.md..."
-    if CHANGELOG_GITHUB_TOKEN=$(gh auth token 2>/dev/null) bundle exec github_changelog_generator --future-release "$TAG"; then
-        if [[ -n $(git diff --name-only CHANGELOG.md 2>/dev/null) ]] || [[ -n $(git ls-files --others --exclude-standard CHANGELOG.md 2>/dev/null) ]]; then
-            echo "📝 CHANGELOG.md updated, committing..."
-            git add CHANGELOG.md
-            git commit -m "chore: update CHANGELOG.md for $TAG"
-            git push origin "$CURRENT_BRANCH"
-            echo "✅ CHANGELOG.md committed and pushed"
-        else
-            echo "ℹ️  CHANGELOG.md unchanged"
-        fi
-    else
-        echo "❌ Changelog generation failed"
-        exit 1
-    fi
-else
-    echo ""
-    echo "❌ Gemfile or bundler not found"
-    echo "   Run: bundle install"
+echo ""
+echo "📋 Generating CHANGELOG.md..."
+if ! CHANGELOG_GITHUB_TOKEN=$(gh auth token 2>/dev/null) bundle exec github_changelog_generator --future-release "$RELEASE_TAG"; then
+    echo "❌ Changelog generation failed. Nothing was committed or pushed."
     exit 1
 fi
 
@@ -369,26 +377,39 @@ fi
 # so Claude is not called a second time; otherwise generate_notice makes its own
 # call. It halts the release on any failure (no error guard): a missing tool or
 # unparseable draft must stop the release, not ship silently.
-NOTICE_PATCH=$(echo "$VERSION" | cut -d. -f3)
-if [ "$NOTICE_PATCH" = "0" ] && ! grep -qF "\"release-$VERSION\"" docs/notices.json 2>/dev/null; then
+NOTICE_PATCH=$(echo "$RELEASE_VERSION" | cut -d. -f3)
+if [ "$NOTICE_PATCH" = "0" ] && ! grep -qF "\"release-$RELEASE_VERSION\"" docs/notices.json 2>/dev/null; then
     echo ""
-    read -p "Generate a developer notice for $VERSION? [y/N] " -r
+    read -p "Generate a developer notice for $RELEASE_VERSION? [y/N] " -r
     if [[ $REPLY =~ ^[Yy]$ ]]; then
         if [ "$DRAFT_CACHE_VALID" = true ] && [ -s "$RELEASE_DRAFT_CACHE" ]; then
             echo "Reusing the draft Claude already produced for the bump (no second Claude call)."
-            node scripts/generate_notice.mjs --write --version "$VERSION" --cache "$RELEASE_DRAFT_CACHE"
+            node scripts/generate_notice.mjs --write --version "$RELEASE_VERSION" --cache "$RELEASE_DRAFT_CACHE"
         else
-            node scripts/generate_notice.mjs "$VERSION"
-        fi
-        # generate_notice only writes docs/notices.json; commit and push it so
-        # the release ships the notice (the feed is served from this branch).
-        if [[ -n $(git status --porcelain docs/notices.json) ]]; then
-            git add docs/notices.json
-            git commit -m "chore: add release notice for $VERSION"
-            git push origin "$CURRENT_BRANCH"
+            node scripts/generate_notice.mjs "$RELEASE_VERSION"
         fi
     fi
 fi
+
+# --- Commit and push ---
+GENERATING=false
+if [ -n "$NEW_VERSION" ]; then
+    apply_bump "$NEW_VERSION"
+fi
+if [[ -n $(git status --porcelain CHANGELOG.md) ]]; then
+    git add CHANGELOG.md
+    git commit -m "chore: update CHANGELOG.md for $TAG"
+    echo "✅ CHANGELOG.md committed"
+else
+    echo "ℹ️  CHANGELOG.md unchanged"
+fi
+# generate_notice only writes docs/notices.json; commit it so the release
+# ships the notice (the feed is served from this branch).
+if [[ -n $(git status --porcelain docs/notices.json) ]]; then
+    git add docs/notices.json
+    git commit -m "chore: add release notice for $VERSION"
+fi
+git push origin "$CURRENT_BRANCH"
 
 # --- Step 4: Tag ---
 if [ "$OVERWRITE_TAG" = true ]; then
