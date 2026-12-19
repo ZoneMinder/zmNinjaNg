@@ -1286,6 +1286,12 @@ https://server.com`` header (``lib/http.ts``). The proxy
 forwards the request, and returns the response. A failed upstream comes back
 as a JSON 500.
 
+A server whose certificate comes from a private CA fails every request with
+"unable to verify the first certificate". Set ``ZM_CA_FILE`` in ``app/.env``
+to that CA's PEM file. The proxy reads ``app/.env`` when it starts and trusts
+the CA on top of Node's own list, so the fix works whatever shell starts the
+proxy, browser e2e included.
+
 Pick a response type by platform
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

@@ -2,7 +2,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { startProxyServer } from '../../../proxy-server.js';
+import tls from 'node:tls';
+import { X509Certificate } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { startProxyServer, trustExtraCa } from '../../../proxy-server.js';
 
 const servers: http.Server[] = [];
 
@@ -59,5 +64,29 @@ describe('dev proxy server', () => {
     expect(res.status).toBe(500);
     expect(res.type).toContain('application/json');
     expect(JSON.parse(res.body)).toHaveProperty('error');
+  });
+});
+
+describe('trustExtraCa', () => {
+  it('adds the PEM named by ZM_CA_FILE to the CAs Node trusts', () => {
+    const before = tls.getCACertificates('default');
+    const pem = tls.rootCertificates[0];
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'proxy-ca-')), 'ca.pem');
+    fs.writeFileSync(file, pem);
+    try {
+      // Start from an empty list, so the CA can only be there because of the call.
+      tls.setDefaultCACertificates([]);
+      trustExtraCa(file);
+      const fingerprint = (c: string) => new X509Certificate(c).fingerprint256;
+      expect(tls.getCACertificates('default').map(fingerprint)).toEqual([fingerprint(pem)]);
+    } finally {
+      tls.setDefaultCACertificates(before);
+    }
+  });
+
+  it('leaves the trusted CAs alone when ZM_CA_FILE is unset', () => {
+    const before = tls.getCACertificates('default');
+    trustExtraCa(undefined);
+    expect(tls.getCACertificates('default')).toEqual(before);
   });
 });

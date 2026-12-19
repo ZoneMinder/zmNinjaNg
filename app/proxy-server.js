@@ -1,6 +1,9 @@
 import express from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import https from 'https';
+import fs from 'fs';
+import tls from 'tls';
+import dotenv from 'dotenv';
 import { pathToFileURL } from 'url';
 
 const app = express();
@@ -130,6 +133,19 @@ export function startProxyServer(port = PORT) {
   });
 }
 
+// A ZoneMinder whose certificate comes from a private CA fails every proxied
+// request with "unable to verify the first certificate". ZM_CA_FILE in app/.env
+// names that CA's PEM file, and it is trusted on top of Node's own list. It is
+// read here rather than through NODE_EXTRA_CA_CERTS, which Node reads only at
+// startup and so only works when the shell that starts the proxy exports it.
+export function trustExtraCa(caFile = process.env.ZM_CA_FILE) {
+  if (!caFile) return;
+  tls.setDefaultCACertificates([...tls.getCACertificates('default'), fs.readFileSync(caFile, 'utf8')]);
+  console.log(`Proxy server trusts the CA in ${caFile}`);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  dotenv.config({ path: new URL('./.env', import.meta.url), quiet: true });
+  trustExtraCa();
   startProxyServer();
 }
