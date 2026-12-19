@@ -194,6 +194,21 @@ describe('ProfileSwitcher', () => {
     });
   });
 
+  it('[A85] turns the switching toast into the result instead of dismissing it', async () => {
+    setProfiles([profileA, profileB]);
+    setCurrentProfileId('profile-a');
+    const { toast } = await import('sonner');
+    vi.mocked(toast.loading).mockReturnValueOnce('switch-toast');
+
+    render(<ProfileSwitcher />);
+    fireEvent.click(screen.getByTestId('profile-switcher-item-profile-b'));
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith('profiles.switched_to', { id: 'switch-toast' })
+    );
+    expect(toast.dismiss).not.toHaveBeenCalledWith('switch-toast');
+  });
+
   it('[A49] explains a failed switch with the shared error text, not the raw message', async () => {
     setProfiles([profileA, profileB]);
     setCurrentProfileId('profile-a');

@@ -310,6 +310,23 @@ describe('Profiles Page', () => {
       expect(mockNavigate).toHaveBeenCalledWith('/monitors');
     });
 
+    // sonner drops a dismiss(id) that reaches its Toaster before the toast
+    // does, and a loading toast never times out. Replacing the loading toast
+    // by id cannot be lost that way.
+    it('[A85] turns the switching toast into the result instead of dismissing it', async () => {
+      const { toast: sonnerToast } = await import('sonner');
+      vi.mocked(sonnerToast.loading).mockReturnValueOnce('switch-toast');
+      const user = userEvent.setup();
+
+      renderProfiles();
+      await user.click(screen.getByTestId(`profile-virtual-switch-${GROUP.id}`));
+
+      await waitFor(() =>
+        expect(sonnerToast.success).toHaveBeenCalledWith(expect.stringMatching(/^profiles.switched_to/), { id: 'switch-toast' })
+      );
+      expect(sonnerToast.dismiss).not.toHaveBeenCalledWith('switch-toast');
+    });
+
     // The group keeps its own lastRoute bucket, and a switch used to discard
     // it and land on /monitors every time (refs #337).
     it('lands on the page the group was last on', async () => {

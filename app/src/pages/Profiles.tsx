@@ -379,8 +379,10 @@ export default function Profiles() {
       // If this switch was aborted (user clicked another profile), bail
       if (abort.signal.aborted) return;
 
-      sonnerToast.dismiss(loadingToast);
-      sonnerToast.success(t('profiles.switched_to', { name }));
+      // Replace the loading toast by id: a dismiss(id) that reaches sonner's
+      // Toaster before the toast itself is lost, and a loading toast never
+      // times out.
+      sonnerToast.success(t('profiles.switched_to', { name }), { id: loadingToast });
       setSwitchingProfileId(null);
       // The page this profile (or group) was last on, not always /monitors:
       // the app remembers one per profile and reopens on it at startup, and
@@ -393,8 +395,7 @@ export default function Profiles() {
       );
     } catch {
       if (abort.signal.aborted) return;
-      sonnerToast.dismiss(loadingToast);
-      sonnerToast.error(t('profiles.switch_failed'));
+      sonnerToast.error(t('profiles.switch_failed'), { id: loadingToast });
       setSwitchingProfileId(null);
     }
   };

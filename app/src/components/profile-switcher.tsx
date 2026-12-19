@@ -82,8 +82,10 @@ export function ProfileSwitcher() {
       await switchProfile(profileId);
       if (abort.signal.aborted) return;
 
-      toast.dismiss(loadingToast);
-      toast.success(t('profiles.switched_to', { name }));
+      // Replace the loading toast by id: a dismiss(id) that reaches sonner's
+      // Toaster before the toast itself is lost, and a loading toast never
+      // times out.
+      toast.success(t('profiles.switched_to', { name }), { id: loadingToast });
       setIsLoading(false);
       // The page this profile (or group) was last on (refs #337): the app
       // remembers one per profile and reopens on it at startup, and a switch
@@ -97,8 +99,8 @@ export function ProfileSwitcher() {
     } catch (error: unknown) {
       if (abort.signal.aborted) return;
 
-      toast.dismiss(loadingToast);
       toast.error(t('profiles.switch_failed'), {
+        id: loadingToast,
         description: profileErrorMessage(error, t),
       });
       setIsLoading(false);
