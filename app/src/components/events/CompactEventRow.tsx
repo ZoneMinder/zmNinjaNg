@@ -7,6 +7,7 @@ import type { CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
+import { formatCompactDuration } from '../../lib/format-date-time';
 import { EventThumbnail } from './EventThumbnail';
 import { EventThumbnailHoverPreview } from './EventThumbnailHoverPreview';
 import { EventDeleteButton } from './EventDeleteButton';
@@ -20,6 +21,7 @@ import { useReturnFlash } from '../../hooks/useReturnFlash';
 import { useReturnHighlightStore } from '../../stores/returnHighlight';
 import { useDeleteSelectionStore, eventSelectionKey } from '../../stores/deleteSelection';
 import type { Event, ProfileId } from '../../api/types';
+import { eventPath, monitorPath } from '../../lib/navigation';
 
 interface CompactEventRowProps {
   event: Event;
@@ -81,16 +83,11 @@ export function CompactEventRow({ event, thumbnailUrls, aspectRatio, objectFit =
   const primaryText = detected.length ? detected.join(', ') : event.Cause;
   const showRelative = isWithinDays(startTime, RELATIVE_TIME_LIST_WINDOW_DAYS);
   const timeText = `${fmtTime(startTime)}${showRelative ? ` · ${formatEventRelative(startTime, i18n.language, t)}` : ''}`;
-  const durationSecs = Math.max(0, Math.round(Number(event.Length) || 0));
-  const durationLabel =
-    durationSecs >= 60
-      ? `${Math.floor(durationSecs / 60)}:${String(durationSecs % 60).padStart(2, '0')}`
-      : `${durationSecs}s`;
+  const durationLabel = formatCompactDuration(Number(event.Length));
   const open = () => {
     markViewed(event.Id);
     // All mode: deep route carries the owning profile (refs #337).
-    const path = profileId ? `/all/events/${profileId}/${event.Id}` : `/events/${event.Id}`;
-    navigate(path, { state: { from: `/monitors/${event.MonitorId}`, ...openState } });
+    navigate(eventPath(event.Id, profileId), { state: { from: monitorPath(event.MonitorId), ...openState } });
   };
 
   return (

@@ -24,7 +24,7 @@ export interface TrustCandidate {
   enabled: boolean;
 }
 
-function hostnamesOf(urls: Array<string | undefined>): Set<string> {
+export function hostnamesOf(urls: Array<string | undefined>): Set<string> {
   const hosts = new Set<string>();
   for (const url of urls) {
     if (!url) continue;

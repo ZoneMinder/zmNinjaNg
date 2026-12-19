@@ -71,6 +71,11 @@ describe('CompactEventRow', () => {
     expect(screen.getByTestId('event-delete-button')).toBeTruthy();
   });
 
+  it('[A32] writes a 5400-second event as 1.5hr', () => {
+    render1({ ...base, Length: '5400' });
+    expect(screen.getByTitle('events.duration')).toHaveTextContent('1.5hr');
+  });
+
   it('falls back to Cause when there is no detection', () => {
     render1({ ...base, Notes: 'Motion: All' });
     expect(screen.getByText('Motion:All')).toBeTruthy();

@@ -100,4 +100,16 @@ describe('EventPreviewPopover owning-profile wiring (refs #337 Task 2)', () => {
     const img = container.querySelector('img') as HTMLImageElement;
     expect(decodeURIComponent(img.src)).toContain('https://current-profile.test');
   });
+
+  it('[A32] writes a 5400-second event as 1.5hr', () => {
+    const { container } = render(
+      <EventPreviewPopover
+        event={{ ...baseEvent, duration: '5400' }}
+        position={{ x: 0, y: 0 }}
+        onOpenEvent={vi.fn()}
+        onClose={vi.fn()}
+      />
+    );
+    expect(container).toHaveTextContent('1.5hr');
+  });
 });

@@ -66,7 +66,7 @@ export function AssistantAdvancedSection({ settings, update }: Props) {
               label={t('settings.assistant.temperature')}
               desc={t('settings.assistant.temperature_hint')}
             />
-            <Input
+            <Input aria-label={t('settings.assistant.temperature')}
               type="number"
               inputMode="decimal"
               step="0.1"
@@ -89,7 +89,7 @@ export function AssistantAdvancedSection({ settings, update }: Props) {
               label={t('settings.assistant.timeout')}
               desc={t('settings.assistant.timeout_hint')}
             />
-            <Input
+            <Input aria-label={t('settings.assistant.timeout')}
               type="number"
               inputMode="numeric"
               min={ASSISTANT.assistantTimeoutSecMin}
@@ -116,7 +116,7 @@ export function AssistantAdvancedSection({ settings, update }: Props) {
               label={t('settings.assistant.history_turns')}
               desc={t('settings.assistant.history_turns_hint')}
             />
-            <Input
+            <Input aria-label={t('settings.assistant.history_turns')}
               type="number"
               inputMode="numeric"
               min={0}

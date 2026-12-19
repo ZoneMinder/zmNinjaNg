@@ -317,6 +317,16 @@ Then('the URL should match the all-mode monitor detail route', async ({ page }) 
   await expect(page.getByTestId('monitor-detail-name')).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
 });
 
+When('I click the first event montage tile', async ({ page }) => {
+  await page.getByTestId('event-montage-tile').first().click();
+});
+
+Then('the URL should match the all-mode event detail route', async ({ page }) => {
+  await expect(page).toHaveURL(/\/all\/events\/[^/]+\/[^/]+$/, { timeout: testConfig.timeouts.transition });
+  // Only a loaded event renders this button; the error state has none.
+  await expect(page.getByTestId('event-detail-view-camera')).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
+});
+
 Then('the profile switcher should still show the group', async ({ page }) => {
   await expect(page.getByTestId('profile-switcher-trigger')).toHaveText(/Everything/, {
     timeout: testConfig.timeouts.element,
@@ -625,6 +635,29 @@ When('I show the first hidden montage show-monitors entry', async ({ page }) => 
   const entry = page.locator(`${VISIBILITY_ENTRY}[data-state="unchecked"]`).first();
   await expect(entry).toBeVisible({ timeout: testConfig.timeouts.element });
   await entry.click();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+});
+
+// Leaves one monitor shown, so the grid never falls back to its empty state.
+When('I hide every montage show-monitors entry but the first', async ({ page }) => {
+  const entries = page.locator(VISIBILITY_ENTRY);
+  const count = await entries.count();
+  expect(count).toBeGreaterThan(1);
+  for (let i = 1; i < count; i++) {
+    const entry = entries.nth(i);
+    if ((await entry.getAttribute('data-state')) === 'checked') await entry.click();
+  }
+  await expect(entries.first()).toHaveAttribute('data-state', 'checked');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+});
+
+When('I show every hidden montage show-monitors entry', async ({ page }) => {
+  const hidden = page.locator(`${VISIBILITY_ENTRY}[data-state="unchecked"]`);
+  await expect(hidden.first()).toBeVisible({ timeout: testConfig.timeouts.element });
+  // Each entry keeps the menu open, and a shown one drops out of this list.
+  while ((await hidden.count()) > 0) await hidden.first().click();
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 });

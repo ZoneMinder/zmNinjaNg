@@ -31,6 +31,7 @@ import { TileSwapMenu } from './TileSwapMenu';
 import { thumbnailTargets } from './swap-targets';
 import { ProfileSectionList } from '../profiles/ProfileSectionList';
 import { internalColsForCols, tileIdFor, type MontageTileMonitorData } from './hooks/useMontageGrid';
+import { monitorPath } from '../../lib/navigation';
 
 const WrappedGridLayout = WidthProvider(GridLayout);
 
@@ -246,7 +247,7 @@ export function MontageGridSections({
         data-testid={`montage-monitor-${tileId}`}
         tabIndex={isEditMode ? -1 : 0}
         onClick={() => !isEditMode && navigate(
-          profileId ? `/all/monitors/${profileId}/${Monitor.Id}` : `/monitors/${Monitor.Id}`,
+          monitorPath(Monitor.Id, profileId),
           { state: { from: '/montage' } }
         )}
         onKeyDown={handleKeyClick}
@@ -283,7 +284,7 @@ export function MontageGridSections({
               paused={paused || isTileGated(tileId)}
               forceViewMode={forceViewMode}
               // A preview popping up under a tile being dragged gets in the way.
-              hoverPreview={hoverPreview && !isEditMode}
+              hoverPreview={hoverPreview}
             />
           </MontageTileErrorBoundary>
         </div>
@@ -299,6 +300,7 @@ export function MontageGridSections({
               return [{ tileId: otherId, name: other.Monitor.Name, profileChip: other.profileChip }];
             })}
             onSwap={(otherId) => (lockedTemplate ? lockedTemplate.onPick(tileId, otherId) : onSwapTiles(tileId, otherId))}
+            label={t('montage.swap_with', { monitor: Monitor.Name })}
           />
         )}
       </div>

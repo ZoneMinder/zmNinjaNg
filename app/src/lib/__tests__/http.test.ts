@@ -20,6 +20,7 @@ import {
 } from '../http';
 import { Platform } from '../platform';
 import { log, LogLevel } from '../logger';
+import { isAbortError } from '../is-abort-error';
 
 vi.mock('@capacitor/core', () => ({
   CapacitorHttp: {
@@ -965,5 +966,28 @@ describe('HTTP Client - cancellation logging', () => {
       httpRequest('https://example.com/frame', { suppressLog: true })
     ).rejects.toBeTruthy();
     expect(vi.mocked(log.groupCollapsed)).not.toHaveBeenCalled();
+  });
+});
+
+describe('HTTP Client - timeout versus cancel', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // Like a browser, fetch rejects with the signal's reason when it aborts.
+    global.fetch = vi.fn((_url: string, init: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        init.signal!.addEventListener('abort', () => reject(init.signal!.reason));
+      })
+    ) as unknown as typeof fetch;
+  });
+
+  it('[A16] a timeout is not an abort, and a caller abort is', async () => {
+    const timedOut = await httpRequest('https://example.com/slow', { timeout: 5 }).catch((e) => e);
+    expect(timedOut.name).toBe('TimeoutError');
+    expect(isAbortError(timedOut)).toBe(false);
+
+    const controller = new AbortController();
+    const pending = httpRequest('https://example.com/slow', { timeout: 5000, signal: controller.signal }).catch((e) => e);
+    controller.abort();
+    expect(isAbortError(await pending)).toBe(true);
   });
 });

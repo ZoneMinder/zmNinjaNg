@@ -359,6 +359,12 @@
       50% { transform: translateX(-50%) translateY(8px); }
     }
 
+    /* Visitors who turned motion off see a still hint and jump scrolling. */
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .scroll-hint { animation: none; }
+    }
+
     /* === Sections (shared) === */
     .section { width: 100%; padding: 80px 5%; }
     .section-alt { background: var(--card); }
@@ -776,7 +782,7 @@
   </section>
 
   <!-- Scroll hint -->
-  <div class="scroll-hint" id="scrollHint" onclick="window.scrollBy({top: window.innerHeight * 0.8, behavior: 'smooth'})">
+  <div class="scroll-hint" id="scrollHint" onclick="window.scrollBy({top: window.innerHeight * 0.8})">
     <svg class="lucide lucide-chevron-down" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ><path d="m6 9 6 6 6-6" /></svg>
   </div>
 
@@ -796,13 +802,17 @@
       video.muted = false;
       video.currentTime = 0;
       video.play();
+      // The overlay button goes away, so the video's own controls are the
+      // only way to pause or replay it.
+      video.controls = true;
       playBtn.style.display = 'none';
     }
 
     function scrollFeatures(direction) {
       var track = document.getElementById('featuresTrack');
       var scrollAmount = track.clientWidth * 0.6;
-      track.scrollBy({ left: direction * scrollAmount, behavior: 'smooth' });
+      var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      track.scrollBy({ left: direction * scrollAmount, behavior: reduced ? 'auto' : 'smooth' });
     }
 
     var scrollHint = document.getElementById('scrollHint');

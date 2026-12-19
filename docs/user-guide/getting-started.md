@@ -26,7 +26,7 @@ zmNinjaNg runs on Android, iOS, Windows, macOS, Linux, and the web from a single
 - **Web**: Any current browser (Chrome, Firefox, Safari, Edge)
 - **Desktop**: Windows 10+, macOS 11+, or Linux (x86_64)
 - **Android**: Android 8.0+
-- **iOS**: iOS 15+ (you must build from source - see {doc}`../building/IOS`)
+- **iOS**: iOS 16+, from the App Store (see {doc}`installation`)
 
 ## Quick Start
 
@@ -88,14 +88,14 @@ If you start scrolling or swiping instead of holding still, the name does not ap
 | Monitor groups and filters | Supported |
 | PTZ controls | Supported |
 | Themes | Light, Cream, Dark, Slate, Amber (+ System auto-detect) |
-| Internationalization | 7 languages (EN, DE, ES, FR, IT, RU, ZH) |
+| Internationalization | 8 languages (EN, DE, ES, FA, FR, IT, RU, ZH) |
 
 ## What's Different from zmNinja?
 
 zmNinjaNg is not a port of zmNinja, it's a new application built from scratch. Differences:
 
 - UI built with Tailwind CSS and shadcn/ui
-- 3-4x faster load times, virtualized lists for long scrolls
+- 3-4x faster load times
 - 60-75% smaller download size
 - Passwords encrypted at rest with AES-256-GCM (hardware-backed on Android via Android Keystore)
 - No analytics or third-party tracking

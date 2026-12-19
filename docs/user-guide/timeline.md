@@ -91,7 +91,9 @@ Live mode uses WebSocket notifications when enabled, or falls back to polling.
 
 ## Refresh
 
-Timeline and heatmap data refreshes automatically:
+The Timeline does not reload on its own by default. To have it reload while it is open, set **Auto-refresh** in Settings > Events and Playback (see {doc}`settings`). It is 0 (off) by default.
+
+Live mode keeps the view at now. With notifications on, new events arrive over the notification connection. With notifications off, live mode polls the server instead:
 
 - **Normal bandwidth**: Every 60 seconds
 - **Low bandwidth**: Every 120 seconds

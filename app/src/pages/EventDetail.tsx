@@ -58,12 +58,14 @@ import { ScrollPad } from '../components/ui/scroll-pad';
 import { MoreBelowCue } from '../components/ui/more-below-cue';
 import { ZoomControls } from '../components/ui/zoom-controls';
 import { ErrorBanner, DetailPageSkeleton } from '../components/ui/query-state';
+import { resolveQueryError } from '../lib/query/query-error';
 import { useEventNavigation } from '../hooks/useEventNavigation';
 import { useServerUrls } from '../hooks/useServerUrls';
 import { cn } from '../lib/utils';
 import { formatCompactDuration } from '../lib/format-date-time';
 import { formatEventRelative } from '../lib/relative-time';
 import { CONTINUOUS_PLAYBACK_TOAST_DURATION_MS } from '../lib/zmninja-ng-constants';
+import { monitorPath } from '../lib/navigation';
 
 /**
  * Resolves the API client for this page's owning profile: the /all/ route's
@@ -487,7 +489,10 @@ export default function EventDetail() {
   if (error || !event) {
     return (
       <div className="p-8">
-        <ErrorBanner icon={AlertTriangle} message={t('event_detail.load_error')} />
+        <ErrorBanner
+          icon={AlertTriangle}
+          message={error ? resolveQueryError(error, t, { fallbackKey: 'event_detail.load_error' }) : t('event_detail.load_error')}
+        />
         <Button onClick={goBack} className="mt-4">
           {t('common.go_back')}
         </Button>
@@ -641,7 +646,7 @@ export default function EventDetail() {
           >
             <Star className={isFav ? "h-4 w-4 fill-current" : "h-4 w-4"} />
           </Button>
-          <Button variant="outline" size="sm" className="gap-2 h-8 sm:h-9" onClick={() => navigate(routeProfileId ? `/all/monitors/${routeProfileId}/${event.Event.MonitorId}` : `/monitors/${event.Event.MonitorId}`)} title={t('event_detail.view_camera')} data-testid="event-detail-view-camera">
+          <Button variant="outline" size="sm" className="gap-2 h-8 sm:h-9" onClick={() => navigate(monitorPath(event.Event.MonitorId, routeProfileId))} title={t('event_detail.view_camera')} data-testid="event-detail-view-camera">
             <Video className="h-4 w-4" />
             <span className="hidden sm:inline">{t('event_detail.view_camera')}</span>
           </Button>
@@ -793,8 +798,8 @@ export default function EventDetail() {
                         onFullscreenChange={setFullscreen}
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center text-muted-foreground/70">
-                        <Loader2 className="h-8 w-8 animate-spin" />
+                      <div className="w-full h-full flex items-center justify-center">
+                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground/70" />
                       </div>
                     )}
                   </div>

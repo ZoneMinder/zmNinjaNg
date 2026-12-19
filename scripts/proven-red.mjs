@@ -30,8 +30,9 @@
  * violation); a range whose only changed tests are end-to-end steps, which
  * need a live server. Two skips are bypasses rather than proofs, and say so
  * as a CI warning: a skip-type title, which is unverified text, and the
- * end-to-end case. With no title (a push), every commit that touches source
- * needs a skip type of its own. Fails when a behavior change arrives with no
+ * end-to-end case. Every commit that touches source needs a skip type of its
+ * own, with or without a title: a skip-type title over a `feat:` commit does
+ * not excuse it. Fails when a behavior change arrives with no
  * changed test. A changed unit test is always proved, whatever the title claims.
  *
  * A red run is not one proof but two. A test that fails an assertion on the
@@ -111,7 +112,9 @@ const commitType = (subject) => /^([a-z]+)(\(.+\))?!?:/.exec(subject ?? '')?.[1]
  * Why a range needs no red proof, or null when it does. `warn` marks a skip
  * that is a bypass rather than a proof, so CI can say so out loud. With no
  * title, `unexcused` lists the commits that touch source and have no
- * skip type of their own; an empty list excuses the range.
+ * skip type of their own; an empty list excuses the range. A skip-type title
+ * excuses the range only when that list is empty (or was not computed), so a
+ * `chore:` title cannot speak for a `feat:` commit under it.
  */
 export function skipReason(title, { unitTests, e2eTests, source }, unexcused = null) {
   if (source.length === 0) return { reason: 'no source file changed', warn: false };
@@ -125,7 +128,7 @@ export function skipReason(title, { unitTests, e2eTests, source }, unexcused = n
     return { reason: 'only gate files changed; a gate is proven red by scratch violation', warn: false };
   }
   const type = commitType(title);
-  if (type && SKIP_TYPES.includes(type)) {
+  if (type && SKIP_TYPES.includes(type) && !unexcused?.length) {
     return { reason: `title type "${type}" carries no behavior change`, warn: true };
   }
   if (!title && unexcused?.length === 0) {
@@ -265,7 +268,7 @@ export function proveRed({ base, head, repo, title, runTests = runVitest, log = 
   const files = lines(git(['diff', '--name-only', range], repo));
   const deleted = new Set(lines(git(['diff', '--name-only', '--diff-filter=D', range], repo)));
   const split = classify(files, deleted);
-  const unexcused = title ? null : unexcusedCommits(range, repo);
+  const unexcused = unexcusedCommits(range, repo);
   const skip = skipReason(title, split, unexcused);
   if (skip) {
     const message = `proven-red: skipped, ${skip.reason}.`;

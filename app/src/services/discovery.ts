@@ -49,6 +49,8 @@ export interface DiscoveryResult {
      * a caller that holds this can install it instead of logging in again.
      */
     loginResponse?: LoginResponse;
+    /** True when no scheme was typed, https did not answer, and http did. */
+    httpFallback?: true;
 }
 
 /** The streaming URL wasn't confirmed by a frame: it failed, or it's the fallback and there was no monitor to ask. */
@@ -80,11 +82,14 @@ export interface DiscoveryOptions {
 export class DiscoveryError extends Error {
     /** STOPPED: a caller's onApiFound ended discovery; the message is for the user. */
     public code: 'PORTAL_UNREACHABLE' | 'API_NOT_FOUND' | 'CANCELLED' | 'STOPPED' | 'UNKNOWN';
+    /** API_NOT_FOUND: the base URLs tried, shown to the user. */
+    public urls?: string[];
 
-    constructor(message: string, code: DiscoveryError['code']) {
+    constructor(message: string, code: DiscoveryError['code'], urls?: string[]) {
         super(message);
         this.name = 'DiscoveryError';
         this.code = code;
+        this.urls = urls;
     }
 }
 
@@ -363,6 +368,7 @@ export async function discoverZoneminder(inputUrl: string, options: DiscoveryOpt
                         cgiUrlSource,
                         ...(fetched.monitorId ? { cgiUrlVerified: answering !== null } : {}),
                         ...(fetched.loginResponse ? { loginResponse: fetched.loginResponse } : {}),
+                        ...(baseCandidates.length > 1 && baseUrl.startsWith('http://') ? { httpFallback: true as const } : {}),
                     };
                 }
             } catch (error) {
@@ -380,7 +386,8 @@ export async function discoverZoneminder(inputUrl: string, options: DiscoveryOpt
     // No API found at any candidate
     throw new DiscoveryError(
         `Could not find ZoneMinder API. Tried /zm/api and /api at ${baseCandidates.join(', ')}`,
-        'API_NOT_FOUND'
+        'API_NOT_FOUND',
+        baseCandidates
     );
 }
 

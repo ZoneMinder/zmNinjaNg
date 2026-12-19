@@ -1,7 +1,7 @@
 ### General Note
 These binaries are provided for convenience. You are much better off building from source. If they don't work
 for your environment (especially linux, which is well known for breaking glibc and other deps changing), build from source.
-See [README](README.md)
+See the [README](https://github.com/ZoneMinder/zmNinjaNg/blob/main/README.md)
 
 ### macOS
 - The macOS build is signed using ZoneMinder certs. You may need to allow running external apps if prompted
@@ -17,8 +17,8 @@ See [README](README.md)
 - **RPM Package**: Install with `sudo rpm -i zmNinjaNg-*.rpm`
 
 ### Android
-- **Debug APK (signed)**: Enable "Install from Unknown Sources" in device settings
-- **AAB Bundle**: For Google Play Store (requires signing)
+- **Signed APK**: Enable "Install from Unknown Sources" in device settings
+- **AAB Bundle**: Signed bundle for the Google Play Store
 
 ## Important Notes
 

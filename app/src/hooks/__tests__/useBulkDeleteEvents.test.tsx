@@ -84,6 +84,19 @@ describe('useBulkDeleteEvents - single mode', () => {
     expect(toast.error).toHaveBeenCalledWith('events.delete_partial:1:1');
   });
 
+  it('[A19] counts an event already gone (404) as deleted and refreshes the list', async () => {
+    asMock(deleteEvent).mockRejectedValue(createHttpError(404, 'Not Found', null, {}));
+    const spy = vi.spyOn(qc, 'invalidateQueries');
+    const { result } = renderHook(() => useBulkDeleteEvents(), { wrapper });
+
+    let deleted: string[] = [];
+    await act(async () => { deleted = await result.current.deleteEvents(['7']); });
+
+    expect(deleted).toEqual(['7']);
+    expect(spy.mock.calls.some((c) => JSON.stringify(c[0]).includes('"events"'))).toBe(true);
+    expect(toast.success).toHaveBeenCalledWith('events.delete_selected_success:1');
+  });
+
   it('does nothing for an empty list', async () => {
     const { result } = renderHook(() => useBulkDeleteEvents(), { wrapper });
     await act(async () => { await result.current.deleteEvents([]); });

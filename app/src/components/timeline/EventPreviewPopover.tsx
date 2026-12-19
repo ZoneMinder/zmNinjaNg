@@ -21,6 +21,7 @@ import { resolveMinStreamingPort } from '../../lib/monitor/multiport';
 import { parseDetectedObjects } from '../../lib/event/event-detection';
 import { useCurrentProfile, useProfileById } from '../../hooks/useCurrentProfile';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
+import { formatCompactDuration } from '../../lib/format-date-time';
 import { useFreshAccessToken } from '../../hooks/useFreshAccessToken';
 import { asProfileId, type MonitorsResponse } from '../../api/types';
 import { HoverPreview } from '../ui/hover-preview';
@@ -46,13 +47,6 @@ interface EventPreviewPopoverProps {
   position: { x: number; y: number };
   onOpenEvent: (eventId: string) => void;
   onClose: () => void;
-}
-
-function formatDuration(seconds: number): string {
-  if (seconds < 60) return `${Math.round(seconds)}s`;
-  const mins = Math.floor(seconds / 60);
-  const secs = Math.round(seconds % 60);
-  return `${mins}m ${secs}s`;
 }
 
 export const EventPreviewPopover = memo(function EventPreviewPopover({
@@ -144,7 +138,7 @@ export const EventPreviewPopover = memo(function EventPreviewPopover({
   const parsed = parseISO(event.startDateTime.replace(' ', 'T'));
   const dateLabel = fmtDate(parsed);
   const timeLabel = fmtTime(parsed);
-  const duration = formatDuration(parseFloat(event.duration) || 0);
+  const duration = formatCompactDuration(Number(event.duration));
   const detectedObjects = parseDetectedObjects(event.notes);
   const tags = event.tags ?? [];
 

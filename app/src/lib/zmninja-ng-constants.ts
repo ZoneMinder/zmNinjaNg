@@ -22,6 +22,11 @@ export const API_REQUEST = {
   // can hang (e.g. when the HTTP connection pool is saturated) so the UI can
   // error and retry instead of stalling forever.
   defaultTimeoutSeconds: 15,
+  // After the server refuses a profile's stored password (401 on login), the
+  // automatic re-login waits this long before trying it again. Every polled
+  // request asks for a re-login, so without it a wrong password reached the
+  // server about three times a second. A changed password is tried at once.
+  refusedLoginRetryMs: 5 * 60 * 1000,
   // Bounds for the user-facing setting (seconds).
   minTimeoutSeconds: 0,
   maxTimeoutSeconds: 120,
@@ -55,6 +60,22 @@ export const MAX_QUERY_RETRIES = 1;
  */
 export const DEFAULT_QUERY_STALE_TIME_MS = 15000;
 
+/** Stale time for lists that rarely change: monitor groups and the tag list. */
+export const RARELY_CHANGING_QUERY_STALE_TIME_MS = 5 * 60 * 1000;
+
+/** Stale time for the tags on events, which change when a tag is assigned. */
+export const EVENT_TAGS_STALE_TIME_MS = 2 * 60 * 1000;
+
+/** Timing of the monitor alarm switch (useAlarmControl). */
+export const ALARM_CONTROL = {
+  // How long the switch shows the requested state while the server's alarm
+  // status has not caught up yet (ms)
+  pendingClearMs: 6000,
+  // Delay before the second alarm status read after a change, for servers
+  // that report the new state a moment late (ms)
+  recheckDelayMs: 1500,
+} as const;
+
 /**
  * Stream path probe (refs #603): one `mode=single` frame from nph-zms per
  * distinct stream URL, to tell a wrong CGI path or a refused token apart from
@@ -68,6 +89,9 @@ export const ZMS_PROBE = {
   /** How long setup's "stream path is a guess" toast stays up; it carries a URL to read. */
   guessedToastMs: 15_000,
 } as const;
+
+/** How long the "this profile uses http" toast stays up after setup or an edit. */
+export const HTTP_FALLBACK_TOAST_MS = 15_000;
 
 /**
  * How far back the Server page asks for `Server_Stats` rows. zmstats writes one
@@ -352,8 +376,23 @@ export const NOTIFICATIONS_SERVICE = {
   // Delay before attempting reconnection (ms)
   reconnectDelay: 5000,
 
+  // How long getServerVersion waits for the server's version reply (ms)
+  versionRequestTimeoutMs: 5000,
+
+  // How long the server has to answer the auth message before the socket is
+  // dropped and a reconnect is tried (ms)
+  authTimeoutMs: 20000,
+
+  // Delay before asking Firebase for the FCM token again after the first
+  // request returned none (ms)
+  fcmTokenRetryDelayMs: 5000,
+
   // Width (px) requested for event snapshot images in notifications
   snapshotImageWidth: 600,
+
+  // How long a profile delete or a mode switch waits for the server to drop
+  // this device's push token before carrying on without it (ms)
+  deregisterTimeoutMs: 8000,
 
   // Minimum gap between event-poller reloads of the monitor name map, after an
   // event names a monitor the map does not know. The startup load can lose a

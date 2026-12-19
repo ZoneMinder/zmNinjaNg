@@ -34,6 +34,7 @@ import { useAssistantPanelStore } from '../stores/assistantPanel';
 import type { ProfileId } from '../api/types';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
 import { cn } from '../lib/utils';
+import { monitorPath } from '../lib/navigation';
 
 const GROUP_LABEL_KEY: Record<CommandItem['kind'], string> = {
   page: 'command_palette.group_pages',
@@ -142,8 +143,7 @@ export function CommandPalette() {
     } else if (item.kind === 'monitor') {
       // The bare route lands with a null session in All mode; the /all/ deep
       // route carries the owning profile (refs #337).
-      const path = item.profileId ? `/all/monitors/${item.profileId}/${item.monitorId}` : `/monitors/${item.monitorId}`;
-      navigate(path, { state: { from: location.pathname } });
+      navigate(monitorPath(item.monitorId, item.profileId), { state: { from: location.pathname } });
     } else {
       setSelectedGroup(item.groupId);
       navigate('/montage');

@@ -6,7 +6,7 @@
  * server's monitor of the same id.
  */
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { EventsFilterPopover } from '../EventsFilterPopover';
 import type { MonitorData } from '../../../api/types';
@@ -112,6 +112,30 @@ describe('EventsFilterPopover linked events row (refs #493)', () => {
     await user.click(screen.getByTestId('events-linked-only'));
 
     expect(onLinkedFilterChange).not.toHaveBeenCalled();
+  });
+});
+
+// The selected tag rows differed from the others by colour alone, so a screen
+// reader could not tell which tags filter the list (refs #643 P3-2).
+describe('EventsFilterPopover tag rows', () => {
+  it('[A36] announce the selected tag as pressed, with a named remove icon', () => {
+    render(
+      <EventsFilterPopover
+        {...baseProps()}
+        tagsSupported
+        availableTags={[{ Id: '1', Name: 'Car' }, { Id: '2', Name: 'Dog' }] as never}
+        selectedTagIds={['1']}
+        onTagSelectionChange={vi.fn()}
+      />
+    );
+
+    const pressed = screen.getAllByRole('button', { pressed: true });
+    const pressedTags = pressed.map((b) => b.getAttribute('data-testid')).filter((id) => id?.startsWith('tag-option'));
+    expect(pressedTags).toEqual(['tag-option-1']);
+    expect(screen.getByTestId('tag-option-2')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('tag-option-all')).toHaveAttribute('aria-pressed', 'false');
+    const removeIcon = within(screen.getByTestId('tag-option-1')).getByRole('img');
+    expect(removeIcon.getAttribute('aria-label')).toBe('common.remove');
   });
 });
 

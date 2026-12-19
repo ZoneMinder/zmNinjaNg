@@ -69,7 +69,7 @@ export function EventsPlaybackSection({
               desc={t('settings.events_per_page_desc')}
             />
             <div className="flex flex-wrap items-center gap-3">
-              <Input
+              <Input aria-label={t('settings.events_per_page')}
                 id="event-limit"
                 type="number"
                 min="10"
@@ -98,7 +98,7 @@ export function EventsPlaybackSection({
           <div className="px-4 py-3 space-y-2">
             <RowLabel label={t('settings.auto_refresh')} desc={t('settings.auto_refresh_desc')} />
             <div className="flex flex-wrap items-center gap-3">
-              <Input
+              <Input aria-label={t('settings.auto_refresh')}
                 id="auto-refresh"
                 type="number"
                 min="0"
@@ -160,7 +160,7 @@ export function EventsPlaybackSection({
               desc={t('settings.monitor_recent_events_count_desc')}
             />
             <div className="flex flex-wrap items-center gap-3">
-              <Input
+              <Input aria-label={t('settings.monitor_recent_events_count')}
                 id="monitor-recent-events-count"
                 type="number"
                 min={MONITOR_DETAIL_RECENT_EVENTS.minCount}

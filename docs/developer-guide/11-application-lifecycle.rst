@@ -197,7 +197,8 @@ replace one before it lapses, without the user noticing.
   ``ZM_INTEGRATION.tokenCheckInterval`` (60 seconds), and again whenever the
   document becomes visible. If the access token expires within
   ``ZM_INTEGRATION.accessTokenLeewayMs`` (30 minutes), or has already expired,
-  it calls ``getFreshAccessToken()``.
+  it calls ``getFreshAccessToken(profileId)``; with a group selected it does
+  this for every profile in scope.
 - **Why the visibility check**: on mobile and in throttled browser tabs the
   interval timer stops firing while backgrounded, so a token can lapse with no
   check having run.

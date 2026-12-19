@@ -27,7 +27,7 @@ import { buildThumbnailChain } from '../lib/event/thumbnail-chain';
 import { playNotificationSound } from '../lib/event/notification-sound';
 import { EventThumbnail } from './events/EventThumbnail';
 import { log, LogLevel } from '../lib/logger';
-import { navigationService } from '../lib/navigation';
+import { navigationService, eventPath } from '../lib/navigation';
 import { useTranslation } from 'react-i18next';
 import {
   onProfileSwitchRequest,
@@ -246,7 +246,7 @@ export function NotificationHandler() {
           <div className="flex-1 min-w-0">
             <div className="font-semibold text-sm">{latestEvent.MonitorName}</div>
             {currentProfile && (
-              <div className="text-xs text-muted-foreground/70">{currentProfile.name}</div>
+              <div className="text-xs text-muted-foreground">{currentProfile.name}</div>
             )}
             {(() => {
               const CauseIcon = getEventCauseIcon(latestEvent.Cause);
@@ -271,7 +271,7 @@ export function NotificationHandler() {
                 label: t('common.view'),
                 onClick: () => {
                   // Navigate to event detail
-                  navigate(`/events/${latestEvent.EventId}`);
+                  navigate(eventPath(latestEvent.EventId));
                 },
               }
             : undefined,

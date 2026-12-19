@@ -25,11 +25,12 @@ import { setProfileSettingsGate } from '../lib/profile/profile-settings';
 import { getSession, dropSession, dropAllSessions, registerSessionsGate } from '../services/sessions';
 import { stopEventPoller } from '../services/eventPoller';
 import { registerServerResolverGate } from '../lib/zm/server-resolver';
-import { STORAGE_KEYS } from '../lib/zmninja-ng-constants';
+import { API_REQUEST, STORAGE_KEYS } from '../lib/zmninja-ng-constants';
 import { useAuthStore, getAuthSlice, registerAuthClientResolver } from './auth';
 import { useSettingsStore } from './settings';
 import { useDashboardStore } from './dashboard';
 import { useMonitorSeenStore } from './monitorSeen';
+import { useEventFavoritesStore } from './eventFavorites';
 import { useDeleteSelectionStore } from './deleteSelection';
 import { performBootstrap } from '../services/profile-bootstrap';
 import { handleProfileRehydration } from '../services/profile-initialization';
@@ -42,13 +43,48 @@ import { handleProfileRehydration } from '../services/profile-initialization';
  * (services/discovery.ts). Refs #337.
  */
 export class ProfileGuardError extends Error {
-  public code: 'CANNOT_DISABLE_CURRENT';
+  public code: 'CANNOT_DISABLE_CURRENT' | 'NAME_TAKEN';
 
-  constructor(message: string, code: 'CANNOT_DISABLE_CURRENT') {
+  constructor(message: string, code: ProfileGuardError['code']) {
     super(message);
     this.name = 'ProfileGuardError';
     this.code = code;
   }
+}
+
+/**
+ * Drop every per-profile bucket a deleted profile owns: its settings,
+ * dashboard, favorites, and notification settings and history. Nothing can
+ * reach them once the profile is gone. The notification store is passed in
+ * because it imports this store and is loaded dynamically.
+ */
+function clearProfileBuckets(id: string, clearNotifications: (id: string) => void): void {
+  useSettingsStore.getState().removeProfileSettings(id);
+  useDashboardStore.getState().clearProfile(id);
+  useEventFavoritesStore.getState().clearFavorites(id);
+  clearNotifications(id);
+}
+
+/**
+ * Deregister each profile that has notifications on from its server's push
+ * list, so a deleted server stops pushing alerts the app would file under
+ * another profile. Never throws: deregisterProfile times out on an
+ * unreachable server, and a failure must not block the delete.
+ */
+async function deregisterPush(ids: string[]): Promise<void> {
+  const { useNotificationStore } = await import('./notifications');
+  const enabled = ids.filter((id) => useNotificationStore.getState().getProfileSettings(id).enabled);
+  if (enabled.length === 0) return;
+  const { getPushService } = await import('../services/pushNotifications');
+  await Promise.all(
+    enabled.map((id) =>
+      getPushService()
+        .deregisterProfile(id)
+        .catch((error) =>
+          log.profileService('Push deregistration failed; deleting anyway', LogLevel.WARN, { profileId: id, error })
+        )
+    )
+  );
 }
 
 interface ProfileState {
@@ -122,7 +158,7 @@ function validateVirtualProfileWrite(
       throw new Error('A virtual profile name cannot be empty');
     }
     if (!isProfileNameAvailable(patch.name, namedProfiles(state), excludeId)) {
-      throw new Error(`Profile "${patch.name}" already exists`);
+      throw new ProfileGuardError(`Profile "${patch.name}" already exists`, 'NAME_TAKEN');
     }
   }
 
@@ -174,7 +210,7 @@ export const useProfileStore = create<ProfileState>()(
         addProfile: async (profileData, id) => {
           // Check for duplicate names, across both namespaces (refs #337)
           if (!isProfileNameAvailable(profileData.name, namedProfiles(get()))) {
-            throw new Error(`Profile "${profileData.name}" already exists`);
+            throw new ProfileGuardError(`Profile "${profileData.name}" already exists`, 'NAME_TAKEN');
           }
 
           // Boundary: this is where a profile id is minted, unless the caller
@@ -236,7 +272,7 @@ export const useProfileStore = create<ProfileState>()(
 
           // Check for duplicate names if name is being updated
           if (updates.name && !isProfileNameAvailable(updates.name, namedProfiles(get()), id)) {
-            throw new Error(`Profile "${updates.name}" already exists`);
+            throw new ProfileGuardError(`Profile "${updates.name}" already exists`, 'NAME_TAKEN');
           }
 
           // Store password in secure storage if provided
@@ -284,6 +320,12 @@ export const useProfileStore = create<ProfileState>()(
          * If the current profile is deleted, switches to another available profile or null.
          */
         deleteProfile: async (id) => {
+          // Tell its server to stop pushing to this device first: the
+          // temporary ES connection needs the password and direct mode needs
+          // the session, and both go below. Reads the notification settings
+          // before clearProfileBuckets drops them.
+          await deregisterPush([id]);
+
           // Remove password from secure storage
           await ProfileService.deletePassword(id);
 
@@ -318,6 +360,7 @@ export const useProfileStore = create<ProfileState>()(
           const { useNotificationStore } = await import('./notifications');
           useNotificationStore.getState().disconnect(id);
           stopEventPoller(id);
+          clearProfileBuckets(id, useNotificationStore.getState().clearProfile);
 
           // Evict its query cache entries. Profile-scoped keys are the sole
           // cross-profile isolation now that switchProfile no longer clears
@@ -329,9 +372,9 @@ export const useProfileStore = create<ProfileState>()(
             const profiles = state.profiles.filter((p) => p.id !== id);
             const currentProfileId =
               state.currentProfileId === id
-                ? profiles.length > 0
-                  ? profiles[0].id
-                  : null
+                ? // A disabled profile can't be switched to; picking it here
+                  // would log in to a server the user turned off.
+                  profiles.find((p) => !p.disabled)?.id ?? null
                 : state.currentProfileId;
 
             // Prune the deleted id out of every group that named it. A group
@@ -360,6 +403,7 @@ export const useProfileStore = create<ProfileState>()(
          */
         deleteAllProfiles: async () => {
           const { profiles } = get();
+          await deregisterPush(profiles.map((p) => p.id));
 
           // Remove all passwords from secure storage, and each profile's
           // per-monitor seen-watermarks (refs #239)
@@ -383,6 +427,9 @@ export const useProfileStore = create<ProfileState>()(
           // poller, through the store (refs #337 I5).
           const { useNotificationStore } = await import('./notifications');
           useNotificationStore.getState().disconnectAll();
+          for (const profile of profiles) {
+            clearProfileBuckets(profile.id, useNotificationStore.getState().clearProfile);
+          }
 
           // No profile is left to ask for self-signed trust.
           const { applyTrustedCertificates } = await import('../lib/security/ssl-trust');
@@ -787,6 +834,10 @@ registerSessionsGate({
   getProfile: (id) => useProfileStore.getState().profiles.find((p) => p.id === id),
   getCurrentProfileId: () => useProfileStore.getState().currentProfileId,
   reLoginFor: (id) => {
+    // When the server last refused this profile's stored password (see
+    // API_REQUEST.refusedLoginRetryMs). Changing the credentials drops the
+    // session, and the rebuilt one gets a fresh closure.
+    let refusedAt: number | undefined;
     const doReLogin = async (): Promise<boolean> => {
       const profile = useProfileStore.getState().profiles.find((p) => p.id === id);
       if (!profile) {
@@ -797,6 +848,11 @@ registerSessionsGate({
       // No credentials means no auth required (public server) - not a failure.
       if (!profile.username || !profile.password) return true;
 
+      if (refusedAt !== undefined && Date.now() - refusedAt < API_REQUEST.refusedLoginRetryMs) {
+        log.profileService('reLoginFor: password was refused recently; not retrying yet', LogLevel.DEBUG, { profileId: id });
+        return false;
+      }
+
       const password = await useProfileStore.getState().getDecryptedPassword(id);
       if (!password) {
         log.profileService('reLoginFor: no stored credentials', LogLevel.WARN, { profileId: id });
@@ -805,13 +861,16 @@ registerSessionsGate({
 
       try {
         await useAuthStore.getState().login(id, profile.username, password);
+        refusedAt = undefined;
         return true;
       } catch (e) {
         log.profileService('reLoginFor failed', LogLevel.ERROR, { profileId: id, error: e });
+        const status = (e as { status?: number })?.status;
+        if (status === 401) refusedAt = Date.now();
         // No status means the login never reached the server (network down at
         // launch). Rethrow so the caller surfaces "cannot reach host" and keeps
         // retrying; `false` becomes a 401 "Authentication required" instead.
-        if ((e as { status?: number })?.status === undefined) throw e;
+        if (status === undefined) throw e;
         return false;
       }
     };
@@ -835,18 +894,3 @@ registerServerResolverGate({
 // cycling (services/sessions -> api/store-gates -> stores/auth). This module
 // already imports both, so it wires them together. Refs #337.
 registerAuthClientResolver((profileId) => getSession(profileId).client);
-
-// Subscribe to auth store to update refresh token in profile
-useAuthStore.subscribe((state) => {
-  const { currentProfileId, updateProfile, profiles } = useProfileStore.getState();
-  if (!currentProfileId) return;
-
-  const refreshToken = state.slices[currentProfileId]?.refreshToken;
-  if (currentProfileId && refreshToken) {
-    const profile = profiles.find(p => p.id === currentProfileId);
-    if (profile && profile.refreshToken !== refreshToken) {
-      log.profileService('Updating profile with new refresh token', LogLevel.INFO, { profileId: currentProfileId });
-      updateProfile(currentProfileId, { refreshToken });
-    }
-  }
-});

@@ -151,7 +151,7 @@ export function VirtualProfileDialog({ group, onClose }: VirtualProfileDialogPro
           </div>
 
           {error && (
-            <p className="text-sm text-destructive" data-testid="virtual-profile-error">
+            <p role="alert" className="text-sm text-destructive" data-testid="virtual-profile-error">
               {error}
             </p>
           )}

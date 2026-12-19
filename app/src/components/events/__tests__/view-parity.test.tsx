@@ -109,13 +109,13 @@ const sharedEvent = {
   Scheme: null,
 } as unknown as ZmEvent;
 
-function renderCard(): ReturnType<typeof render> {
+function renderCard(event: ZmEvent = sharedEvent): ReturnType<typeof render> {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(queryKeys.accountPermissions(asProfileId('current')), UNRESTRICTED_PERMISSIONS);
   return render(
     <QueryClientProvider client={client}>
       <EventCard
-        event={sharedEvent}
+        event={event}
         monitorName="Front Door"
         thumbnailUrls={['https://example.test/thumb.jpg']}
         thumbnailWidth={160}
@@ -125,13 +125,13 @@ function renderCard(): ReturnType<typeof render> {
   );
 }
 
-function renderTile(): ReturnType<typeof render> {
+function renderTile(event: ZmEvent = sharedEvent): ReturnType<typeof render> {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(queryKeys.accountPermissions(asProfileId('current')), UNRESTRICTED_PERMISSIONS);
   return render(
     <QueryClientProvider client={client}>
       <EventMontageView
-        events={[{ Event: sharedEvent } as ScopedEventItem]}
+        events={[{ Event: event } as ScopedEventItem]}
         monitors={[]}
         gridCols={3}
         showThumbnailLabels
@@ -180,6 +180,17 @@ describe('grid/list view parity (refs #494)', () => {
     expect(screen.getByTestId('event-frames')).toHaveTextContent('42');
     expect(screen.getByTestId('event-alarm-frames')).toHaveTextContent('7');
     expect(screen.getByTestId('event-score')).toHaveTextContent('3/9');
+    unmount(tile);
+  });
+
+  it('[A32] writes a 5400-second event as 1.5hr in both views', () => {
+    const long = { ...sharedEvent, Length: '5400' } as ZmEvent;
+    const card = renderCard(long);
+    expect(screen.getByTestId('event-duration')).toHaveTextContent('1.5hr');
+    unmount(card);
+
+    const tile = renderTile(long);
+    expect(screen.getByTestId('event-montage-duration')).toHaveTextContent('1.5hr');
     unmount(tile);
   });
 
@@ -328,4 +339,51 @@ describe('grid/list view parity (refs #494)', () => {
     expect(decodeURIComponent(screen.getByTestId('event-thumbnail').getAttribute('data-url') ?? '')).toContain('fid=snapshot');
     unmount(grid);
   });
+
+  it('[A22] opens the event on its own server with the same filter from both views while a group is selected', () => {
+    seedProfiles([makeProfile('home'), makeProfile('shed')], { current: 'home' });
+    const home = asProfileId('home');
+    const group = useProfileStore.getState().addVirtualProfile('Both', [home, asProfileId('shed')]);
+    useProfileStore.setState({ currentProfileId: group });
+    const eventFilters = { monitorId: 'home:1,shed:2' };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+    const list = render(
+      <QueryClientProvider client={client}>
+        <EventCard
+          event={sharedEvent}
+          monitorName="Front Door"
+          profileId={home}
+          thumbnailUrls={['https://example.test/thumb.jpg']}
+          thumbnailWidth={160}
+          thumbnailHeight={120}
+          eventFilters={eventFilters}
+        />
+      </QueryClientProvider>
+    );
+    fireEvent.click(screen.getByTestId('event-card'));
+    unmount(list);
+
+    const grid = render(
+      <QueryClientProvider client={client}>
+        <EventMontageView
+          events={[{ Event: sharedEvent, profileId: home } as ScopedEventItem]}
+          monitors={[]}
+          gridCols={3}
+          showThumbnailLabels
+          portalUrl="https://zm.example.test"
+          batchSize={20}
+          onLoadMore={vi.fn()}
+          eventFilters={eventFilters}
+        />
+      </QueryClientProvider>
+    );
+    fireEvent.click(screen.getByTestId('event-montage-tile'));
+    unmount(grid);
+
+    expect(navigate).toHaveBeenCalledTimes(2);
+    expect(navigate.mock.calls[0][0]).toBe('/all/events/home/701');
+    expect(navigate.mock.calls[1]).toEqual(navigate.mock.calls[0]);
+  });
 });
+

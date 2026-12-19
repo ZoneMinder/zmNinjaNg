@@ -124,7 +124,7 @@ vi.mock('../../components/montage', async (importOriginal) => {
     }: {
       onApplyGridLayout: (cols: number) => void;
       onSaveLayout: (name: string) => void;
-      onLoadLayout: (saved: { name: string; layout: unknown[]; displayCols: number }) => void;
+      onLoadLayout: (saved: { name: string; layout: unknown[]; displayCols: number; sizedAt?: { width: number; headerPx: number } }) => void;
       onDeleteLayout: (index: number) => void;
       onApplyTemplate: (config: { cols: number }, name: string) => void;
       templateLock: string;
@@ -135,7 +135,7 @@ vi.mock('../../components/montage', async (importOriginal) => {
         <button data-testid="grid-save-stub" onClick={() => onSaveLayout('Wall')} />
         <button
           data-testid="grid-load-stub"
-          onClick={() => onLoadLayout({ name: 'Wall', layout: [], displayCols: 3 })}
+          onClick={() => onLoadLayout({ name: 'Wall', layout: [], displayCols: 3, sizedAt: { width: 640, headerPx: 28 } })}
         />
         <button data-testid="grid-delete-stub" onClick={() => onDeleteLayout(0)} />
         <button data-testid="grid-template-stub" onClick={() => onApplyTemplate(TEMPLATES.t1, 'Template 4')} />
@@ -329,39 +329,43 @@ const monitor = (id: string, name: string, sequence?: string) => ({
   Monitor_Status: { Status: 'Connected', CaptureFPS: '10.00' },
 });
 
-describe('Montage Page', () => {
-  beforeEach(() => {
-    hiddenMonitorIds = [];
-    templateFields = {};
-    pausedRenders.length = 0;
-    updateMontageGroupLayoutMock.mockClear();
-    useScopedMonitorsMock.mockReset();
-    useMontageGridMock.mockReset();
-    applyTemplateMock.mockReset();
-    handleLoadSavedLayoutMock.mockReset();
-    swapTilesMock.mockReset();
-    navigateMock.mockReset();
-    useGroupFilterMock.mockReset();
-    useGroupFilterMock.mockReturnValue({ isFilterActive: false, filteredMonitorIds: [], isFilterReady: true });
-    useMontageGridMock.mockReturnValue({
-      layout: [],
-      gridCols: 2,
-      currentWidthRef: { current: 800 },
-      handleApplyGridLayout: vi.fn(),
-      handleLoadSavedLayout: handleLoadSavedLayoutMock,
-      layoutSize: () => ({ width: 800, headerPx: 32 }),
-      applyTemplate: applyTemplateMock,
-      handleLayoutChange: vi.fn(),
-      handleDragStop: vi.fn(),
-      handleFillWidth: vi.fn(),
-      handleResizeStop: vi.fn(),
-      handleWidthChange: vi.fn(),
-      togglePinMonitor: vi.fn(),
-      isMonitorPinned: () => false,
-      swapTiles: swapTilesMock,
-      gridWidth: 1200,
-    });
+/** Default mock state for every Montage test; each top-level describe calls it. */
+function resetMontageMocks() {
+  localStorage.clear(); // folded server sections persist there
+  hiddenMonitorIds = [];
+  templateFields = {};
+  pausedRenders.length = 0;
+  updateMontageGroupLayoutMock.mockClear();
+  useScopedMonitorsMock.mockReset();
+  useMontageGridMock.mockReset();
+  applyTemplateMock.mockReset();
+  handleLoadSavedLayoutMock.mockReset();
+  swapTilesMock.mockReset();
+  navigateMock.mockReset();
+  useGroupFilterMock.mockReset();
+  useGroupFilterMock.mockReturnValue({ isFilterActive: false, filteredMonitorIds: [], isFilterReady: true });
+  useMontageGridMock.mockReturnValue({
+    layout: [],
+    gridCols: 2,
+    currentWidthRef: { current: 800 },
+    handleApplyGridLayout: vi.fn(),
+    handleLoadSavedLayout: handleLoadSavedLayoutMock,
+    layoutSize: () => ({ width: 800, headerPx: 32 }),
+    applyTemplate: applyTemplateMock,
+    handleLayoutChange: vi.fn(),
+    handleDragStop: vi.fn(),
+    handleFillWidth: vi.fn(),
+    handleResizeStop: vi.fn(),
+    handleWidthChange: vi.fn(),
+    togglePinMonitor: vi.fn(),
+    isMonitorPinned: () => false,
+    swapTiles: swapTilesMock,
+    gridWidth: 1200,
   });
+}
+
+describe('Montage Page', () => {
+  beforeEach(resetMontageMocks);
 
   afterEach(() => {
     resetProfileFixture();
@@ -453,7 +457,7 @@ describe('Montage Page', () => {
     expect(screen.getByTestId('montage-tile-tuning')).toHaveAttribute('data-hover-preview', 'true');
   });
 
-  it('drops the hover preview while the layout is being edited', () => {
+  it('[A27] keeps the hover preview setting on the tiles while the layout is being edited', () => {
     singleProfile({ hoverPreview: { ...DEFAULT_SETTINGS.hoverPreview, montage: true } });
     useScopedMonitorsMock.mockReturnValue({
       monitors: [{ profileId: 'profile-1', profileName: 'Home', item: monitor('1', 'Front Door') }],
@@ -465,7 +469,8 @@ describe('Montage Page', () => {
     render(<Montage />);
     fireEvent.click(screen.getByTestId('montage-edit-toggle'));
 
-    expect(screen.getByTestId('montage-tile-tuning')).toHaveAttribute('data-hover-preview', 'false');
+    // The tile disables the preview itself, so its player stays mounted.
+    expect(screen.getByTestId('montage-tile-tuning')).toHaveAttribute('data-hover-preview', 'true');
   });
 
   // refs #631: in edit mode each tile has a swap button whose menu lists the
@@ -501,6 +506,14 @@ describe('Montage Page', () => {
       fireEvent.click(screen.getByTestId('montage-swap-option-3'));
       expect(swapTilesMock).toHaveBeenCalledWith('1', '3');
       expect(navigateMock).not.toHaveBeenCalled();
+    });
+
+    // Every swap button was named "Swap with…", so a row of them could not be
+    // told apart (refs #643 P8-8).
+    it('[A42] names each swap button by its own monitor', () => {
+      renderEditing();
+      expect(screen.getByRole('button', { name: 'montage.swap_with-Front Door' }))
+        .toBe(screen.getByTestId('montage-swap-1'));
     });
 
     it('leaves pinned tiles out of the menu and gives them no button', () => {
@@ -683,6 +696,14 @@ describe('Montage Page', () => {
         templateSlots: undefined,
         templateExtras: undefined,
       });
+    });
+
+    // The size the heights were made for goes to the load, or a saved
+    // template reloads with the wrong heights.
+    it('[A67] loads a saved layout with the size it was saved at', () => {
+      renderAllMode();
+      fireEvent.click(screen.getByTestId('grid-load-stub'));
+      expect(handleLoadSavedLayoutMock).toHaveBeenCalledWith([], 3, { width: 640, headerPx: 28 });
     });
 
     it('persists a saved-layout deletion', () => {
@@ -2007,10 +2028,7 @@ describe('Montage Page skip-offline filter (refs #527)', () => {
     Monitor_Status: { Status: null, CaptureFPS: null },
   });
 
-  beforeEach(() => {
-    hiddenMonitorIds = [];
-    useScopedMonitorsMock.mockReset();
-  });
+  beforeEach(resetMontageMocks);
 
   afterEach(() => {
     resetProfileFixture();

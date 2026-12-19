@@ -106,7 +106,7 @@ Where the instruction files live
      GP === GATE
      CL === GATE
      PR["every PR"] === CI["ci.yml<br/>tests, lints, build,<br/>proven-red"]
-     PR === PG["pr-gates.yml<br/>acceptance lines, docs,<br/>dependencies, tamper"]
+     PR === PG["pr-gates.yml, tamper.yml<br/>acceptance lines, docs,<br/>dependencies, tamper"]
      GATE --> CI
      FAIL["breakage or review finding"] -- "fix PR proposes rule + gate<br/>(self-improvement protocol)" --> AG
      FAIL -- "durable fact (M5)" --> PP
@@ -150,10 +150,10 @@ instruction files and the developer guide:
 - AGENTS.md contains no project names.
 - AGENTS.md, AGENTS.project.md, and CLAUDE.md together stay under a word
   limit.
-- Every commit hash cited in ``domain-context.md`` exists in the history.
-- ``domain-context.md``, ``llm-models.md``, ``glossary.md``,
-  ``out-of-scope.md``, and ``claude-workflows.md`` contain no email addresses
-  or IP addresses.
+- Every commit hash cited in a playbook under ``agents/`` exists in the
+  history. A hash is any hex token of 7 to 40 characters that holds both a
+  letter and a digit.
+- No playbook under ``agents/`` contains an email address or an IP address.
 - Every rule ID cited in the developer guide exists in AGENTS.md.
 - No heading in the developer guide or in a playbook starts with "The".
 - The developer guide cites no line numbers and no symbols that were removed
@@ -181,8 +181,11 @@ schema rules funnel values into them by design.
 CI runs the gates again on every pull request. Branch protection on ``main``
 blocks a merge until the required checks pass: unit tests, lint, build, the
 accessibility and React correctness lints, the native version guard (described
-under "Builds, releases, and CI workflows"), and proven red. An agent turns on
-GitHub auto-merge only after the maintainer approves the merge (rule P8).
+under "Builds, releases, and CI workflows"), proven red, the docs build, the
+flake check, the three ``pr-gates.yml`` jobs below (``dependencies``,
+``docs-moved`` and ``pr-acceptance``), and ``tamper`` from ``tamper.yml``. An
+agent turns on GitHub auto-merge only after the maintainer approves the merge
+(rule P8).
 GitHub then merges the pull request when those checks go green.
 
 CI also runs each unit test file the change touched five times, in shuffled
@@ -220,7 +223,10 @@ whatever the pull request title says. The title matters only when source
 changed and no unit test did. A title type that marks no behavior change
 (``docs``, ``chore``, ``ci``, ``refactor``, ``build``, ``style``, ``test``,
 ``revert``) then lets the change through, which is what a real refactor looks
-like. The job prints a warning when it does, because nothing checked the title.
+like, but only when every commit that changes source has one of those types
+in its own subject too. A ``chore:`` title over a ``feat:`` commit still fails.
+The job prints a warning when it lets a change through, because nothing
+checked the title.
 
 A direct push to ``main`` has no pull request title. Each commit in the push
 that changes source then needs one of those types in its own subject, or a
@@ -265,8 +271,9 @@ with ``sh scripts/<name>.sh <base> <head>``.
 ``pr-acceptance`` fails when the body has no ``## Acceptance`` section or the
 section is empty. Rule P1 says that section quotes the issue's acceptance
 lines, the lines that say what the finished change must do. Each line has an
-ID, such as ``[A1]``, and a test that the pull request adds or changes must
-have the ID in its text. A line that no test can check ends with ``no-test:``
+ID, such as ``[A1]``, and a line that the pull request adds to a test file
+must hold the ID. Every pull request numbers its lines from ``[A1]``, so an ID
+already in the file from an earlier pull request does not count. A line that no test can check ends with ``no-test:``
 and a reason. The same job fails a pull request whose title starts with
 ``feat`` when the body has no ``## Spec`` section. That section holds a link to
 the spec under ``docs/superpowers/specs/``, or one line saying why the feature
@@ -274,7 +281,10 @@ needs none (see "How a feature lands"). Pull requests that change only docs,
 come from a fork, or were opened by a bot skip this job.
 
 ``docs-moved`` fails a ``feat`` or ``fix`` that changes code and no
-documentation (rule P10). ``dependencies`` fails a change that adds a line to
+documentation (rule P10). Documentation here means the user guide, the
+developer guide, ``docs/building/``, or a README. A spec under
+``docs/superpowers/`` or a playbook under ``agents/`` does not count, so a
+change that only adds one of those still needs a reason. ``dependencies`` fails a change that adds a line to
 ``package.json`` or another dependency manifest (rule C1). Both pass when the
 author writes the reason in the body, under ``## Docs`` or
 ``## Dependencies``, or in a ``Docs:`` or ``Dependency:`` line of a commit
@@ -297,8 +307,14 @@ warnings. It accepts the label only from a login in the ``GT_APPROVERS``
 repository variable. ``.github/CODEOWNERS`` names the maintainer on the same
 paths, so GitHub requests their review.
 
-These jobs and the flake check are not required by branch protection, so a red
-one does not block a merge by itself.
+``tamper`` lives in its own workflow, ``tamper.yml``, on
+``pull_request_target``. GitHub reads that workflow from the base branch, and
+the job checks out the base and fetches the PR head only as data for
+``git diff``. A PR therefore cannot edit the copy of the gate that judges it.
+The trigger is safe only while no file from the head runs, which
+``scripts/__tests__/tamper-workflow.test.mjs`` checks.
+
+All four of these jobs are required checks, so a red one blocks the merge.
 
 Checks in an agent's session
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -703,6 +719,14 @@ locally, because no macOS runner builds it in CI. After the tag,
 (``scripts/upload-ios.sh``). Once the tag's workflow has built the Android
 bundle, it offers to upload that to Google Play (``scripts/upload-android.sh``).
 
+``ci.yml`` and ``build-all.yml`` set ``permissions: contents: read`` at the top,
+because they run every dependency's install scripts and the repository's
+default token can write. The release jobs run two third-party actions with
+write access, ``softprops/action-gh-release`` and ``ruby/setup-ruby``. Both are
+pinned to a commit SHA with the version in a comment, since a tag can be moved
+by its owner. Nothing bumps those pins for you: to update one, look up the
+commit of the new release tag and change the SHA and the comment together.
+
 The native build numbers (the Android ``versionCode`` and the iOS
 ``CURRENT_PROJECT_VERSION``) are computed at build time, so no build changes a
 tracked file. A hand edit to those lines belongs only in a deliberate
@@ -726,7 +750,10 @@ existing workflows instead of adding new ones.
        build, and web e2e when the ZoneMinder secrets are set
    * - ``pr-gates.yml``
      - every PR, and again when its body or labels change
-     - acceptance lines, docs, dependencies, and the tamper check
+     - acceptance lines, docs, and dependencies
+   * - ``tamper.yml``
+     - every PR, and again when its labels change; read from the base branch
+     - the tamper check, run from the base branch's copy of the gate
    * - ``claude.yml``
      - @claude mention on issues and PRs
      - brings an agent into the thread
@@ -739,10 +766,6 @@ existing workflows instead of adding new ones.
    * - ``create-release.yml``
      - ``zmNinjaNg-*`` tag push
      - creates the GitHub release with a generated changelog
-   * - ``test.yml``
-     - release published
-     - runs the unit tests with coverage, and the web e2e tests, against the
-       released code
    * - ``deploy-pages.yml``
      - push to main touching ``site/**``
      - deploys the project site

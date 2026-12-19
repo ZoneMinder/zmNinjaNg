@@ -9,6 +9,7 @@ import { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { useProfileStore, ProfileGuardError } from '../stores/profile';
+import { profileErrorMessage } from '../lib/profile/profile-error';
 import { useSettingsStore } from '../stores/settings';
 import { useCurrentProfile } from '../hooks/useCurrentProfile';
 import { useAggregateLabel } from '../hooks/useAggregateLabel';
@@ -58,6 +59,8 @@ import { VirtualProfileDialog } from '../components/profiles/VirtualProfileDialo
 import { useToast } from '../hooks/use-toast';
 import { toast as sonnerToast } from 'sonner';
 import { discoverUrls, streamUrlUnconfirmed } from '../services/discovery';
+import { HTTP_FALLBACK_TOAST_MS } from '../lib/zmninja-ng-constants';
+import { reloadApp } from '../lib/reload';
 import { useTranslation } from 'react-i18next';
 import { NotificationBadge } from '../components/NotificationBadge';
 
@@ -186,6 +189,7 @@ export default function Profiles() {
       let cgiUrl = formData.cgiUrl;
       // Still a guess only while the field holds the guessed URL (refs #603).
       let cgiUrlGuessed = !!selectedProfile.cgiUrlGuessed && cgiUrl === selectedProfile.cgiUrl;
+      let httpFallback = false;
 
       // If URLs are empty, discover working URLs
       if (!apiUrl || !cgiUrl) {
@@ -199,6 +203,7 @@ export default function Profiles() {
         apiUrl = discovered.apiUrl;
         cgiUrl = discovered.cgiUrl;
         cgiUrlGuessed = streamUrlUnconfirmed(discovered);
+        httpFallback = discovered.httpFallback === true;
         // Update portalUrl to match the discovered confirmed one
         portalUrl = discovered.portalUrl;
       } else {
@@ -236,11 +241,17 @@ export default function Profiles() {
       setIsEditDialogOpen(false);
       setSelectedProfile(null);
 
-      // If we updated the current profile, reload to re-authenticate and apply changes
-      if (selectedProfile.id === currentProfile?.id) {
-        setTimeout(() => {
-          window.location.reload();
-        }, 500);
+      // If we updated the current profile, reload to re-authenticate and apply
+      // changes. A reload clears toasts, so the http warning reloads when it closes.
+      const reloadAfter = selectedProfile.id === currentProfile?.id;
+      if (httpFallback) {
+        sonnerToast.warning(t('setup.http_fallback'), {
+          duration: HTTP_FALLBACK_TOAST_MS,
+          closeButton: true,
+          ...(reloadAfter ? { onAutoClose: reloadApp, onDismiss: reloadApp } : {}),
+        });
+      } else if (reloadAfter) {
+        setTimeout(reloadApp, 500);
       }
     } catch (error) {
       // The edit may have turned on trust for values that never got saved.
@@ -248,7 +259,7 @@ export default function Profiles() {
       await applyTrustedCertificates();
       toast({
         title: t('common.error'),
-        description: error instanceof Error ? error.message : t('profiles.update_error'),
+        description: profileErrorMessage(error, t),
         variant: 'destructive',
       });
     } finally {
@@ -287,7 +298,7 @@ export default function Profiles() {
     } catch (error) {
       toast({
         title: t('common.error'),
-        description: error instanceof Error ? error.message : t('profiles.delete_error'),
+        description: profileErrorMessage(error, t),
         variant: 'destructive',
       });
     }
@@ -309,7 +320,7 @@ export default function Profiles() {
     } catch (error) {
       toast({
         title: t('common.error'),
-        description: error instanceof Error ? error.message : t('profiles.delete_all_error'),
+        description: profileErrorMessage(error, t),
         variant: 'destructive',
       });
     }
@@ -368,8 +379,10 @@ export default function Profiles() {
       // If this switch was aborted (user clicked another profile), bail
       if (abort.signal.aborted) return;
 
-      sonnerToast.dismiss(loadingToast);
-      sonnerToast.success(t('profiles.switched_to', { name }));
+      // Replace the loading toast by id: a dismiss(id) that reaches sonner's
+      // Toaster before the toast itself is lost, and a loading toast never
+      // times out.
+      sonnerToast.success(t('profiles.switched_to', { name }), { id: loadingToast });
       setSwitchingProfileId(null);
       // The page this profile (or group) was last on, not always /monitors:
       // the app remembers one per profile and reopens on it at startup, and
@@ -382,8 +395,7 @@ export default function Profiles() {
       );
     } catch {
       if (abort.signal.aborted) return;
-      sonnerToast.dismiss(loadingToast);
-      sonnerToast.error(t('profiles.switch_failed'));
+      sonnerToast.error(t('profiles.switch_failed'), { id: loadingToast });
       setSwitchingProfileId(null);
     }
   };

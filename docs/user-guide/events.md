@@ -17,13 +17,13 @@ Events are displayed as cards showing:
 - **Thumbnail** - A snapshot from the event
 - **Monitor name** - Which camera captured the event
 - **Date and time** - When the event occurred
-- **Duration** - Length of the event
+- **Duration** - Length of the event, in the largest unit that fits: "45s", "2.5m" or "1.5hr"
 - **Frames** - Number of frames in the event
 - **Tags** - Any tags applied to the event in ZoneMinder
 
 Events from the last 7 days also show how long ago they occurred, displayed next to the date and time.
 
-Older events load automatically as you scroll.
+The list shows one page of events at a time. To see older ones, press **Load More** at the end of the list or grid.
 
 In a {doc}`profiles` group, the group-by-server toggle in the toolbar splits the list, and the grid, into one section per server, with the server's name above each section. Events inside a section stay in time order, and the count at the top still covers every server. Turn the button off to go back to a single list sorted by time across all of them.
 
@@ -40,7 +40,7 @@ Once at least one event is selected, a floating bar appears showing how many eve
 - **Cancel** - Clears the selection without deleting anything
 - **Delete** - Permanently deletes all selected events from your ZoneMinder server
 
-Deletion is permanent and cannot be undone. If some events fail to delete (for example, a server error), the app shows an error and leaves the successful ones deleted.
+Deletion is permanent and cannot be undone. If some events fail to delete (for example, a server error), the app shows an error and leaves the successful ones deleted. An event the server no longer has (for example, one your server already pruned) counts as deleted.
 
 The same selection and delete flow is available in the Recent Events list on a monitor's detail page.
 
@@ -56,7 +56,7 @@ The filter panel on the Events page
 
 Filter events using the controls at the top:
 
-- **Date range** - Select a start and end date. A date you type applies when you press Apply or Enter, so you can finish typing it and move between the two fields first. The quick range buttons below apply as soon as you press them. The quick range you pick is remembered, and each time you open Events (or Timeline) it covers that many hours back from now, so new events show up without pressing it again. Pulling down to refresh the list moves the window up to now as well. So does **Auto-refresh** under Events & Playback in {doc}`settings`, which reloads the list on its own every so many seconds.
+- **Date range** - Select a start and end date. A date you type applies when you press Apply or Enter, so you can finish typing it and move between the two fields first. The quick range buttons below apply as soon as you press them. The quick range you pick is remembered, and each time you open Events (or Timeline), or switch profiles while one is open, it covers that many hours back from now, so new events show up without pressing it again. Pulling down to refresh the list moves the window up to now as well. So does **Auto-refresh** under Events & Playback in {doc}`settings`, which reloads the list on its own every so many seconds.
 - **Monitor** - Show events from specific cameras only. **All** (the default) means no monitor filter at all, so a camera added to ZoneMinder later shows up too. Ticking every camera one by one turns back into **All**, and unticking one camera while **All** is on keeps the rest. Unticking **All** selects no cameras, so the list shows nothing until you tick one. A filter saved by an older version that lists every camera turns back into **All** the next time you open Events or Timeline. In a {doc}`profiles` group the picker groups cameras by server, and picking from one server narrows the list to that server's events - the other servers drop out rather than showing everything they have.
 - **Linked events** - ZoneMinder records a monitor whenever a monitor it is linked to alarms, and writes `Linked` as the cause. Choose **All** to leave those events in place, **Only** to see nothing else, or **Hide** to keep them out of the list. The choice is remembered for that server.
 - **Groups** - Filter by monitor group

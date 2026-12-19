@@ -319,7 +319,10 @@ export default function AppLayout() {
       )}
 
       {/* Main Content */}
-      <main ref={mainRef} className="flex-1 overflow-y-auto overflow-x-hidden relative w-full pt-[calc(3rem+var(--sai-top,env(safe-area-inset-top)))] md:pt-0 pb-[var(--sai-bottom,env(safe-area-inset-bottom))]" data-tv-region="main">
+      {/* A stable gutter keeps a desktop scrollbar from changing the page's width
+          as it comes and goes. Montage scrolls inside its own box, which has the
+          gutter, so main would only add a second empty strip there. */}
+      <main ref={mainRef} className={`flex-1 overflow-y-auto overflow-x-hidden relative w-full pt-[calc(3rem+var(--sai-top,env(safe-area-inset-top)))] md:pt-0 pb-[var(--sai-bottom,env(safe-area-inset-bottom))] ${location.pathname === '/montage' ? '' : '[scrollbar-gutter:stable]'}`} data-tv-region="main">
         {/* md+ has no fixed header, so the safe-area inset is this sticky
             strip instead of padding: padding scrolls with the content and
             lets it slide behind the status bar icons (refs #357). Sticky

@@ -47,8 +47,9 @@ class RouteErrorBoundaryClass extends Component<Props, State> {
 
   handleReset = () => {
     this.setState({ hasError: false, error: null });
-    // Navigate to home
-    window.location.href = '/';
+    // Navigate to home through the hash. The app uses HashRouter, and the
+    // packaged desktop app loads from a file, where '/' is the root of the disk.
+    window.location.hash = '#/';
   };
 
   render() {

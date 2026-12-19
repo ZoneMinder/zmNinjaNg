@@ -195,7 +195,7 @@ export function PTZControls({ onCommand, profileId, className, disabled, control
   return (
     <div className={cn("flex flex-col items-center gap-4 p-4 bg-card/50 rounded-xl border shadow-sm backdrop-blur-sm", className)} data-testid="ptz-controls">
       {(canMove || canZoom) && (moveModeKey || zoomModeKey) && (
-        <div className="-mb-2 flex flex-col items-center gap-0.5 text-[10px] text-muted-foreground/70" data-testid="ptz-mode-indicator">
+        <div className="-mb-2 flex flex-col items-center gap-0.5 text-[10px] text-muted-foreground" data-testid="ptz-mode-indicator">
           <div className="flex gap-2">
             {canMove && moveModeKey && <span>{t('ptz.move')}: {t(moveModeKey)}</span>}
             {canMove && canZoom && moveModeKey && zoomModeKey && <span>·</span>}

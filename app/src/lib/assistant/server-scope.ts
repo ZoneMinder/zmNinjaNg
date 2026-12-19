@@ -20,6 +20,7 @@
 
 import type { DisplayEntity, ScopedServer, ToolContext, ToolDefinition, ToolExecuteResult } from './types';
 import { isOmittedArg } from './tool-helpers';
+import { eventPath, monitorPath } from '../navigation';
 
 /** The wrapper's own argument, stripped before the tool sees the input: a tool
  *  declares `additionalProperties: false` and knows nothing about servers. */
@@ -97,9 +98,7 @@ function tagDisplay(display: DisplayEntity[] | undefined, server: ScopedServer):
     profileId: server.profileId,
     cacheKey: `${server.profileId}:${entity.cacheKey ?? entity.id}`,
     navigatePath:
-      entity.kind === 'event'
-        ? `/all/events/${server.profileId}/${entity.id}`
-        : `/all/monitors/${server.profileId}/${entity.id}`,
+      entity.kind === 'event' ? eventPath(entity.id, server.profileId) : monitorPath(entity.id, server.profileId),
   }));
 }
 

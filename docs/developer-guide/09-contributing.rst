@@ -324,6 +324,12 @@ forms, and every plural category its language needs. Add the key to every
 locale file in the same commit, translated: ``agents-contracts.test.ts`` fails on
 an English string of two or more words copied into another locale.
 
+``app/src/i18n.ts`` also writes the active language code to
+``document.documentElement.lang`` on start and on every change, because screen
+readers choose their voice from it. It does not set ``dir``: the layout uses
+physical classes such as ``ml-2`` and ``left-0``, so Persian runs left to
+right.
+
 A project rule constrains the translations themselves: "Labels must fit 320px;
 prefer concise translations." Button, tab, and action labels have to stay short
 in every language, because they share a 320 pixel wide screen. Prefer the

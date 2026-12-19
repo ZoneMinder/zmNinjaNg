@@ -54,11 +54,12 @@ vi.mock('../../plugins/ssl-trust', () => ({
 import { toast } from 'sonner';
 import ProfileForm from '../ProfileForm';
 import { seedProfiles, resetProfileFixture, fakeApiClient } from '../../tests/profile-fixture';
-import { installDefaultApiClient, resetFakeStoreGates } from '../../tests/fake-store-gates';
+import { installDefaultApiClient, resetFakeStoreGates, createStoreApiClient } from '../../tests/fake-store-gates';
 import { useProfileStore } from '../../stores/profile';
 import { useAuthStore } from '../../stores/auth';
 import { useSettingsStore } from '../../stores/settings';
 import { imageLoads } from '../../tests/fake-image-load';
+import { HTTP_FALLBACK_TOAST_MS } from '../../lib/zmninja-ng-constants';
 
 const server = (zmsPath = '/zm/cgi-bin/nph-zms', extra: Record<string, unknown> = {}) =>
   fakeApiClient({
@@ -233,7 +234,7 @@ describe('ProfileForm add-server', () => {
 
   // A self-signed certificate with the switch off fails every API probe, which
   // reads as "API not found". The error says what to try (refs #629).
-  it('suggests the self-signed switch when no API answers an https address', async () => {
+  it('[A49] says in the user\'s language that no API answered, and suggests the self-signed switch', async () => {
     installDefaultApiClient(fakeApiClient({}));
     const user = userEvent.setup();
     render(<ProfileForm />);
@@ -242,8 +243,22 @@ describe('ProfileForm add-server', () => {
     await user.click(screen.getByTestId('connect-button'));
 
     const hint = await screen.findByText(/setup\.self_signed_hint/, {}, { timeout: 8000 });
-    expect(hint.textContent).toMatch(/^Could not find ZoneMinder API.* setup\.self_signed_hint$/);
+    expect(hint.textContent).toBe('setup.api_not_found setup.self_signed_hint');
    }, 10_000);
+
+  // The failure was a plain div with no toast, so a screen reader user heard
+  // nothing after pressing Connect (refs #643 P8-11).
+  it('[A38] announces a failed connection as an alert', async () => {
+    installDefaultApiClient(fakeApiClient({}));
+    const user = userEvent.setup();
+    render(<ProfileForm />);
+    await user.clear(screen.getByTestId('setup-portal-url'));
+    await user.type(screen.getByTestId('setup-portal-url'), 'https://zm.example.com');
+    await user.click(screen.getByTestId('connect-button'));
+
+    const alert = await screen.findByRole('alert', {}, { timeout: 8000 });
+    expect(alert.textContent).toMatch(/^setup\.api_not_found/);
+  }, 10_000);
 
   // ZM 1.39.45 answers an empty ZM_PATH_ZMS (refs #584, #603): the saved path
   // is a guess, and the user hears so after the form moves on.
@@ -264,6 +279,40 @@ describe('ProfileForm add-server', () => {
     expect(toast.warning).toHaveBeenCalledWith('setup.cgi_url_guessed', { duration: 15_000, closeButton: true });
     // Kept on the profile, so the edit dialog can still say so later.
     expect(useProfileStore.getState().profiles[0]?.cgiUrlGuessed).toBe(true);
+  });
+
+  it('[A13] says the profile uses http when no scheme was typed and only http answered', async () => {
+    const gate = vi.mocked(createStoreApiClient);
+    const original = gate.getMockImplementation()!;
+    gate.mockImplementation((base) => (base.startsWith('https://') ? fakeApiClient() : client));
+    try {
+      const user = userEvent.setup();
+      render(<ProfileForm />);
+
+      await user.clear(screen.getByTestId('setup-portal-url'));
+      await user.type(screen.getByTestId('setup-portal-url'), 'zm.example.com');
+      await user.type(screen.getByTestId('setup-username'), 'admin');
+      await user.type(screen.getByTestId('setup-password'), 'pw');
+      await user.click(screen.getByTestId('connect-button'));
+
+      await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith('/monitors'));
+      expect(useProfileStore.getState().profiles[0]?.portalUrl).toBe('http://zm.example.com/zm');
+      expect(toast.warning).toHaveBeenCalledWith('setup.http_fallback', { duration: HTTP_FALLBACK_TOAST_MS, closeButton: true });
+    } finally {
+      gate.mockImplementation(original);
+    }
+  });
+
+  it('[A13] says nothing about http when the user typed http://', async () => {
+    const user = userEvent.setup();
+    render(<ProfileForm />);
+
+    await user.clear(screen.getByTestId('setup-portal-url'));
+    await user.type(screen.getByTestId('setup-portal-url'), 'http://zm.example.com');
+    await user.click(screen.getByTestId('connect-button'));
+
+    await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith('/monitors'));
+    expect(toast.warning).not.toHaveBeenCalledWith('setup.http_fallback', expect.anything());
   });
 
   // Discovery asked both stream URLs for a frame and got none (refs #613).
@@ -313,5 +362,30 @@ describe('ProfileForm add-server', () => {
     });
     expect(useAuthStore.getState().slices[profile.id]?.accessToken ?? null).toBeNull();
   });
-});
 
+  it('[A82] says the profile uses http when save anyway keeps an http-only server', async () => {
+    client = server('/zm/cgi-bin/nph-zms', {
+      '/host/login.json': () => { throw Object.assign(new Error('Unauthorized'), { status: 401 }); },
+    });
+    const gate = vi.mocked(createStoreApiClient);
+    const original = gate.getMockImplementation()!;
+    gate.mockImplementation((base) => (base.startsWith('https://') ? fakeApiClient() : client));
+    try {
+      const user = userEvent.setup();
+      render(<ProfileForm />);
+
+      await user.clear(screen.getByTestId('setup-portal-url'));
+      await user.type(screen.getByTestId('setup-portal-url'), 'zm.example.com');
+      await user.type(screen.getByTestId('setup-username'), 'admin');
+      await user.type(screen.getByTestId('setup-password'), 'wrong');
+      await user.click(screen.getByTestId('connect-button'));
+      await user.click(await screen.findByTestId('setup-save-anyway'));
+
+      await waitFor(() => expect(navigateSpy).toHaveBeenCalledWith('/monitors'));
+      expect(useProfileStore.getState().profiles[0]?.portalUrl).toBe('http://zm.example.com/zm');
+      expect(toast.warning).toHaveBeenCalledWith('setup.http_fallback', { duration: HTTP_FALLBACK_TOAST_MS, closeButton: true });
+    } finally {
+      gate.mockImplementation(original);
+    }
+  });
+});

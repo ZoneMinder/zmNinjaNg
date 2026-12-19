@@ -253,7 +253,7 @@ export function DashboardConfig() {
                         <div className="space-y-2">
                             <Label>{t('dashboard.feed_fit')}</Label>
                             <Select value={feedFit} onValueChange={(value) => setFeedFit(value as MonitorFeedFit)}>
-                                <SelectTrigger data-testid="dashboard-monitor-feed-fit-select">
+                                <SelectTrigger aria-label={t('dashboard.feed_fit')} data-testid="dashboard-monitor-feed-fit-select">
                                     <SelectValue placeholder={t('dashboard.feed_fit')} />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -275,7 +275,7 @@ export function DashboardConfig() {
                                 value={picks[0]?.monitorId || 'all'}
                                 onValueChange={(val) => setPicks(val === 'all' ? [] : [{ profileId: scopedMonitors[0].profileId, monitorId: val }])}
                             >
-                                <SelectTrigger data-testid="events-monitor-select">
+                                <SelectTrigger aria-label={t('dashboard.select_monitor')} data-testid="events-monitor-select">
                                     <SelectValue placeholder={t('dashboard.select_monitor')} />
                                 </SelectTrigger>
                                 <SelectContent>

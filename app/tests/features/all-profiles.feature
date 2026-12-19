@@ -270,6 +270,9 @@ Feature: Aggregating across servers with a virtual profile group
     And I switch events view to montage
     Then I should see the events montage grid
     And event montage tiles should render with no gate notice
+    # A grid tile opens the event on its own server, not the group (refs #643).
+    When I click the first event montage tile
+    Then the URL should match the all-mode event detail route
 
   @web
   Scenario: Events filters persist in all mode across a reload

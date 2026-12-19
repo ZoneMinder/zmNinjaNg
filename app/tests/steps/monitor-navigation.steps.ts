@@ -1,6 +1,7 @@
 import { createBdd } from 'playwright-bdd';
 import { expect } from '@playwright/test';
 import { testConfig } from '../helpers/config';
+import { getNavigableMonitorCount } from '../helpers/zm-api';
 import { log } from '../../src/lib/logger';
 import en from '../../src/locales/en/translation.json' with { type: 'json' };
 
@@ -12,34 +13,46 @@ let nextClickPerformed = false;
 let navMonitorIdBeforePrev: string | null = null;
 let prevClickPerformed = false;
 
+// Whether there is a second monitor to step to is a server fact ([A65]).
+// Reading it off the arrows under test made a missing arrow read as "one
+// monitor" and every navigation step skip. Cached per worker.
+let navigableCount: number | null = null;
+async function serverHasSecondMonitor(): Promise<boolean> {
+  if (navigableCount === null) {
+    navigableCount = await getNavigableMonitorCount();
+    log.info('E2E server navigable monitor count', { component: 'e2e', count: navigableCount });
+  }
+  return navigableCount > 1;
+}
+
 Then('I should see navigation arrows if multiple monitors exist', async ({ page }) => {
   const nextBtn = page.getByTestId('monitor-detail-next');
   const prevBtn = page.getByTestId('monitor-detail-prev');
-  const hasNav = await nextBtn.isVisible().catch(() => false) || await prevBtn.isVisible().catch(() => false);
-  if (hasNav) {
-    // A single-monitor test server legitimately has no nav arrows; when they do
-    // exist, at least one must actually be visible, not just present in the DOM.
-    await expect(nextBtn.or(prevBtn).first()).toBeVisible();
+  if (await serverHasSecondMonitor()) {
+    await expect(nextBtn).toBeEnabled({ timeout: testConfig.timeouts.pageLoad });
+    await expect(prevBtn).toBeEnabled();
+  } else {
+    await expect(nextBtn.or(prevBtn)).toHaveCount(0);
   }
-  log.info('E2E: Monitor navigation arrows', { component: 'e2e', hasNav });
 });
 
+/** Click an arrow when the server has a monitor to step to; say whether it did. */
+async function clickArrow(page: import('@playwright/test').Page, testId: string): Promise<boolean> {
+  if (!(await serverHasSecondMonitor())) return false;
+  const btn = page.getByTestId(testId);
+  await expect(btn).toBeEnabled({ timeout: testConfig.timeouts.pageLoad });
+  await btn.click();
+  return true;
+}
+
 When('I click the next monitor button if visible', async ({ page }) => {
-  const nextBtn = page.getByTestId('monitor-detail-next');
   navMonitorIdBeforeNext = urlMonitorId(page);
-  nextClickPerformed = await nextBtn.isVisible().catch(() => false) && await nextBtn.isEnabled().catch(() => false);
-  if (nextClickPerformed) {
-    await nextBtn.click();
-  }
+  nextClickPerformed = await clickArrow(page, 'monitor-detail-next');
 });
 
 When('I click the previous monitor button if visible', async ({ page }) => {
-  const prevBtn = page.getByTestId('monitor-detail-prev');
   navMonitorIdBeforePrev = urlMonitorId(page);
-  prevClickPerformed = await prevBtn.isVisible().catch(() => false) && await prevBtn.isEnabled().catch(() => false);
-  if (prevClickPerformed) {
-    await prevBtn.click();
-  }
+  prevClickPerformed = await clickArrow(page, 'monitor-detail-prev');
 });
 
 // Stream follows the selected monitor (refs #201)
@@ -118,7 +131,8 @@ When('I step forward past the last monitor', async ({ page }) => {
   const nextBtn = page.getByTestId('monitor-detail-next');
   const wrapPill = page.getByTestId('monitor-wrap-notice').filter({ hasText: en.monitor_detail.wrapped_around });
   wrapSeen = false;
-  if (!(await nextBtn.isEnabled().catch(() => false))) return;
+  if (!(await serverHasSecondMonitor())) return;
+  await expect(nextBtn).toBeEnabled({ timeout: testConfig.timeouts.pageLoad });
   // Walk forward one monitor at a time until the list wraps. The bound only
   // stops a broken wrap from looping forever.
   for (let i = 0; i < 100 && !wrapSeen; i++) {
@@ -129,12 +143,8 @@ When('I step forward past the last monitor', async ({ page }) => {
   }
 });
 
-async function hasSecondMonitor(page: import('@playwright/test').Page): Promise<boolean> {
-  return page.getByTestId('monitor-detail-next').isEnabled().catch(() => false);
-}
-
-Then('I should see the wrapped around notice', async ({ page }) => {
-  if (!(await hasSecondMonitor(page))) {
+Then('I should see the wrapped around notice', async () => {
+  if (!(await serverHasSecondMonitor())) {
     log.info('E2E: Skipping wrap assertion - single monitor', { component: 'e2e' });
     return;
   }
@@ -142,7 +152,7 @@ Then('I should see the wrapped around notice', async ({ page }) => {
 });
 
 When('I step back from the first monitor', async ({ page }) => {
-  if (!(await hasSecondMonitor(page))) return;
+  if (!(await serverHasSecondMonitor())) return;
   // Let the forward wrap's notice go first, so the next one is new.
   await expect(page.getByTestId('monitor-wrap-notice')).toBeHidden({ timeout: testConfig.timeouts.transition });
   wrapStartId = urlMonitorId(page);
@@ -150,7 +160,7 @@ When('I step back from the first monitor', async ({ page }) => {
 });
 
 Then('I should see the wrapped around notice after stepping back', async ({ page }) => {
-  if (!(await hasSecondMonitor(page))) return;
+  if (!(await serverHasSecondMonitor())) return;
   await expect.poll(() => urlMonitorId(page), { timeout: testConfig.timeouts.transition }).not.toBe(wrapStartId);
   await expect(
     page.getByTestId('monitor-wrap-notice').filter({ hasText: en.monitor_detail.wrapped_around }),
@@ -163,14 +173,14 @@ let keyStepStartId: string | null = null;
 When('I press the {string} key on the monitor view', async ({ page }, key: string) => {
   // The keys only step once the monitor list has loaded, which is also when
   // the next button enables. A single-monitor server never gets there.
-  await expect(page.getByTestId('monitor-detail-next'))
-    .toBeEnabled({ timeout: testConfig.timeouts.transition })
-    .catch(() => undefined);
+  if (await serverHasSecondMonitor()) {
+    await expect(page.getByTestId('monitor-detail-next')).toBeEnabled({ timeout: testConfig.timeouts.pageLoad });
+  }
   keyStepStartId = urlMonitorId(page);
   await page.keyboard.press(key);
 });
 
 Then('the monitor should have changed', async ({ page }) => {
-  if (!(await hasSecondMonitor(page))) return;
+  if (!(await serverHasSecondMonitor())) return;
   await expect.poll(() => urlMonitorId(page), { timeout: testConfig.timeouts.transition }).not.toBe(keyStepStartId);
 });

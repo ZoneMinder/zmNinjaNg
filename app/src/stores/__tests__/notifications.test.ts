@@ -8,7 +8,7 @@ import { useProfileStore } from '../profile';
 import { stopAllEventPollers } from '../../services/eventPoller';
 import { resetAllNotificationServices } from '../../services/notifications';
 import { ALL_PROFILES_ID, asProfileId, mintVirtualProfileId } from '../../api/types';
-import { getBandwidthSettings } from '../../lib/zmninja-ng-constants';
+import { getBandwidthSettings, STORAGE_KEYS } from '../../lib/zmninja-ng-constants';
 import type { ZMAlarmEvent, ConnectionState } from '../../types/notifications';
 import { seedProfiles, resetProfileFixture } from '../../tests/profile-fixture';
 import { resetFakeStoreGates } from '../../tests/fake-store-gates';
@@ -209,6 +209,15 @@ describe('Notification Store', () => {
     store.addEvent(profileId, baseEvent, 'push');
     const events = store.getEvents(profileId);
     expect(events[0].source).toBe('push');
+  });
+
+  it('[A3] keeps the event image URL in memory but not in the saved notifications', async () => {
+    const store = useNotificationStore.getState();
+    store.addEvent(profileId, { ...baseEvent, ImageUrl: 'https://zm.test/index.php?token=img-secret' });
+
+    expect(store.getEvents(profileId)[0].ImageUrl).toContain('img-secret');
+    await vi.waitFor(() => expect(localStorage.getItem(STORAGE_KEYS.notificationsStore)).toContain('Front Door'));
+    expect(localStorage.getItem(STORAGE_KEYS.notificationsStore)).not.toContain('img-secret');
   });
 
   it('replaces duplicate events by EventId', () => {

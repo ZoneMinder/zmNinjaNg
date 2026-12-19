@@ -83,12 +83,15 @@ interface NotificationState {
   markEventRead: (profileId: string, eventId: number) => void;
   markAllRead: (profileId: string) => void;
   clearEvents: (profileId: string) => void;
+  /** Drop a deleted profile's settings and history buckets. */
+  clearProfile: (profileId: string) => void;
   getUnreadCount: (profileId: string) => number;
   getEvents: (profileId: string) => NotificationEvent[];
 
   // Actions - Push (Mobile)
   registerPushToken: (token: string, platform: 'ios' | 'android') => Promise<void>;
-  deregisterPushToken: (token: string, platform: 'ios' | 'android') => Promise<void>;
+  /** Sends on `profileId`'s socket, or the anchor's when omitted. */
+  deregisterPushToken: (token: string, platform: 'ios' | 'android', profileId?: string) => Promise<void>;
 
   // Internal
   _initialize: (profileId: string) => void;
@@ -527,6 +530,16 @@ export const useNotificationStore = create<NotificationState>()(
         }
       },
 
+      clearProfile: (profileId: string) => {
+        set((state) => {
+          const profileSettings = { ...state.profileSettings };
+          const profileEvents = { ...state.profileEvents };
+          delete profileSettings[profileId];
+          delete profileEvents[profileId];
+          return { profileSettings, profileEvents };
+        });
+      },
+
       // ========== Push Token Actions ==========
 
       registerPushToken: async (token: string, platform: 'ios' | 'android') => {
@@ -552,19 +565,19 @@ export const useNotificationStore = create<NotificationState>()(
         await service.registerPushToken(token, platform, monitorIds, intervals, profile?.name);
       },
 
-      deregisterPushToken: async (token: string, platform: 'ios' | 'android') => {
+      deregisterPushToken: async (token: string, platform: 'ios' | 'android', profileId?: string) => {
         const { currentProfileId, connections } = get();
-        const isConnected = !!currentProfileId && connections[currentProfileId] === 'connected';
+        const target = profileId ?? currentProfileId;
 
-        if (!isConnected || !currentProfileId) {
+        if (!target || connections[target] !== 'connected') {
           log.notifications('Cannot deregister push token - not connected', LogLevel.WARN);
           return;
         }
 
-        log.notifications('Deregistering push token', LogLevel.INFO, { platform, profileId: currentProfileId });
+        log.notifications('Deregistering push token', LogLevel.INFO, { platform, profileId: target });
 
-        const service = getNotificationService(currentProfileId);
-        const profile = useProfileStore.getState().profiles.find(p => p.id === currentProfileId);
+        const service = getNotificationService(target);
+        const profile = useProfileStore.getState().profiles.find(p => p.id === target);
         await service.deregisterPushToken(token, platform, profile?.name);
       },
 
@@ -745,7 +758,14 @@ export const useNotificationStore = create<NotificationState>()(
       // Only persist settings and events, not connection state
       partialize: (state) => ({
         profileSettings: state.profileSettings,
-        profileEvents: state.profileEvents,
+        // ImageUrl can carry an access token in its query string; it is
+        // rebuilt when needed and only kept in memory.
+        profileEvents: Object.fromEntries(
+          Object.entries(state.profileEvents).map(([id, events]) => [
+            id,
+            events.map(({ ImageUrl: _imageUrl, ...event }) => event),
+          ])
+        ),
       }),
       onRehydrateStorage: () => (state) => {
         if (state) {
@@ -843,14 +863,15 @@ setPushServiceStoreGates({
   notifications: {
     getCurrentProfileId: () => useNotificationStore.getState().currentProfileId,
     getProfileSettings: (profileId) => useNotificationStore.getState().getProfileSettings(profileId),
-    isConnected: () => {
+    isConnected: (profileId) => {
       const { currentProfileId, connections } = useNotificationStore.getState();
-      return !!currentProfileId && connections[currentProfileId] === 'connected';
+      const target = profileId ?? currentProfileId;
+      return !!target && connections[target] === 'connected';
     },
     updateProfileSettings: (profileId, updates) =>
       useNotificationStore.getState().updateProfileSettings(profileId, updates),
-    deregisterPushToken: (token, platform) =>
-      useNotificationStore.getState().deregisterPushToken(token, platform),
+    deregisterPushToken: (token, platform, profileId) =>
+      useNotificationStore.getState().deregisterPushToken(token, platform, profileId),
     registerPushToken: (token, platform) =>
       useNotificationStore.getState().registerPushToken(token, platform),
     addEvent: (profileId, event, source) => useNotificationStore.getState().addEvent(profileId, event, source),

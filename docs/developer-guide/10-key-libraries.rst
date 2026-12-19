@@ -75,6 +75,15 @@ design at all, which leaves the look entirely to Tailwind while keeping
 keyboard navigation and screen-reader semantics correct, and those are the part
 that is expensive to get right by hand (I3).
 
+The colours come from HSL tokens in ``app/src/index.css``, one block per theme,
+and ``tailwind.config.js`` maps them to class names. ``text-destructive`` reads
+``--destructive-text`` and ``bg-destructive`` reads ``--destructive``: the fill
+is dark enough to sit behind white text, which makes it unreadable as text on
+the dark themes. Secondary text uses ``text-muted-foreground`` at full strength;
+a faded ``/70`` or ``/50`` is for icons only. ``app/src/tests/theme-contrast.test.ts``
+checks every text pair at 4.5:1 in all five themes and fails on faded
+secondary text.
+
 recharts
 ~~~~~~~~
 
@@ -155,9 +164,9 @@ with the queries reading it (the Server queries contract in ``AGENTS.project.md`
 The Events page's endless list is an exception. It does not use
 ``useInfiniteQuery``: ``hooks/useEventPagination.ts`` keeps a growing result
 count in ``useState`` (mirrored into a store so it survives remounts) and
-``pages/Events.tsx`` re-runs a plain ``useQuery`` with
-``placeholderData: keepPreviousData``, so the visible rows do not blank out
-while the larger page is in flight.
+``hooks/useScopedEvents.ts`` re-runs one plain query per profile, each with a
+``placeholderData`` that returns that profile's previous page, so the visible
+rows do not blank out while the larger page is in flight.
 
 ``staleTime`` and ``refetchInterval`` are the two options that get configured
 most. Never hardcode the interval: read it from ``useBandwidthSettings()`` so
@@ -207,7 +216,13 @@ a drop into a native plugin only where the web API has nothing to offer. Per
 the Native contract in ``AGENTS.project.md``, those plugins are loaded with
 dynamic ``import()`` behind a platform check, never a static import, because a
 static import of a native-only plugin breaks the web and Electron builds at
-bundle time.
+bundle time. The rule covers every plugin package in ``app/package.json``,
+whatever its scope (``@capacitor``, ``@capacitor-community``, ``@aparajita``,
+``@capawesome``), and ``agents-contracts.test.ts`` reads that list. Bind the
+plugin by destructuring the awaited module, as in
+``const { SecureStorage } = await import('@aparajita/capacitor-secure-storage')``.
+Returning the plugin from an ``async`` function resolves a promise with the
+plugin proxy, and that promise never settles on iOS.
 
 Internationalization
 --------------------

@@ -185,6 +185,17 @@ export async function handleProfileRehydration(
     currentProfileId: state?.currentProfileId,
   });
 
+  // Older versions copied the refresh token into each saved profile. The auth
+  // store keeps it in secure storage, so drop the copy and let persist rewrite.
+  if (state?.profiles.some((p) => 'refreshToken' in p)) {
+    storeSet({
+      profiles: state.profiles.map((p) => {
+        const { refreshToken: _legacy, ...rest } = p as Profile & { refreshToken?: unknown };
+        return rest;
+      }),
+    });
+  }
+
   // Case 1: No profile exists - just mark as initialized
   if (!state?.currentProfileId) {
     safeLog('No current profile found on app load', LogLevel.INFO, { state });
@@ -219,6 +230,14 @@ export async function handleProfileRehydration(
   // ERROR branch. Refs #337.
   if (isAggregateProfileId(state.currentProfileId)) {
     safeLog('App loading in aggregate mode; skipping single-profile bootstrap', LogLevel.INFO);
+    // Native certificate trust is global and only a real profile's bootstrap
+    // turns it on, so without this every self-signed member is refused.
+    try {
+      const { applyTrustedCertificates } = await import('../lib/security/ssl-trust');
+      await applyTrustedCertificates();
+    } catch (error) {
+      safeLog('Could not apply certificate trust in aggregate mode', LogLevel.WARN, { error });
+    }
     setInitializationState(storeSet, false);
     return;
   }

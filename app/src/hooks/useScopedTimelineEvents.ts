@@ -24,7 +24,7 @@
  */
 
 import { useCallback, useMemo, useRef } from 'react';
-import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { getEvents } from '../api/events';
 import { getSession } from '../services/sessions';
 import { useProfileScope } from './useProfileScope';
@@ -36,8 +36,11 @@ import { filterEnabledMonitors } from '../lib/monitor/filters';
 import { getMonitors } from '../api/monitors';
 import { TIMELINE } from '../lib/zmninja-ng-constants';
 import type { Scoped, ProfileError } from '../api/scoped-types';
-import type { EventData, EventsResponse, MonitorData, ProfileId } from '../api/types';
+import type { EventData, EventsResponse, MonitorData, Profile, ProfileId } from '../api/types';
 import type { TimelineEvent } from '../components/timeline/timeline-layout';
+
+/** Stable empty scope, so the memoized merge keeps its identity. */
+const NO_PROFILES: Profile[] = [];
 
 export interface UseScopedTimelineEventsOptions {
   startDate: string;
@@ -78,7 +81,7 @@ export function useScopedTimelineEvents({
 }: UseScopedTimelineEventsOptions): UseScopedTimelineEventsReturn {
   const scope = useProfileScope();
   const queryClient = useQueryClient();
-  const profiles = scope?.profiles ?? [];
+  const profiles = scope?.profiles ?? NO_PROFILES;
   const monitorFilter = selectedMonitorIds.length > 0 ? selectedMonitorIds.join(',') : undefined;
   const causeFields = causeToEventFilter(causeFilter, onlyDetectedObjects);
   const queriesEnabled = enabled ?? true;
@@ -106,6 +109,52 @@ export function useScopedTimelineEvents({
     },
   });
 
+  // Stable so React Query reuses the merged result while the data is
+  // unchanged, instead of merging again on every render.
+  const combineEvents = useCallback((results: UseQueryResult<EventsResponse>[]) => {
+    const timezoneById = new Map(profiles.map((p) => [p.id, p.timezone ?? 'UTC']));
+    const events: ScopedTimelineEvent[] = [];
+    const rawEvents: EventData[] = [];
+    const errors: ProfileError[] = [];
+    let anyHasData = false;
+
+    profiles.forEach((p, i) => {
+      const q = results[i];
+      if (!q) return;
+      if (q.data) {
+        anyHasData = true;
+        if (!q.isPlaceholderData) lastPage.current.set(p.id, q.data);
+        const tz = timezoneById.get(p.id) ?? 'UTC';
+        for (const item of q.data.events) {
+          rawEvents.push(item);
+          const startMs = eventInstant(item, tz);
+          const lengthMs = parseFloat(item.Event.Length || '0') * 1000;
+          const endMs = item.Event.EndDateTime
+            ? eventInstant({ Event: { ...item.Event, StartDateTime: item.Event.EndDateTime } } as EventData, tz)
+            : startMs + lengthMs;
+          events.push({
+            id: item.Event.Id,
+            monitorId: item.Event.MonitorId,
+            startMs,
+            endMs,
+            cause: item.Event.Cause,
+            alarmRatio: parseInt(item.Event.AlarmFrames) / Math.max(parseInt(item.Event.Frames), 1),
+            alarmFrames: parseInt(item.Event.AlarmFrames),
+            notes: item.Event.Notes ?? '',
+            profileId: p.id,
+            profileChip: p.name,
+          });
+        }
+      }
+      if (q.error) {
+        errors.push({ profileId: p.id, profileName: p.name, error: q.error });
+      }
+    });
+
+    events.sort((a, b) => b.startMs - a.startMs);
+    return { events, rawEvents, errors, isLoading: !anyHasData };
+  }, [profiles]);
+
   const { events, errors, isLoading, rawEvents } = useQueries({
     queries: profiles.map((p) => ({
       queryKey: queryKeys.timelineEventsList(p.id, startDate, endDate, monitorFilter, onlyDetectedObjects, causeFilter),
@@ -128,49 +177,7 @@ export function useScopedTimelineEvents({
       enabled: queriesEnabled,
       placeholderData: (prev: EventsResponse | undefined) => prev ?? lastPage.current.get(p.id),
     })),
-    combine: (results) => {
-      const timezoneById = new Map(profiles.map((p) => [p.id, p.timezone ?? 'UTC']));
-      const events: ScopedTimelineEvent[] = [];
-      const rawEvents: EventData[] = [];
-      const errors: ProfileError[] = [];
-      let anyHasData = false;
-
-      profiles.forEach((p, i) => {
-        const q = results[i];
-        if (!q) return;
-        if (q.data) {
-          anyHasData = true;
-          if (!q.isPlaceholderData) lastPage.current.set(p.id, q.data);
-          const tz = timezoneById.get(p.id) ?? 'UTC';
-          for (const item of q.data.events) {
-            rawEvents.push(item);
-            const startMs = eventInstant(item, tz);
-            const lengthMs = parseFloat(item.Event.Length || '0') * 1000;
-            const endMs = item.Event.EndDateTime
-              ? eventInstant({ Event: { ...item.Event, StartDateTime: item.Event.EndDateTime } } as EventData, tz)
-              : startMs + lengthMs;
-            events.push({
-              id: item.Event.Id,
-              monitorId: item.Event.MonitorId,
-              startMs,
-              endMs,
-              cause: item.Event.Cause,
-              alarmRatio: parseInt(item.Event.AlarmFrames) / Math.max(parseInt(item.Event.Frames), 1),
-              alarmFrames: parseInt(item.Event.AlarmFrames),
-              notes: item.Event.Notes ?? '',
-              profileId: p.id,
-              profileChip: p.name,
-            });
-          }
-        }
-        if (q.error) {
-          errors.push({ profileId: p.id, profileName: p.name, error: q.error });
-        }
-      });
-
-      events.sort((a, b) => b.startMs - a.startMs);
-      return { events, rawEvents, errors, isLoading: !anyHasData };
-    },
+    combine: combineEvents,
   });
 
   const eventIds = useMemo(() => rawEvents.map((e) => e.Event.Id), [rawEvents]);

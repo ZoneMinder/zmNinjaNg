@@ -342,6 +342,12 @@ immediately so the initial layout can be built. Later changes update
 ``currentWidthRef.current`` right away but debounce the callback by
 ``GRID_LAYOUT.resizeDebounceMs`` (500 ms), so the layout is re-fitted once the
 user stops dragging the window edge rather than on every intermediate frame.
+``useMontageGrid`` keeps a second ref, ``fittedWidthRef``, for the width the
+layout in state is sized for, and only ``handleWidthChange`` moves it. Every
+builder (a column preset, a template, a saved layout, a resize, Fill window)
+sizes from ``fittedWidthRef`` rather than ``currentWidthRef``, so a layout
+built inside the debounce is stamped with the width it was built at, and the
+pending callback scales it from that width.
 
 That callback reads store values and writes back to them, which can loop. To
 prevent that, ``useMontageGrid`` mirrors every unstable value it needs into a ref,
@@ -395,7 +401,7 @@ resizes (``handleResizeStop``), Fill window, and a stored layout with no
 recorded size. A window resize or a header change (fullscreen hides the
 header bar) does not rebuild heights. ``rescaleLayout`` in the same file
 re-fits the layout from the width and header it was last sized for
-(``lastCalcWidthRef`` and ``tileHeaderPxRef``): a tile whose height is its monitor's height at the old size gets
+(``fittedWidthRef`` and ``tileHeaderPxRef``): a tile whose height is its monitor's height at the old size gets
 its monitor's height at the new one, which keeps the column grid exactly as a
 rebuild would, and any other tile scales by the template row unit (see
 `Templates`_ below). Every tile's ``y`` scales by the same factor, so
@@ -471,7 +477,10 @@ beside it would end at a different height.
 
 Monitors past the last cell come from ``buildDefaultLayout``, shifted below
 the template's bottom row. The hook persists ``gridCols`` and
-``workingLayout`` like ``handleApplyGridLayout`` does. From then on the
+``workingLayout`` through ``commitLayout``, the step ``handleApplyGridLayout``
+and ``handleLoadSavedLayout`` also end with. It tells the restore effect to
+skip only when the column count changes, because the effect runs only then;
+a skip left pending would swallow the next group's stored layout. From then on the
 layout is like any other; it keeps its shape through a resize because
 ``rescaleLayout`` scales a tile that isn't at its monitor's height by the
 ratio of the new row unit to the old one, which keeps every cell a whole
@@ -542,7 +551,10 @@ the fill button is hidden. ``MontageGridSections`` renders an empty cell with
 a picker and gives every swap menu the visible monitors, each with a
 ``MonitorThumbnail`` (one ``mode=single`` image, no connkey) from
 ``thumbnailTargets``. A pick updates ``templateSlots`` through
-``placeInCell``. Unlock passes ``unlockedLayout`` (the monitor cells sized in
+``placeInCell``. **Fill empty cells** in ``GridLayoutControls`` shows only
+while a cell is empty and ``locked.hidden`` (visible monitors in no cell) is
+not; it writes ``templateSlots`` through ``fillEmptyCells``, which gives each
+empty cell the next of those monitors in montage order. Unlock passes ``unlockedLayout`` (the monitor cells sized in
 ``templateRowUnits`` rows at the hook's ``gridWidth``, as ``applyTemplate`` sizes them, no
 empty ones) to ``handleLoadSavedLayout`` at the template's column count; the
 hidden monitors stay hidden.
@@ -683,15 +695,20 @@ refresh. Tapping a card opens ``MonitorDetail``.
 .. code:: tsx
 
    // src/pages/Monitors.tsx, trimmed
-   const { data, isLoading, error, refetch } = useQuery({
-     queryKey: queryKeys.monitors(currentProfile?.id),
-     queryFn: () => getMonitors(),
-     enabled: !!currentProfile && isAuthenticated,
-     refetchInterval: bandwidth.monitorStatusInterval,
-   });
+   const { monitors: scopedMonitors, errors: profileErrors, isLoading: scopedLoading, refetchProfile } =
+     useScopedMonitors();
 
    const monitorIds = useMemo(() => allMonitors.map(({ Monitor }) => Monitor.Id), [allMonitors]);
    const { counts: newEventCounts, newest: newestEventAt } = useMonitorNewEvents(monitorIds);
+
+``useScopedMonitors`` (``src/hooks/useScopedMonitors.ts``) runs one
+monitor-list query per profile in scope: one in single mode, every enabled
+profile in a group. Each query calls
+``getMonitors(getSession(p.id).client, p.id)``, and none waits on
+``isAuthenticated``. The API client logs in by itself when a request finds no
+token, so a gate there only kept a profile nobody had opened yet out of the
+group with no data and no error. A failed profile becomes one entry in
+``errors`` while the others keep rendering.
 
 ``useMonitorNewEvents`` runs one count query per monitor and seeds an unseen
 monitor from its first response so a fresh install shows no backlog. The badge
@@ -709,30 +726,32 @@ The render path has two gates:
 
 .. code:: tsx
 
-   if (isLoading || !isFilterReady) {
+   const stillWaiting = scopedLoading && profileErrors.length === 0;
+   if (stillWaiting || (!isAllMode && !isFilterReady)) {
      return /* skeleton */;
    }
 
-   if (error && !data) {
-     return (
-       <div className="p-8">
-         <h1 className="text-lg font-bold tracking-tight">{t('monitors.title')}</h1>
-         <ErrorBanner
-           message={resolveQueryError(error, t, { fallbackKey: 'monitors.failed_to_load' })}
-         />
-       </div>
-     );
-   }
+   const allFailed =
+     profileErrors.length > 0 && profileErrors.length === totalScopeProfiles && renderItems.length === 0;
+   const visibleErrors = profileErrors.filter(
+     (err) => (monitorCountByProfile.get(err.profileId) ?? 0) === 0,
+   );
 
-The first gate waits on ``isFilterReady`` from ``useGroupFilter()`` as well as
-the query. A mounted ``MonitorCard`` starts its stream, so rendering every
+The first gate waits for the lists and, in single mode, for ``isFilterReady``
+from ``useGroupFilter()``. ``scopedLoading`` stays true until some profile has
+data, so on a total outage it never clears; checking
+``profileErrors.length`` lets a failed scope fall through instead of showing a
+skeleton forever. A mounted ``MonitorCard`` starts its stream, so rendering every
 monitor for a single frame before the group filter narrows the list would
 open every camera's stream and then immediately close most of them.
 
-The second gate only walls off a cold start. A background refetch that fails
-while cached monitors are on screen falls through to the normal view, where
+The second gate replaces the old ``error && !data`` wall with one error strip
+per profile that produced no monitors. A background refetch that fails
+while cached monitors are on screen shows no strip, and
 ``AppLayout``'s ``OfflineBanner`` explains the state without throwing the
-user's cameras away. ``resolveQueryError`` folds a 401 into the localized
+user's cameras away. ``allFailed`` tells "every server failed" apart from "no
+cameras configured". Each strip renders an ``ErrorBanner``, and
+``resolveQueryError`` folds a 401 into the localized
 auth prompt and everything else into the fallback key; ``ErrorBanner`` renders
 it. Never render ``error.message`` directly.
 
@@ -771,22 +790,27 @@ Three queries, each gated on what it needs:
    const { id } = useParams<{ id: string }>();
 
    const { data: monitor, isLoading, error } = useQuery({
-     queryKey: queryKeys.monitor(currentProfile?.id, id),
-     queryFn: () => getMonitor(id!),
-     enabled: !!id,
+     queryKey: queryKeys.monitor(ownerProfile?.id, id),
+     queryFn: () => getMonitor(resolveClient(routeProfileId), id!),
+     enabled: dataEnabled,
    });
 
    const { data: controlData } = useQuery({
-     queryKey: queryKeys.control(currentProfile?.id, monitor?.Monitor.ControlId),
-     queryFn: () => getControl(monitor!.Monitor.ControlId!),
-     enabled: !!monitor?.Monitor.ControlId && monitor.Monitor.Controllable === '1',
+     queryKey: queryKeys.control(ownerProfile?.id, monitor?.Monitor.ControlId),
+     queryFn: () => getControl(resolveClient(routeProfileId), monitor!.Monitor.ControlId!),
+     enabled: dataEnabled && !!monitor?.Monitor.ControlId && monitor.Monitor.Controllable === '1',
    });
 
    const { data: zones = [] } = useQuery({
-     queryKey: queryKeys.zones(currentProfile?.id, id),
-     queryFn: () => getZones(id!),
-     enabled: !!id && showZones,
+     queryKey: queryKeys.zones(ownerProfile?.id, id),
+     queryFn: () => getZones(resolveClient(routeProfileId), id!),
+     enabled: dataEnabled && showZones,
    });
+
+``routeProfileId`` comes from the route, so the page asks the monitor's own
+server even when a group is selected. ``resolveClient`` returns that
+profile's ``getSession(...).client``, and ``dataEnabled`` is
+``!!id && !!ownerProfile``.
 
 ``enabled: false`` keeps a query from running at all, which is how the
 control query avoids asking ZoneMinder about PTZ for a camera that has none,
@@ -937,6 +961,13 @@ outright under ``prefers-reduced-motion``: the CSS transitions through the
 global rule in ``index.css``, and the view transition because
 ``runViewTransition`` checks the media query before starting one.
 
+The global rule does not reach scripted scrolling: a ``behavior: 'smooth'``
+passed to ``scrollBy`` or ``scrollIntoView`` wins over the CSS. Pass
+``scrollBehavior()`` from ``lib/view-transition.ts`` instead, which gives
+``'auto'`` under reduced motion. The scroll pad, the more-below cue and the
+event replay grid do, and the timeline's ``animateToRange`` jumps straight
+to the new range.
+
 Each visible entry renders a ``MontageMonitor``, the tile Montage documents
 above, so mounting one mints a ZMS connection key and unmounting it sends
 CMD_QUIT. A reducer that let a monitor flicker in and out of the list would
@@ -1063,20 +1094,27 @@ Load More button.
      persistKey: paginationKey,
    });
 
-   const { data: eventsData, isLoading, isFetching, error, refetch } = useQuery({
-     queryKey: queryKeys.eventsList(
-       currentProfile?.id, filters, eventLimit, effectiveMonitorId,
-       isGroupFilterActive, eventIdFilter, tagIdFilter,
-     ),
-     queryFn: () => getEvents({ /* ...filters, limit: eventLimit */ }),
-     enabled: !!currentProfile && isAuthenticated,
-     placeholderData: keepPreviousData,
-   });
+   const { events: scopedEvents, errors: profileErrors, isLoading, isFetching, refetchAll } =
+     useScopedEvents({
+       filters,
+       limit: eventLimit,
+       monitorId: effectiveMonitorId,
+       isGroupFilterActive,
+       favoritesOnly,
+       tagIdsByProfile,
+     });
 
-This is a plain ``useQuery``, not ``useInfiniteQuery``. Pagination is a
+``useScopedEvents`` (``src/hooks/useScopedEvents.ts``) runs one
+``getEvents(getSession(p.id).client, p.id, { ...filters, limit })`` query per
+profile in scope and merges the pages by time. Like the monitor list, it has
+no ``isAuthenticated`` gate, and a failed profile becomes one entry in
+``profileErrors``. The page branches on ``profileErrors.length`` rather than
+on one query's ``error``.
+
+These are plain queries, not ``useInfiniteQuery``. Pagination is a
 growing ``limit``: Load More adds ``batchSize`` to ``eventLimit``, which
-changes the query key, which fetches a longer list from the top.
-``placeholderData: keepPreviousData`` keeps the old list on screen while the
+changes the query key, which fetches a longer list from the top. Each query's
+``placeholderData`` keeps that profile's previous page on screen while the
 longer one is in flight, so the page does not blank out and scroll to the top
 between pages.
 

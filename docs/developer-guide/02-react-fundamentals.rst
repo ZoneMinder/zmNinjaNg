@@ -811,20 +811,21 @@ fetches it. React Query caches the result under the key.
 
 .. code:: tsx
 
-   // app/src/hooks/useMonitors.ts
+   // Simplified from app/src/hooks/useScopedMonitors.ts, which runs one
+   // of these per profile in scope.
    import { useQuery } from '@tanstack/react-query';
    import { queryKeys } from '../lib/query/query-keys';
    import { getMonitors } from '../api/monitors';
+   import { getSession } from '../services/sessions';
 
    const { data, isLoading, error, refetch } = useQuery({
-     queryKey: queryKeys.monitors(currentProfile?.id),
-     queryFn: () => getMonitors(),
-     enabled: (options?.enabled ?? true) && !!currentProfile?.id && isAuthenticated,
-     refetchInterval: options?.refetchInterval ?? bandwidth.monitorStatusInterval,
+     queryKey: queryKeys.monitors(profileId),
+     queryFn: () => getMonitors(getSession(profileId).client, profileId),
+     refetchInterval: bandwidth.monitorStatusInterval,
    });
 
-The key is the cache address. Two components that call ``useMonitors()`` produce the same
-key, so they read the same cache entry, and if the request is still in
+The key is the cache address. Two components that ask for the same
+profile's monitors produce the same key, so they read the same cache entry, and if the request is still in
 flight the second one attaches to it instead of issuing another. Both
 re-render when the data lands. Nothing had to be lifted into a shared
 parent or a store to make that happen.

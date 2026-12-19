@@ -41,13 +41,14 @@ describe('electronHttpRequest', () => {
     expect(res.data).toEqual({ monitors: [] });
   });
 
-  it('throws an AbortError when the bridge reports a timeout', async () => {
+  it('[A16] throws a TimeoutError, not an abort, when the bridge reports a timeout', async () => {
     installBridge(async () =>
-      ({ ok: false, error: { name: 'AbortError', message: 'Request timed out after 5000ms' } }));
+      ({ ok: false, error: { name: 'TimeoutError', message: 'Request timed out after 5000ms' } }));
 
     const err = await electronHttpRequest(req({ timeoutMs: 5000 })).catch((e) => e);
 
-    expect(isAbortError(err)).toBe(true);
+    expect((err as Error).name).toBe('TimeoutError');
+    expect(isAbortError(err)).toBe(false);
     expect((err as Error).message).toBe('Request timed out after 5000ms');
   });
 
@@ -60,6 +61,18 @@ describe('electronHttpRequest', () => {
     expect(err).toBeInstanceOf(Error);
     expect((err as Error).name).toBe('TypeError');
     expect((err as Error).message).toBe('net::ERR_CONNECTION_REFUSED');
+    expect(isAbortError(err)).toBe(false);
+  });
+
+  it('[A16] rejects with the signal reason when its timeout fires before the bridge resolves', async () => {
+    const controller = new AbortController();
+    installBridge(() => new Promise(() => { /* never resolves */ }));
+
+    const promise = electronHttpRequest(req({ signal: controller.signal })).catch((e) => e);
+    controller.abort(new DOMException('Request timed out after 5000ms', 'TimeoutError'));
+
+    const err = await promise;
+    expect((err as Error).name).toBe('TimeoutError');
     expect(isAbortError(err)).toBe(false);
   });
 

@@ -478,7 +478,7 @@ describe('useGo2RTCStream', () => {
 
       await waitFor(() => {
         expect(result.current.state).toBe('error');
-        expect(result.current.error).toContain('WebSocket');
+        expect(result.current.error).toBe('video.connection_failed');
       });
     });
 

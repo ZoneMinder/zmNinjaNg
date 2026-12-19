@@ -7,6 +7,7 @@ import { Platform } from './lib/platform'
 import { installSafeAreaBootstrap } from './lib/safe-area-bootstrap'
 import { installGlobalErrorHandlers } from './lib/global-error-handlers'
 import { installTapJitterGuard } from './lib/tap-jitter-guard'
+import { installElectronStreamHostSync } from './lib/http/electron-stream-hosts'
 
 // Route unhandled promise rejections and uncaught window errors into the
 // in-app log system before anything else runs. refs #182.
@@ -29,6 +30,10 @@ void installSafeAreaBootstrap();
 if (Platform.isIOS) {
   installTapJitterGuard();
 }
+
+// Desktop: main lifts Chromium's six-connection limit for the saved server
+// hosts on the next launch, so a large montage does not stall.
+void installElectronStreamHostSync();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

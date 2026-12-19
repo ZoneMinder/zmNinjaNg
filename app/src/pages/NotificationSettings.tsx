@@ -167,6 +167,9 @@ export default function NotificationSettings() {
           log.notificationSettings('Deregistered from push notifications', LogLevel.INFO);
         } catch (error) {
           log.notificationSettings('Failed to deregister from push notifications', LogLevel.ERROR, error);
+          disconnect();
+          toast.error(t('notification_settings.disable_failed'));
+          return;
         }
       }
 
@@ -206,7 +209,7 @@ export default function NotificationSettings() {
       // Push token will be registered automatically by the connect method
     } catch (error) {
       log.notificationSettings('Connection failed', LogLevel.ERROR, error);
-      toast.error(t('notification_settings.connect_failed', { error: error instanceof Error ? error.message : 'Unknown error' }));
+      toast.error(t('notification_settings.connect_failed'));
     } finally {
       setIsConnecting(false);
     }
@@ -224,6 +227,17 @@ export default function NotificationSettings() {
     if (mode === currentMode) return;
 
     log.notificationSettings('Switching notification mode', LogLevel.INFO, { from: currentMode, to: mode });
+
+    // Drop the outgoing backend's registration while the old mode is still
+    // set, or both backends keep the token and push the same event twice.
+    if (Platform.isNative) {
+      try {
+        const { getPushService } = await import('../services/pushNotifications');
+        await getPushService().deregisterProfile(currentProfile.id);
+      } catch (error) {
+        log.notificationSettings('Failed to deregister the outgoing mode', LogLevel.WARN, error);
+      }
+    }
 
     if (currentMode === 'es' && mode === 'direct') {
       // Switching from ES to Direct: disconnect websocket, start poller on desktop

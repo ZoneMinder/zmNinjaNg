@@ -111,20 +111,25 @@ comes from ``api/client.ts`` (CapacitorHttp on native, fetch on web and
 Electron), and nothing calls raw ``fetch()``.
 
 Only the refresh token is persisted, and never in plain localStorage. The
-custom persist adapter in ``stores/auth.ts`` strips ``refreshToken`` out of the
-serialized blob and writes it through ``setSecureValue`` from
+custom persist adapter in ``stores/auth.ts`` strips ``refreshToken`` out of
+each profile's slice in the serialized blob and writes the tokens, as one JSON
+map keyed by profile id, through ``setSecureValue`` from
 ``lib/security/secureStorage.ts`` (native Keychain/Keystore, AES-GCM on web)
 under ``STORAGE_KEYS.authRefreshToken``:
 
 .. code:: tsx
 
-   // stores/auth.ts, persist storage adapter, trimmed
-   const toStore = { ...value, state: { ...value.state, refreshToken: null } };
-
-   if (value.state.refreshToken) {
-     await setSecureValue(AUTH_REFRESH_TOKEN_KEY, value.state.refreshToken);
+   // stores/auth.ts, encryptedAuthStorage.setItem, trimmed
+   for (const [id, slice] of Object.entries(value.state.slices)) {
+     if (slice.refreshToken) tokenMap[id] = slice.refreshToken;
+     strippedSlices[id] = { ...slice, refreshToken: null };
    }
+   await setSecureValue(AUTH_REFRESH_TOKEN_KEY, JSON.stringify(tokenMap));
    storage.setItem(name, JSON.stringify(toStore));
+
+No other store keeps a copy. ``Profile`` has no token field, and on load
+``handleProfileRehydration`` (``services/profile-initialization.ts``) removes
+the ``refreshToken`` that older versions saved in each profile.
 
 If secure storage is unavailable (no Web Crypto), the token is dropped rather
 than written in plaintext, and the user re-authenticates. The access token is
@@ -265,14 +270,17 @@ cannot fix on its own:
   whatever ``accessTokenExpires`` was persisted last session.
 
 ``hooks/useFreshAccessToken.ts`` gates URL construction on this. The
-hook reads ``accessToken``, ``accessTokenExpires``, and ``requiresAuth``
-from the auth store and returns ``{ token, isFresh }``. On a server with
+hook takes the ``profileId`` whose server the URL points at, reads that
+profile's ``accessToken``, ``accessTokenExpires``, and ``requiresAuth`` from
+its auth slice, and returns ``{ token, isFresh }``. Called with no argument it
+falls back to the current profile, which is wrong whenever a group is
+selected, so pass the owning profile's id. On a server with
 authentication disabled (``requiresAuth`` is false) no token is needed,
 so ``isFresh`` is always true and ``token`` is null. On a server that
 uses auth, a token is fresh only when it has more than
 ``ZM_INTEGRATION.accessTokenLeewayMs`` (30 minutes) of validity left;
 when it is not fresh the hook returns ``{ token: null, isFresh: false }``
-and triggers ``authStore.getFreshAccessToken()`` from an effect. An effect is
+and triggers ``getFreshAccessToken(profileId)`` on the auth store from an effect. An effect is
 React's escape hatch for work that is not rendering output: it runs after the
 render commits, so the hook can return the "not fresh" answer immediately and
 kick off the network call without blocking the paint. Subscribers re-render
@@ -281,10 +289,10 @@ once the new token lands.
 .. code:: typescript
 
    // hooks/useFreshAccessToken.ts
-   export function useFreshAccessToken(): FreshAccessToken {
-     const accessToken = useAuthStore((state) => state.accessToken);
-     const accessTokenExpires = useAuthStore((state) => state.accessTokenExpires);
-     const requiresAuth = useAuthStore((state) => state.requiresAuth);
+   export function useFreshAccessToken(profileId?: ProfileId | null): FreshAccessToken {
+     const { profile } = useProfileById(profileId);
+     const effectiveProfileId = profile?.id ?? null;
+     const { accessToken, accessTokenExpires, requiresAuth } = useAuthSlice(effectiveProfileId);
      const getFreshAccessToken = useAuthStore((state) => state.getFreshAccessToken);
 
      const tokenValid =
@@ -296,10 +304,10 @@ once the new token lands.
      const isFresh = !requiresAuth || tokenValid;
 
      useEffect(() => {
-       if (requiresAuth && !tokenValid) {
-         void getFreshAccessToken();
+       if (effectiveProfileId && requiresAuth && !tokenValid) {
+         void getFreshAccessToken(effectiveProfileId);
        }
-     }, [requiresAuth, tokenValid, getFreshAccessToken]);
+     }, [effectiveProfileId, requiresAuth, tokenValid, getFreshAccessToken]);
 
      return { token: tokenValid ? accessToken : null, isFresh };
    }
@@ -328,7 +336,8 @@ Callsites render a ``VideoOff`` placeholder while ``isFresh`` is
 .. code:: tsx
 
    // components/monitors/MonitorHoverPreview.tsx
-   const { token: accessToken, isFresh: isAccessTokenFresh } = useFreshAccessToken();
+   const { profile: currentProfile, settings } = useProfileById(profileId);
+   const { token: accessToken, isFresh: isAccessTokenFresh } = useFreshAccessToken(profileId);
 
    if (!currentProfile || connKey === 0 || !isAccessTokenFresh) {
      return <VideoOff className="h-8 w-8 text-muted-foreground/40" />;
@@ -347,7 +356,7 @@ The hook is used by ``useMonitorStream``, ``MonitorHoverPreview``,
 ``NotificationHandler``, ``AskPanel``, ``Events``, ``EventDetail``,
 and ``NotificationHistory``. Anything that builds a token-bearing URL the
 runtime fetches directly should go through it (stores, which cannot call
-hooks, read ``getFreshAccessToken()`` from the auth store instead).
+hooks, call ``getFreshAccessToken(profileId)`` on the auth store instead).
 
 The 30-minute leeway is deliberately larger than the 60-second
 ``tokenCheckInterval``. The background refresher prevents the leeway
@@ -442,16 +451,20 @@ Streaming vs snapshot
 Snapshot has two request shapes, picked per monitor. ``zms`` serves
 ``mode=single`` straight out of shared memory and never calls
 ``setLastViewed()``, so ``zmc`` sees no viewer. A monitor whose ``Decoding``
-is anything but ``Always`` then stops decoding ten seconds after the last
+is ``Ondemand`` then stops decoding ten seconds after the last
 real viewer, and every later snapshot returns the same frozen frame.
 ``mode=jpeg&frames=1`` runs one pass of the streaming loop instead, which
 marks the monitor as viewed and keeps ``zmc`` decoding.
 
 ``useMonitorStream`` therefore sends ``mode=jpeg&frames=1`` only when the
-monitor reports a ``Decoding`` other than ``ZM_DECODING_ALWAYS``, and
-``mode=single`` otherwise: a monitor on ``Always`` never stops decoding and
-does not need a stream, and a server that reports no ``Decoding`` at all is
-older than the field. ``frames=`` arrived later than ``Decoding`` did, and ``zms`` logs unknown parameters and keeps
+monitor's ``Decoding`` equals ``ZM_DECODING_ONDEMAND``, and ``mode=single``
+for every other value. ``Always`` never stops decoding. The two keyframe
+modes, ``KeyFrames`` and ``KeyFrames+Ondemand``, keep decoding keyframes with
+nobody watching, so shared memory holds a recent picture and their tiles
+advance one keyframe at a time. Sending them ``frames=1`` as well starts a
+streaming pass on every poll, and on a server with many such cameras that is
+what made the montage crawl. A server that reports no ``Decoding`` at all is
+older than the field and also gets ``mode=single``. ``frames=`` arrived later than ``Decoding`` did, and ``zms`` logs unknown parameters and keeps
 streaming, so a ``frames=1`` request to a server without it would leave an
 unbounded MJPEG connection open on every poll. The version check against
 ``ZMS_FRAMES_PARAM_MIN_VERSION`` closes the gap for the 1.37 development
@@ -476,8 +489,23 @@ Every platform fetches MJPEG feeds the same way: the ``<img>`` element loads
 memory is managed by that runtime (Chromium on web and Electron, the Android
 WebView, WKWebView on iOS and iPadOS). There is no per-platform decoding path
 and no JavaScript in the frame loop. The default view mode is Snapshot on all
-four. The browser per-origin connection cap (~6 / origin) applies everywhere,
-mitigated by Snapshot mode and multi-port streaming.
+four. The browser per-origin connection cap (~6 / origin) applies on web,
+Android and iOS, mitigated by Snapshot mode and multi-port streaming.
+
+Electron lifts the cap for saved servers. Chromium's
+``ignore-connections-limit`` switch takes a comma-separated host list and is
+read only before the app is ready, so it cannot follow profile edits live.
+``installElectronStreamHostSync`` (``src/lib/http/electron-stream-hosts.ts``,
+started from ``main.tsx``) subscribes to the profile store and sends the host
+names of every profile's portal, API and CGI URLs through the preload bridge
+``electronConnections.setStreamHosts``. The ``connections:set-stream-hosts``
+handler in ``electron/main.cjs`` rejects anything but an array of at most 64
+plain host names or IPv4 addresses (no port, comma or space, since the list
+becomes a switch value) and writes the list to ``stream-hosts.json`` in
+``userData``. On the next launch, main reads that file before ready and
+applies the switch. IPv6 hosts are left out and keep the cap. Lifting the cap
+moves the limit to the server: each streaming tile is one ``zms`` process, and
+``zms`` answers 503 once its slots are used up.
 
 Go2RTC-enabled monitors take a different path on every platform: native
 WebRTC/MSE/HLS into a ``<video>`` element, always continuous and
@@ -636,21 +664,24 @@ Offline behaviour, and the stale-over-error gate
 :doc:`05-component-architecture`) drives a sticky ``OfflineBanner`` in
 ``AppLayout.tsx`` while the device or browser has no connectivity.
 
-Pages that render an error wall gate it on the query *also* having no data:
+The three main lists, ``pages/Monitors.tsx``, ``Montage.tsx``, and
+``Events.tsx``, read ``useScopedMonitors`` or ``useScopedEvents``, which
+return one ``ProfileError`` per failed profile instead of one ``error``. A
+page shows an error only for a profile that has no data:
 
 .. code:: tsx
 
    // pages/Monitors.tsx
-   if (error && !data) {
-     return <ErrorBanner message={resolveQueryError(error, t, { fallbackKey: 'monitors.failed_to_load' })} />;
-   }
+   const visibleErrors = profileErrors.filter(
+     (err) => (monitorCountByProfile.get(err.profileId) ?? 0) === 0,
+   );
 
 So a background refetch failure (offline, server blip) while cached data is
-already on screen falls through to the normal view instead of an error wall.
-The ``OfflineBanner`` covers telling the user why. A cold start with no cached
-data still hits the error wall.
-
-Applied in ``pages/Monitors.tsx``, ``Montage.tsx``, and ``Events.tsx``.
+already on screen falls through to the normal view instead of an error. The
+``OfflineBanner`` covers telling the user why. A cold start with no cached
+data still shows the error: ``Montage.tsx`` in single mode keeps a full
+error wall (``profileErrors.length > 0 && scopedLoading``), and in a group
+every page puts a strip per failed server above the healthy ones.
 ``MonitorDetail.tsx`` and
 ``EventDetail.tsx`` keep the plain error wall: their guard already combines the
 query error with other required values (``!monitor || !currentProfile``,
@@ -704,20 +735,26 @@ Refetch intervals come from bandwidth settings
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Any query that polls reads its interval from ``useBandwidthSettings()``, never
-a literal (the Polling contract). The user's Normal/Low choice sets every polling
+a literal (the Polling contract). ``agents-contracts.test.ts`` fails a
+``refetchInterval``, ``staleTime``, or ``setInterval`` delay of two seconds or
+more written as a number or a product such as ``30 * 1000``. A ``staleTime``
+that is not a polling choice comes from a named constant in
+``lib/zmninja-ng-constants.ts``, such as ``RARELY_CHANGING_QUERY_STALE_TIME_MS``.
+The user's Normal/Low choice sets every polling
 interval, along with image scale, image quality, and stream frame rate:
 
 .. code:: tsx
 
-   // pages/Monitors.tsx
-   const { data, isLoading, error, refetch } = useQuery({
-     queryKey: queryKeys.monitors(currentProfile?.id),
-     queryFn: () => getMonitors(),
-     enabled: !!currentProfile && isAuthenticated,
-     refetchInterval: bandwidth.monitorStatusInterval,
-   });
+   // hooks/useScopedMonitors.ts, one query per profile in scope
+   queryKey: queryKeys.monitors(p.id),
+   queryFn: () => getMonitors(getSession(p.id).client, p.id),
+   refetchInterval: (options?.poll ?? true)
+     ? staggeredRefetchInterval(i, profiles.length, bandwidth.monitorStatusInterval)
+     : undefined,
 
-See "Bandwidth Mode Settings" below for the property table.
+``staggeredRefetchInterval`` (``lib/query/stagger-interval.ts``) spreads the
+profiles' refetches across the interval so a group does not hit every server
+at the same moment. See "Bandwidth Mode Settings" below for the property table.
 
 Mutations invalidate; they do not write the cache
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -735,7 +772,7 @@ and lets the refetch supply the truth.
 
    // pages/Server.tsx
    const changeStateMutation = useMutation({
-     mutationFn: (stateName: string) => changeState(stateName),
+     mutationFn: (stateName: string) => changeState(getSession(currentProfile!.id).client, stateName),
      onSuccess: () => {
        toast({ title: t('common.success'), description: t('server.state_applied') });
        queryClient.invalidateQueries({ queryKey: queryKeys.states(currentProfile?.id) });
@@ -762,23 +799,19 @@ cache entry:
 
 .. code:: tsx
 
-   // pages/Events.tsx
-   const { data: eventsData, isLoading, isFetching, error, refetch } = useQuery({
-     queryKey: queryKeys.eventsList(
-       currentProfile?.id, filters, eventLimit, effectiveMonitorId,
-       isGroupFilterActive, eventIdFilter, tagIdFilter,
-     ),
-     queryFn: () => getEvents({ ...filters, eventIds: eventIdFilter, tagIds: tagIdFilter, limit: eventLimit }),
-     enabled: !!currentProfile && isAuthenticated,
-     // Keep showing previous data while fetching more (prevents UI flash during pagination)
-     placeholderData: keepPreviousData,
-   });
+   // hooks/useScopedEvents.ts, one query per profile in scope, trimmed
+   queryKey: queryKeys.eventsList(p.id, filters, limit, ownMonitorId, isGroupFilterActive, eventIds, tagIds),
+   queryFn: () => getEvents(getSession(p.id).client, p.id, { ...filters, monitorId: ownMonitorId, eventIds, tagIds, limit }),
+   enabled: enabled ?? true,
+   // Keep showing this profile's previous page while the longer one loads
+   placeholderData: (prev: EventsResponse | undefined) => prev ?? lastPage.current.get(p.id),
 
-``keepPreviousData`` is what makes that bearable: when the key changes, React
+``placeholderData`` is what makes that bearable: when the key changes, React
 Query would normally drop to ``undefined`` while the new key loads, blanking
-the list. ``placeholderData: keepPreviousData`` serves the previous key's data
-until the new one arrives, and flags ``isFetching`` so the UI can show a
-spinner without unmounting the rows.
+the list. Returning the previous page serves it until the new one arrives,
+and the query reports ``isFetching`` so the UI can show a spinner without
+unmounting the rows. ``lastPage`` holds each profile's last page across a
+change of scope, where ``prev`` is empty.
 
 How this goes wrong
 ~~~~~~~~~~~~~~~~~~~
@@ -789,8 +822,14 @@ last one.
 **Forgetting the ``enabled`` gate.** A query runs on mount whether or not its
 inputs exist. Without ``enabled``, a monitor-detail query fires with
 ``monitorId`` undefined, the API 404s or 401s, and the user sees an error wall
-before a profile is even selected. Every profile-scoped query in this app
-carries ``enabled: !!currentProfile && isAuthenticated`` or equivalent.
+before a profile is even selected. Single-profile queries such as
+``useGroups`` and the ``pages/Server.tsx`` queries carry
+``enabled: !!currentProfile && isAuthenticated`` or equivalent, with
+``isAuthenticated`` read from that profile's ``useAuthSlice``. The scoped list
+hooks, ``useScopedMonitors`` and ``useScopedEvents``, deliberately leave
+``isAuthenticated`` out: the API client logs in on its own when a request has
+no token, and the gate kept a profile nobody had opened yet silently missing
+from a group. Do not add it back there.
 
 In React Query v5, a *disabled* query reports ``isLoading`` as ``false``, not
 ``true``. Effects
@@ -840,15 +879,20 @@ App-level timers
 
 .. code:: tsx
 
-   // hooks/useTokenRefresh.ts, trimmed
+   // hooks/useTokenRefresh.ts, trimmed to the single-profile branch
    export function useTokenRefresh(): void {
-     const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
-     const accessTokenExpires = useAuthStore((state) => state.accessTokenExpires);
+     const { currentProfile, isAllMode } = useCurrentProfile();
+     const profileId = currentProfile?.id ?? null;
+     const { isAuthenticated, accessTokenExpires } = useAuthSlice(profileId);
      const getFreshAccessToken = useAuthStore((state) => state.getFreshAccessToken);
+     const scope = useProfileScope();
      const isRefreshingRef = useRef(false);
 
      useEffect(() => {
-       if (!isAuthenticated) return;
+       if (isAllMode) {
+         /* checkAndRefreshAll: the same check for every profile in scope */
+       }
+       if (!profileId || !isAuthenticated) return;
 
        const checkAndRefresh = async () => {
          if (accessTokenExpires && !isRefreshingRef.current) {
@@ -861,7 +905,7 @@ App-level timers
              try {
                // Route through getFreshAccessToken so concurrent refreshes
                // share one network call via the auth-store dedup.
-               await getFreshAccessToken();
+               await getFreshAccessToken(profileId);
              } finally {
                isRefreshingRef.current = false;
              }
@@ -881,8 +925,14 @@ App-level timers
          clearInterval(interval);
          document.removeEventListener('visibilitychange', handleVisibilityChange);
        };
-     }, [isAuthenticated, accessTokenExpires, getFreshAccessToken]);
+     }, [isAllMode, scope, profileId, isAuthenticated, accessTokenExpires, getFreshAccessToken]);
    }
+
+With a group selected, ``checkAndRefreshAll`` runs the same check for every
+profile in scope. It reads each profile's slice with ``getAuthSlice(id)``
+inside the timer instead of subscribing, because nothing on screen depends
+on those expiries, and calls ``getFreshAccessToken(id)`` for each one inside
+the leeway.
 
 There is no ``timeUntilExpiry > 0`` guard, and that omission is deliberate:
 an already-expired token must still be refreshed, and that is the exact
@@ -906,12 +956,18 @@ monitor and sets that interval on each:
        const since = watermarks[monitorId] ?? null;
        return {
          queryKey: queryKeys.monitorEventsSince(profileId, monitorId, since),
-         queryFn: () => getMonitorEventsSince(monitorId, since),
+         queryFn: () => getMonitorEventsSince(getCurrentSession().client, monitorId, since),
          enabled: !!profileId && isAuthenticated,
          refetchInterval: bandwidth.monitorNewEventsInterval,
        };
      }),
    });
+
+That is the single-profile hook. With a group selected the page uses
+``useScopedMonitorNewEvents`` from the same file, which takes
+``{ profileId, monitorId }`` pairs and calls
+``getMonitorEventsSince(getSession(profileId).client, monitorId, since)`` with
+no ``isAuthenticated`` gate, for the same reason as ``useScopedMonitors``.
 
 **Monitor Detail** (``pages/MonitorDetail.tsx`` via
 ``pages/hooks/useAlarmControl.ts``), alarm status polls at
@@ -922,8 +978,9 @@ monitor and sets that interval on each:
 
    // pages/hooks/useAlarmControl.ts
    const { data: alarmStatus, isLoading: isAlarmLoading, refetch: refetchAlarmStatus } = useQuery({
-     queryKey: queryKeys.monitorAlarmStatus(currentProfile?.id, monitorId),
-     queryFn: () => getAlarmStatus(monitorId!, apiBaseUrl),
+     queryKey: queryKeys.monitorAlarmStatus(effectiveProfileId, monitorId),
+     queryFn: () =>
+       getAlarmStatus((profileId ? getSession(profileId) : getCurrentSession()).client, monitorId!, apiBaseUrl),
      enabled: !!monitorId,
      refetchInterval: bandwidth.alarmStatusInterval,
      refetchIntervalInBackground: true,
@@ -999,6 +1056,13 @@ the main process. The Capacitor native path has no ``AbortSignal``, so it sets
 CapacitorHttp ``connectTimeout``/``readTimeout`` (so the native socket gives up)
 and races the request against a JS timer (so the promise settles on time even
 though the underlying native request can't be cancelled).
+
+A timeout must not look like a user cancel. ``withTimeoutSignal`` aborts with a
+``DOMException`` named ``TimeoutError``, ``fetch`` and the Electron adapter
+reject with that reason, and the Electron main process names its own timeout
+``TimeoutError`` too. ``isAbortError`` is therefore true only when the caller's
+signal aborted. Discovery relies on this: a candidate that times out is skipped
+and the next one is tried, where a cancel stops the whole run.
 
 Bandwidth mode settings
 ~~~~~~~~~~~~~~~~~~~~~~~
@@ -1090,7 +1154,7 @@ and it reads ``lib/platform.ts`` to pick an adapter. Above it:
 ::
 
    src/api/
-   ├── auth.ts               # login(), refreshAccessToken(), getVersion()
+   ├── auth.ts               # login(), refreshToken(), getVersion()
    ├── client.ts             # createApiClient()
    ├── store-gates.ts        # createStoreApiClient(), makeProfileGates()
    ├── developer-notices.ts  # Developer notice feed
@@ -1217,8 +1281,10 @@ production builds talk to the server directly.
 
 The client rewrites ``https://server.com/api`` to
 ``http://localhost:3001/proxy/api`` and adds an ``X-Target-Host:
-https://server.com`` header (``lib/http.ts``). The proxy forwards and returns
-the response.
+https://server.com`` header (``lib/http.ts``). The proxy
+(``app/proxy-server.js``) listens on ``127.0.0.1`` only, drops that header,
+forwards the request, and returns the response. A failed upstream comes back
+as a JSON 500.
 
 Pick a response type by platform
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1348,22 +1414,25 @@ Server info, storage, and health checks. Several functions accept an optional
 .. code:: typescript
 
    import { getServers, getStorages, getDaemonCheck, getLoad, getDiskPercent } from '../api/server';
+   import { getSession } from '../services/sessions';
+
+   const { client } = getSession(profileId);
 
    // All configured servers, with routing fields:
    // Protocol, Hostname, Port, PathToIndex, PathToZMS, PathToApi
-   const servers = await getServers();
+   const servers = await getServers(client);
 
    // Storage info: ServerId, DiskTotalSpace, DiskUsedSpace
-   const storages = await getStorages();
+   const storages = await getStorages(client);
 
-   const daemonOk = await getDaemonCheck();                      // profile default server
-   const daemonOk2 = await getDaemonCheck('https://server2/zm'); // specific server
-   const load = await getLoad(apiBaseUrl);
-   const disk = await getDiskPercent(apiBaseUrl);
+   const daemonOk = await getDaemonCheck(client);                      // profile default server
+   const daemonOk2 = await getDaemonCheck(client, 'https://server2/zm'); // specific server
+   const load = await getLoad(client, apiBaseUrl);
+   const disk = await getDiskPercent(client, apiBaseUrl);
 
 When ``apiBaseUrl`` is omitted, requests go to the profile's default API URL.
 The Server page passes it to display per-server health in a multi-server setup.
-``getConfigs()`` and ``fetchMinStreamingPort()`` live here too; the latter reads
+``getConfigs(client)`` and ``fetchMinStreamingPort(client)`` live here too; the latter reads
 ``ZM_MIN_STREAMING_PORT`` and drives multi-port streaming.
 
 Monitor API (``api/monitors.ts``)
@@ -1384,22 +1453,23 @@ Monitor functions that touch per-monitor daemons or alarms accept an optional
      getStreamUrl,
    } from '../api/monitors';
 
-   const { monitors } = await getMonitors();
+   const { client } = getSession(profileId);
+   const { monitors } = await getMonitors(client, profileId);
 
    // Routed to the server hosting this monitor
-   const status = await getDaemonStatus(monitorId, 'zmc', apiBaseUrl);
-   const alarm = await getAlarmStatus(monitorId, apiBaseUrl);
-   await triggerAlarm(monitorId, apiBaseUrl);
-   await cancelAlarm(monitorId, apiBaseUrl);
+   const status = await getDaemonStatus(client, monitorId, 'zmc', apiBaseUrl);
+   const alarm = await getAlarmStatus(client, monitorId, apiBaseUrl);
+   await triggerAlarm(client, monitorId, apiBaseUrl);
+   await cancelAlarm(client, monitorId, apiBaseUrl);
 
    // PTZ, multi-port aware
-   await controlMonitor(portalUrl, monitorId, command, token, minStreamingPort);
+   await controlMonitor(client, portalUrl, monitorId, command, token, minStreamingPort);
 
 ``controlMonitor`` accepts ``minStreamingPort`` to compute the per-monitor port
 as ``minStreamingPort + parseInt(monitorId)``.
 
 ``getStreamUrl(cgiUrl, monitorId, options)`` builds an ``nph-zms`` URL. Options
-are ``mode`` (``'jpeg' | 'single' | 'stream'``), ``scale``, ``width``,
+are ``mode`` (``'jpeg' | 'single' | 'stream'``), ``frames``, ``scale``, ``width``,
 ``height``, ``maxfps``, ``buffer``, ``token``, ``connkey``, ``cacheBuster``,
 and ``minStreamingPort``. It wraps the result in ``wrapWithImageProxy`` so the
 dev proxy applies on web.
@@ -1466,11 +1536,17 @@ list, such as the Settings UI that restores monitors, pass ``includeExcluded``:
 .. code:: typescript
 
    export async function getMonitors(
+     client: ApiClient,
+     profileId: ProfileId,
      options?: { includeExcluded?: boolean }
    ): Promise<MonitorsResponse>
 
-   const visible = await getMonitors();                          // excluded removed
-   const all = await getMonitors({ includeExcluded: true });     // full list
+   const { client } = getSession(profileId);
+   const visible = await getMonitors(client, profileId);                          // excluded removed
+   const all = await getMonitors(client, profileId, { includeExcluded: true });   // full list
+
+The ``profileId`` says whose ``excludedMonitorIds`` to apply, so a group
+fetch hides each server's monitors by that server's own list.
 
 Deleted monitors are always dropped. The per-profile exclusion is applied
 afterwards via ``filterExcludedMonitors`` (``lib/monitor/filters.ts``, see
@@ -1502,13 +1578,17 @@ so it cannot be shown, and ``totalCount`` keeps counting non-favorites, so
 
 ``getEvents`` instead accepts an ``eventIds`` array and pushes it to the server
 as an ``Id IN:<id1,id2,...>`` filter segment, composed (AND) with the other
-filters. ``Events.tsx`` passes the favorite IDs when the favorites-only toggle
-is on:
+filters. ``Events.tsx`` passes ``favoritesOnly`` to ``useScopedEvents``,
+which resolves each profile's own favorite IDs (favorites are kept per
+profile) and passes them to that profile's query:
 
 .. code:: tsx
 
-   const eventIdFilter = favoritesOnly ? favoriteIds : undefined;
-   getEvents({ ...filters, eventIds: eventIdFilter, limit: currentEventLimit });
+   // hooks/useScopedEvents.ts, ownFilterIds, trimmed
+   return { monitorId: ownMonitorId, eventIds: favoritesOnly ? (favorites ?? []) : undefined };
+
+   // ...then, per profile
+   getEvents(getSession(p.id).client, p.id, { ...filters, monitorId: ownMonitorId, eventIds, tagIds, limit });
 
 Behavior of the ``eventIds`` path:
 
@@ -1577,7 +1657,7 @@ filter monitors in the Monitors and Montage views.
 
    import { getGroups } from '../api/groups';
 
-   const response = await getGroups();
+   const response = await getGroups(getSession(profileId).client);
    // response.groups: Group[]
 
 .. code:: tsx
@@ -1656,12 +1736,13 @@ Its three exports:
 
    // All available tags. Returns null (not a throw) if the server lacks tag
    // support (404) or the user lacks permission (401/403).
-   const tagsResponse = await getTags();
+   const { client } = getSession(profileId);
+   const tagsResponse = await getTags(client);
    const tags = tagsResponse ? extractUniqueTags(tagsResponse) : [];
 
    // Tags for specific events, batched at TAGS_BATCH_SIZE (100) per request.
    // Returns Map<eventId, Tag[]>, or null if not supported.
-   const eventTagMap = await getEventTags(['123', '456', '789']);
+   const eventTagMap = await getEventTags(client, ['123', '456', '789']);
 
 There is no ``checkTagsSupported``. Support detection is the ``null`` return of
 ``getTags`` itself. ``getTags`` returns the API's tag/event association rows,
@@ -1709,9 +1790,11 @@ navigation in EventDetail.
 .. code:: typescript
 
    export async function getAdjacentEvent(
+     client: ApiClient,
+     profileId: ProfileId,
      direction: 'next' | 'prev',
      currentStartDateTime: string,
-     filters?: EventFilters
+     filters: EventFilters = {}
    ): Promise<EventData | null>
 
 It builds a ZM filter path using ``StartDateTime >`` (next) or
@@ -1757,11 +1840,15 @@ instead of over the Event Server WebSocket.
      checkNotificationsApiSupport,
    } from '../api/notifications';
 
-   // false on 404 (older ZM builds), throws on anything else
-   const supported = await checkNotificationsApiSupport();
+   const { client } = getSession(profileId);
 
-   // Register or upsert an FCM token. POST with an existing token updates the row.
-   const notif = await registerToken({
+   // false on 404 (older ZM builds), throws on anything else
+   const supported = await checkNotificationsApiSupport(client);
+
+   // Register a token once. Token is unique on the server, so a second POST
+   // of the same token answers HTTP 500 (duplicate entry), not an update.
+   // Keep the returned Id and change the row with updateNotification.
+   const notif = await registerToken(client, {
      token: fcmToken,
      platform: 'android',
      monitorList: '1,2,3',
@@ -1770,8 +1857,8 @@ instead of over the Event Server WebSocket.
      appVersion: '2.0.0',
    });
 
-   await updateNotification(notif.Id, { monitorList: '1,2', interval: 30 });
-   await deleteNotification(notif.Id);
+   await updateNotification(client, notif.Id, { monitorList: '1,2', interval: 30 });
+   await deleteNotification(client, notif.Id);
 
 Both writes go through ``client.postForm`` / ``client.putForm`` with
 ``Notification[Field]`` keys, the CakePHP form convention. Registrations are
@@ -1876,6 +1963,17 @@ A foreground push is added to the notification store, unless the WebSocket is
 already connected, in which case it is dropped to avoid showing the same event
 twice. Tapping a notification navigates to the event detail screen.
 
+Two calls take a registration back. ``deregister(profileId)`` is the user
+turning notifications off: it tells that profile's server, then deletes the FCM
+token on the device even if the server call failed, and rethrows the failure so
+the page can say so. ``deregisterProfile(profileId)`` tells one server and
+keeps the token, because other profiles may still push to it. It uses that
+profile's own WebSocket when connected, otherwise a temporary one, and gives up
+after ``NOTIFICATIONS_SERVICE.deregisterTimeoutMs``. ``deleteProfile`` and
+``deleteAllProfiles`` call it before the password and session are removed, and
+a mode switch calls it for the outgoing mode. In Direct mode a 404 on the
+server row counts as done.
+
 Like the API client, this service takes its store reads through a gate
 (``PushServiceStoreGates`` via ``setPushServiceStoreGates``, registered by
 ``stores/notifications.ts`` at module load). See
@@ -1884,10 +1982,10 @@ Like the API client, this service takes its store reads through a gate
 End-to-end flow: viewing monitors
 ---------------------------------
 
-1. ``pages/Monitors.tsx`` calls ``useQuery({ queryKey:
-   queryKeys.monitors(currentProfile?.id), queryFn: () => getMonitors(),
-   enabled: !!currentProfile && isAuthenticated, refetchInterval:
-   bandwidth.monitorStatusInterval })``.
+1. ``pages/Monitors.tsx`` calls ``useScopedMonitors()``, which runs one query
+   per profile in scope with ``queryKey: queryKeys.monitors(p.id)`` and
+   ``queryFn: () => getMonitors(getSession(p.id).client, p.id)``, polling on
+   ``bandwidth.monitorStatusInterval`` and with no ``isAuthenticated`` gate.
 2. ``getMonitors`` (``src/api/monitors.ts``) calls ``client.get('/monitors.json')``,
    validates the response against ``MonitorsResponseSchema``, drops deleted
    monitors, then drops this profile's excluded monitors.
@@ -1900,7 +1998,7 @@ End-to-end flow: viewing monitors
    Query stores the validated data under the profile-scoped key.
 6. ``Monitors.tsx`` maps the (group-filtered) list to one ``MonitorCard`` per
    monitor; each card calls ``useMonitorStream({ monitorId })``, which gates on
-   ``useFreshAccessToken()``, takes a connkey from the monitors store, builds a
+   ``useFreshAccessToken`` for the monitor's own profile, takes a connkey from the monitors store, builds a
    URL through ``getStreamUrl``, and renders an ``<img>``.
 
 The stream URL never touches React Query. It is a plain string handed to the
@@ -1928,21 +2026,25 @@ per-monitor and persisted, never a component-local counter.
 
 .. code:: tsx
 
-   // hooks/useMonitorStream.ts
-   const streamUrl = currentProfile && connKey !== 0 && isAccessTokenFresh
+   // hooks/useMonitorStream.ts, trimmed
+   const streamUrl = enabled && currentProfile && connKey !== 0 && isAccessTokenFresh && keyMatchesToken
      ? getStreamUrl(recordingUrl || currentProfile.cgiUrl, monitorId, {
-         mode: effectiveViewMode === 'snapshot' ? 'single' : 'jpeg',
-         scale: bandwidth.imageScale,
+         mode: effectiveViewMode === 'snapshot' && !snapshotSendsOneJpeg ? 'single' : 'jpeg',
+         frames: snapshotSendsOneJpeg ? 1 : undefined,
+         scale: effectiveScale,
          maxfps: effectiveViewMode === 'streaming' ? settings.streamMaxFps : undefined,
          token: accessToken || undefined,
-         connkey: connKey,
+         connkey: effectiveViewMode === 'snapshot' ? undefined : connKey,
          cacheBuster: effectiveViewMode === 'snapshot' ? cacheBuster : undefined,
          minStreamingPort: effectiveMinStreamingPort,
        })
      : '';
 
-A profile, a nonzero connkey, and a fresh token all have to be present. Any
-one of them missing produces an empty string, and the consumer renders a
+``snapshotSendsOneJpeg`` is true only for an ``Ondemand`` monitor on a server
+new enough for ``frames=`` (see "Streaming vs snapshot" above). A snapshot
+never carries a connkey. The hook has to be enabled, and a profile, a
+nonzero connkey, a fresh token, and a connkey minted for that token and host all
+have to be present. Any one of them missing produces an empty string, and the consumer renders a
 placeholder instead of an ``<img>`` pointed at a broken URL.
 
 **3. Cleanup with CMD_QUIT**

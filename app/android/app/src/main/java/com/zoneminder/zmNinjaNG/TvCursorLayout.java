@@ -14,6 +14,8 @@ import android.view.ViewConfiguration;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 
+import java.util.Locale;
+
 /**
  * FrameLayout that overlays a virtual cursor on its child (WebView).
  * D-pad moves the cursor, center/enter dispatches touch events.
@@ -270,7 +272,7 @@ public class TvCursorLayout extends FrameLayout {
         WebView webView = (WebView) child;
         float midY = getHeight() / 2f;
         float midX = getWidth() / 2f;
-        String js = String.format(
+        String js = String.format(Locale.ROOT,
             "(function(){" +
             "  var dpr = window.devicePixelRatio || 1;" +
             "  var x = %f / dpr;" +

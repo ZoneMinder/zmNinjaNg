@@ -35,7 +35,7 @@
  */
 
 import { useCallback, useRef } from 'react';
-import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { getEvents } from '../api/events';
 import type { EventFilters } from '../api/events';
 import { getSession } from '../services/sessions';
@@ -46,7 +46,10 @@ import { staggeredRefetchInterval } from '../lib/query/stagger-interval';
 import { eventInstant } from '../lib/event/event-instant';
 import { formatForServerInTz, resolveProfileTimezone } from '../lib/time';
 import type { Scoped, ProfileError } from '../api/scoped-types';
-import type { EventData, EventsResponse, ProfileId } from '../api/types';
+import type { EventData, EventsResponse, Profile, ProfileId } from '../api/types';
+
+/** Stable empty scope, so the memoized merge keeps its identity. */
+const NO_PROFILES: Profile[] = [];
 
 /**
  * Resolves the comma-joined `monitorId` filter down to the ids one profile
@@ -71,6 +74,21 @@ export function resolveOwnMonitorIds(monitorId: string | undefined, profileId: P
     return token.slice(0, sep) === profileId ? [token.slice(sep + 1)] : [];
   });
   return owned.length > 0 ? owned.join(',') : undefined;
+}
+
+/**
+ * The event filters an opened event carries for prev/next, cut down to the
+ * owning profile's own bare monitor ids. Composite tokens sent to one server
+ * would become a bogus `MonitorId:profile-b:3` segment. A bare single-mode
+ * monitorId passes through unchanged.
+ */
+export function ownEventFilters(
+  eventFilters: EventFilters | undefined,
+  ownerProfileId: ProfileId | undefined,
+): EventFilters | undefined {
+  return eventFilters && ownerProfileId
+    ? { ...eventFilters, monitorId: resolveOwnMonitorIds(eventFilters.monitorId, ownerProfileId) }
+    : eventFilters;
 }
 
 /**
@@ -160,7 +178,7 @@ export interface UseScopedEventsReturn {
 export function useScopedEvents(options: UseScopedEventsOptions): UseScopedEventsReturn {
   const scope = useProfileScope();
   const queryClient = useQueryClient();
-  const profiles = scope?.profiles ?? [];
+  const profiles = scope?.profiles ?? NO_PROFILES;
   const { filters, limit, monitorId, isGroupFilterActive, favoritesOnly, tagIdsByProfile, enabled, refetchInterval } = options;
 
   // Reactive so toggling a favorite refetches the affected profile's query
@@ -186,6 +204,60 @@ export function useScopedEvents(options: UseScopedEventsOptions): UseScopedEvent
   // combine's OUTPUT with replaceEqualDeep and reuses old references for
   // unchanged sub-trees; without it every poll tick would produce brand-new
   // array identities even when the underlying data hasn't changed).
+  // Stable so React Query reuses the merged result while the data is
+  // unchanged, instead of merging and sorting again on every render.
+  const combineEvents = useCallback((results: UseQueryResult<EventsResponse>[]) => {
+    // Owning profile's timezone for eventInstant - falls back to 'UTC'
+    // exactly like getSession does, so an untimezoned profile still sorts
+    // deterministically instead of throwing.
+    const timezoneById = new Map(profiles.map((p) => [p.id, p.timezone ?? 'UTC']));
+
+    const events: Scoped<EventData>[] = [];
+    const errors: ProfileError[] = [];
+    let anyHasData = false;
+    let totalCount: number | undefined;
+    const totalCountByProfile: Partial<Record<ProfileId, number>> = {};
+
+    profiles.forEach((p, i) => {
+      const q = results[i];
+      if (!q) return;
+      if (q.data) {
+        anyHasData = true;
+        if (!q.isPlaceholderData) lastPage.current.set(p.id, q.data);
+        for (const item of q.data.events) {
+          events.push({ profileId: p.id, profileName: p.name, item });
+        }
+        const profileTotal = q.data.pagination?.totalCount;
+        if (profileTotal !== undefined) {
+          totalCount = (totalCount ?? 0) + profileTotal;
+          totalCountByProfile[p.id] = profileTotal;
+        }
+      }
+      if (q.error) {
+        errors.push({ profileId: p.id, profileName: p.name, error: q.error });
+      }
+    });
+
+    // ponytail: v1 paging is one shared page/limit fanned to every profile
+    // and merged client-side (up to N-profiles * limit items in memory,
+    // sorted by true instant). A per-profile cursor that advances only the
+    // profiles whose slice is exhausted ("load more") is the natural
+    // upgrade if that becomes visible with more than a couple of profiles
+    // in scope.
+    // One time zone conversion per event, not one per comparison.
+    const instants = new Map(events.map((e) => [e, eventInstant(e.item, timezoneById.get(e.profileId) ?? 'UTC')]));
+    events.sort((a, b) => instants.get(b)! - instants.get(a)!);
+
+    return {
+      events,
+      errors,
+      isLoading: !anyHasData,
+      isFetching: results.some((r) => r?.isFetching),
+      totalCount,
+      totalCountByProfile,
+    };
+  }, [profiles]);
+
   const { events, errors, isLoading, isFetching, totalCount, totalCountByProfile } = useQueries({
     queries: profiles.map((p, i) => {
       const { monitorId: ownMonitorId, eventIds } = profileFilterIds(p.id);
@@ -233,59 +305,7 @@ export function useScopedEvents(options: UseScopedEventsOptions): UseScopedEvent
           : undefined,
       };
     }),
-    combine: (results) => {
-      // Owning profile's timezone for eventInstant - falls back to 'UTC'
-      // exactly like getSession does, so an untimezoned profile still sorts
-      // deterministically instead of throwing.
-      const timezoneById = new Map(profiles.map((p) => [p.id, p.timezone ?? 'UTC']));
-
-      const events: Scoped<EventData>[] = [];
-      const errors: ProfileError[] = [];
-      let anyHasData = false;
-      let totalCount: number | undefined;
-      const totalCountByProfile: Partial<Record<ProfileId, number>> = {};
-
-      profiles.forEach((p, i) => {
-        const q = results[i];
-        if (!q) return;
-        if (q.data) {
-          anyHasData = true;
-          if (!q.isPlaceholderData) lastPage.current.set(p.id, q.data);
-          for (const item of q.data.events) {
-            events.push({ profileId: p.id, profileName: p.name, item });
-          }
-          const profileTotal = q.data.pagination?.totalCount;
-          if (profileTotal !== undefined) {
-            totalCount = (totalCount ?? 0) + profileTotal;
-            totalCountByProfile[p.id] = profileTotal;
-          }
-        }
-        if (q.error) {
-          errors.push({ profileId: p.id, profileName: p.name, error: q.error });
-        }
-      });
-
-      // ponytail: v1 paging is one shared page/limit fanned to every profile
-      // and merged client-side (up to N-profiles * limit items in memory,
-      // sorted by true instant). A per-profile cursor that advances only the
-      // profiles whose slice is exhausted ("load more") is the natural
-      // upgrade if that becomes visible with more than a couple of profiles
-      // in scope.
-      events.sort((a, b) => {
-        const aInstant = eventInstant(a.item, timezoneById.get(a.profileId) ?? 'UTC');
-        const bInstant = eventInstant(b.item, timezoneById.get(b.profileId) ?? 'UTC');
-        return bInstant - aInstant;
-      });
-
-      return {
-        events,
-        errors,
-        isLoading: !anyHasData,
-        isFetching: results.some((r) => r?.isFetching),
-        totalCount,
-        totalCountByProfile,
-      };
-    },
+    combine: combineEvents,
   });
 
   // Keyed refetch instead of indexing into useQueries' per-render array -

@@ -38,7 +38,7 @@
   {
     "id": "release-2.6.0",
     "title": "Persian language, server grouping, and image fixes",
-    "body": "- Added Persian as an interface language, with right-to-left layout\n- Live Activity, Timeline, and the Dashboard can now group items by server when you view several servers together\n- Dashboard widgets can now show monitors from more than one server\n- Event thumbnails have a toggle to hide their labels, which helps on small screens. The grid star and link now sit below the image\n- Large montages and monitor lists now load in pages, so camera images show up reliably again\n- The whole montage stays visible while you edit its layout\n\n[Full changelog](https://github.com/ZoneMinder/zmNinjaNg/releases/tag/zmNinjaNg-2.6.0)",
+    "body": "- Added Persian as an interface language. Screens keep the left-to-right layout\n- Live Activity, Timeline, and the Dashboard can now group items by server when you view several servers together\n- Dashboard widgets can now show monitors from more than one server\n- Event thumbnails have a toggle to hide their labels, which helps on small screens. The grid star and link now sit below the image\n- Large montages and monitor lists now load in pages, so camera images show up reliably again\n- The whole montage stays visible while you edit its layout\n\n[Full changelog](https://github.com/ZoneMinder/zmNinjaNg/releases/tag/zmNinjaNg-2.6.0)",
     "publishedAt": "2026-09-25T15:11:45.198Z",
     "severity": "info",
     "link": "https://github.com/ZoneMinder/zmNinjaNg/releases/tag/zmNinjaNg-2.6.0",

@@ -97,7 +97,7 @@ export function ThumbnailFallbackChainEditor({ chain, onChange }: ThumbnailFallb
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-5 w-5"
+                className="h-6 w-6"
                 disabled={index === 0}
                 onClick={() => move(index, -1)}
                 title={t('settings.appearance.thumbnail_chain.move_up')}
@@ -110,7 +110,7 @@ export function ThumbnailFallbackChainEditor({ chain, onChange }: ThumbnailFallb
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-5 w-5"
+                className="h-6 w-6"
                 disabled={index === safeChain.length - 1}
                 onClick={() => move(index, 1)}
                 title={t('settings.appearance.thumbnail_chain.move_down')}

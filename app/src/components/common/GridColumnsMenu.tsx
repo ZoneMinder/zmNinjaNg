@@ -110,7 +110,7 @@ export function GridColumnsMenu({
           variant="ghost"
           size="sm"
           title={title}
-          aria-label={triggerLabel ? undefined : title}
+          aria-label={triggerLabel ? `${title}: ${triggerLabel}` : title}
           className="h-8 sm:h-9"
           data-testid={triggerTestId}
           data-grid-cols={showGridColsAttr ? gridCols : undefined}
@@ -119,11 +119,15 @@ export function GridColumnsMenu({
           {triggerContent}
         </Button>
         <Sheet open={isSheetOpen} onOpenChange={setIsSheetOpen}>
-          <SheetContent side="bottom">
+          {/* Capped below the screen height with the body scrolling, as
+              Dialog does: the presets, saved layouts and fourteen templates
+              run past a short phone's top edge otherwise. The close button
+              sits on the sheet, so it stays put while the body scrolls. */}
+          <SheetContent side="bottom" className="flex max-h-[85dvh] flex-col">
             <SheetHeader>
               <SheetTitle>{title}</SheetTitle>
             </SheetHeader>
-            <div className="grid gap-2 py-4">
+            <div className="grid min-h-0 gap-2 overflow-y-auto py-4" data-testid="grid-columns-sheet-body">
               {presetsLabel && (
                 <div className="text-xs font-medium text-muted-foreground px-1">{presetsLabel}</div>
               )}
@@ -173,7 +177,7 @@ export function GridColumnsMenu({
           variant="ghost"
           size="sm"
           title={title}
-          aria-label={triggerLabel ? undefined : title}
+          aria-label={triggerLabel ? `${title}: ${triggerLabel}` : title}
           className="h-8 sm:h-9"
           data-testid={triggerTestId}
           data-grid-cols={showGridColsAttr ? gridCols : undefined}

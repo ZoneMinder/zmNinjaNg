@@ -141,7 +141,13 @@ zmNinjaNg uses GitHub Actions to build release binaries automatically. See
 `make_release.sh <https://github.com/ZoneMinder/zmNinjaNg/blob/main/scripts/make_release.sh>`_
 for the release workflow.
 
-Before it tags anything, ``make_release.sh`` runs the browser e2e suite
+First it checks CI. It asks ``gh run list --workflow ci.yml --commit <sha>``
+about the commit it starts from, before any version bump, and stops unless
+that run finished green. The tag starts the build workflows, and none of them
+runs tests, so this is the only test result a release looks at. Push the
+commit and wait for ``ci.yml`` before running the script.
+
+Before it tags anything, ``make_release.sh`` also runs the browser e2e suite
 against the ZoneMinder named in ``app/.env``, and stops without tagging if a
 scenario fails. This is the only automatic run those journeys get: CI's
 ``e2e-tests`` job ends green without running them, because it needs

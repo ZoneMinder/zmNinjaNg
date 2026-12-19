@@ -25,12 +25,16 @@ The Add New Profile form
 
 4. Tap **Add**. The app verifies the credentials and API access before saving the profile. If that fails, for any reason including a wrong password, a **Save anyway** button appears. It saves the profile with the addresses the app worked out so far, or the ones you typed, and the profile's **Details** then show what doesn't answer
 
+   If the server later refuses a saved password, the app tries it again only every 5 minutes, so a wrong password doesn't flood the server with failed logins. Saving the profile, switching to it, or restarting the app tries again at once. Do that after you fix the password on the server, or the app keeps showing a login error until the 5 minutes are up
+
    On iOS and Android with **Allow self-signed certificates** on and an https server, the app shows the server's certificate as soon as it finds the API, before it logs in or checks the live stream. If you decline, nothing is saved. If the app can't read the certificate, it stops with an error rather than carry on without one
 
    An https server with a self-signed certificate fails every check while **Allow self-signed certificates** is off, so setup can't find the API. That error then suggests turning the switch on
 
 :::{tip}
 The Server URL should point to the base ZoneMinder web path, typically ending in `/zm`. zmNinjaNg will auto-discover the API endpoint from there.
+
+If you type the address without `https://` or `http://`, the app tries https first and then http. When only http answers, the profile uses http, and a warning after saving says your login is sent unencrypted. Type `https://` in front of the address to make the app use https only.
 :::
 
 Discovery also asks the server where its live stream lives (`ZM_PATH_ZMS`), with or without a username and password. It then asks that address for one picture from one of your monitors. If no picture comes back, it tries `<server>/cgi-bin/nph-zms` the same way, and keeps whichever answers first. When neither answers, the app keeps the server's address and shows a warning after saving. When the server didn't report an address (a failed login, or ZoneMinder 1.39.45, which reports it empty) and there's no monitor to ask, the app uses `<server>/cgi-bin/nph-zms` and warns that it's a guess. Editing the profile shows a warning under **Streaming URL** in both cases until you change that field. If live view then stays blank, check the **Streaming URL** in the profile against your server, and see the [Stream path check](settings.md#stream-path-check).
@@ -110,6 +114,8 @@ Choose **Disable** from a profile card's ⋮ menu to switch it off without delet
 ## Deleting a Profile
 
 Choose **Delete** from a profile card's ⋮ menu. You'll be asked to confirm before the profile is removed. The last remaining profile offers no Delete, since the app would have no server left to talk to.
+
+Deleting a profile also removes what the app kept for it on this device: its settings, dashboard, favorite events, notification settings and notification history. If you delete the profile you are using, the app switches to the first enabled profile left in the list.
 
 **Delete All** lives in the ⋮ menu beside the **+** button, away from the buttons you reach for daily.
 

@@ -101,12 +101,15 @@ Then('every dashboard widget should span the full grid width', async ({ page }) 
 
 Then('the widget should contain non-empty content', async ({ page }) => {
   const widget = page.locator('.react-grid-item').filter({ hasText: lastWidgetTitle });
-  // Verify the widget has visible child content (text, images, or data elements)
-  await expect.poll(async () => {
-    const textContent = await widget.innerText();
-    // Widget should have more than just its title. It should have data content.
-    return textContent.trim().length > 0;
-  }, { timeout: testConfig.timeouts.pageLoad }).toBeTruthy();
+  // The widget was found by its title, so its text always has the title in
+  // it ([A64]). Read the body without the header: text or a media element
+  // must be there (a loading skeleton has neither).
+  await expect.poll(() => widget.first().evaluate((el) => {
+    const body = el.cloneNode(true) as HTMLElement;
+    body.querySelectorAll('.drag-handle').forEach((h) => h.remove());
+    const text = (body.textContent ?? '').trim();
+    return text.length > 0 || body.querySelector('img, video, canvas') !== null;
+  }), { timeout: testConfig.timeouts.pageLoad }).toBe(true);
 });
 
 // Dashboard Widget Management Steps

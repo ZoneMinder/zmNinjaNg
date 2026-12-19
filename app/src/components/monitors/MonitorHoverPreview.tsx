@@ -29,6 +29,8 @@ interface MonitorHoverPreviewProps {
    * owning profile's server instead of the globally-selected one.
    */
   profileId?: ProfileId | null;
+  /** Passed to HoverPreview: no preview opens, and the children stay mounted. */
+  disabled?: boolean;
 }
 
 function computeNumericAspectRatio(monitor: Monitor): number {
@@ -45,13 +47,14 @@ function computeNumericAspectRatio(monitor: Monitor): number {
   return w / h;
 }
 
-export function MonitorHoverPreview({ monitor, children, profileId }: MonitorHoverPreviewProps) {
+export function MonitorHoverPreview({ monitor, children, profileId, disabled }: MonitorHoverPreviewProps) {
   const aspectRatio = computeNumericAspectRatio(monitor);
 
   return (
     <HoverPreview
       aspectRatio={aspectRatio}
       testId="monitor-hover-preview"
+      disabled={disabled}
       renderPreview={() => <MonitorLivePreview monitor={monitor} profileId={profileId} />}
     >
       {children}

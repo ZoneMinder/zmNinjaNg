@@ -48,6 +48,23 @@ echo "Target Tag:       $TAG"
 echo "==================================================="
 echo ""
 
+# --- Gate: CI on the commit this release starts from ---
+# Nothing else tests a tagged commit: the tag starts build workflows that run
+# no tests. Check before the version bump, so a red commit pushes nothing.
+RELEASE_BASE=$(git rev-parse HEAD)
+CI_RESULT=$(gh run list --workflow ci.yml --commit "$RELEASE_BASE" --limit 1 \
+    --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"' 2>/dev/null || true)
+if [ "$CI_RESULT" != "completed success" ]; then
+    echo "❌ ci.yml has not passed on $RELEASE_BASE (${CI_RESULT:-no run found}). Not releasing."
+    echo ""
+    echo "Push the commit, wait for ci.yml to finish green, then run this again."
+    echo "  gh run list --workflow ci.yml --commit $RELEASE_BASE"
+    echo ""
+    exit 1
+fi
+echo "✅ ci.yml passed on $RELEASE_BASE"
+echo ""
+
 # Get current branch
 CURRENT_BRANCH=$(git rev-parse --abbrev-ref HEAD)
 

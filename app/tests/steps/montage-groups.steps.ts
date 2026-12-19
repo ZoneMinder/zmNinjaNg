@@ -2,6 +2,7 @@ import { createBdd } from 'playwright-bdd';
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { testConfig } from '../helpers/config';
+import { getGroupCount } from '../helpers/zm-api';
 import { log } from '../../src/lib/logger';
 
 const { When, Then } = createBdd();
@@ -12,7 +13,7 @@ let groupBId: string | null = null;
 
 async function listGroupOptionIds(page: Page): Promise<string[]> {
   const trigger = page.getByTestId('group-filter-select');
-  if (!(await trigger.isVisible({ timeout: 2000 }).catch(() => false))) return [];
+  await expect(trigger).toBeVisible({ timeout: testConfig.timeouts.pageLoad });
   await trigger.click();
   // Radix Select sets aria-expanded on the trigger; wait for the popover to
   // actually open instead of guessing how long the animation takes.
@@ -55,17 +56,16 @@ async function applyColumns(page: Page, cols: number) {
 }
 
 When('I record whether two montage groups are selectable', async ({ page }) => {
+  // The server decides whether two groups exist ([A65]); the picker has to
+  // offer them when it does, so a filter that stops rendering fails here.
+  const serverGroupCount = await getGroupCount();
+  twoGroupsAvailable = serverGroupCount >= 2;
+  log.info('E2E: two montage groups available', { component: 'e2e', twoGroupsAvailable, serverGroupCount });
+  if (!twoGroupsAvailable) return;
   const ids = await listGroupOptionIds(page);
-  twoGroupsAvailable = ids.length >= 2;
-  if (twoGroupsAvailable) {
-    groupAId = ids[0];
-    groupBId = ids[1];
-  }
-  log.info('E2E: two montage groups available', {
-    component: 'e2e',
-    twoGroupsAvailable,
-    count: ids.length,
-  });
+  expect(ids.length).toBeGreaterThanOrEqual(2);
+  groupAId = ids[0];
+  groupBId = ids[1];
 });
 
 When('I select montage group A and apply 2 columns', async ({ page }) => {

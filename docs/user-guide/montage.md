@@ -124,6 +124,11 @@ While it is locked:
 - If a camera in a cell goes away (deleted, disabled, offline with **Skip
   offline monitors** on, or out of the group), its cell stays empty until the
   camera comes back or you pick another one.
+- When a cell is empty and some cameras are in no cell, the **Templates**
+  section of the **Layout** menu has a **Fill empty cells** button. It puts
+  those cameras into the empty cells in montage order. Hidden cameras are not
+  used. A camera that was only offline then comes back hidden, since its cell
+  now holds another camera.
 - To change the camera in a cell, turn on Edit Mode and use the swap button
   on the tile. Its menu lists every camera, the hidden ones too, each with a
   small picture. A hidden camera you pick takes the cell, and the camera that
@@ -209,7 +214,7 @@ Go2RTC streams in the montage are muted by default. Tap the speaker icon on a ti
 
 ## Performance
 
-On phones, tablets, and the web app, the webview holds only about 6 live connections open to one server, so a grid full of *Streaming* tiles stalls after the first few. Switch *Streaming Mode* to *Snapshot* in {doc}`settings` so each tile refreshes on an interval rather than holding an open stream. This trades motion smoothness for lower bandwidth and CPU. The desktop app reads each feed natively and is not subject to that limit, so it streams many cameras at once and defaults to *Streaming*. Go2RTC tiles continue to stream regardless and are unaffected by the setting.
+On phones, tablets, and the web app, the webview holds only about 6 live connections open to one server, so a grid full of *Streaming* tiles stalls after the first few. Switch *Streaming Mode* to *Snapshot* in {doc}`settings` so each tile refreshes on an interval rather than holding an open stream. This trades motion smoothness for lower bandwidth and CPU. The desktop app lifts that limit for the servers you have saved, from the next time it starts, so it can stream many cameras from one server at once. Each streaming tile then runs its own streaming process on the server, and a large montage can use up the server's streaming slots, after which new tiles stay blank and the server answers 503. Go2RTC tiles continue to stream regardless and are unaffected by the setting.
 
 For a per-platform breakdown of where the ~6-stream limit applies, see {ref}`Connection limits by platform <connection-limits-by-platform>`. On **iOS, Android, or the web**, to keep more than about 6 live tiles streaming at once, enable multi-port streaming on the ZoneMinder server by setting `ZM_MIN_STREAMING_PORT`.
 

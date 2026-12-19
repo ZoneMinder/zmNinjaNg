@@ -25,13 +25,19 @@ const PIN_LENGTH = 4;
 
 export function PinPad({ mode, onSubmit, onCancel, error, cooldownSeconds }: PinPadProps) {
   const { t } = useTranslation();
-  const [pin, setPin] = useState('');
+  const [pin, setPinState] = useState('');
+  // Mirrors `pin` so quick presses read the latest digits outside an updater.
+  const pinRef = useRef('');
+  const setPin = useCallback((next: string) => {
+    pinRef.current = next;
+    setPinState(next);
+  }, []);
   const submitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Reset pin when mode or error changes
   useEffect(() => {
     setPin('');
-  }, [mode, error]);
+  }, [mode, error, setPin]);
 
   // Clear any pending auto-submit timer on unmount
   useEffect(() => {
@@ -48,23 +54,31 @@ export function PinPad({ mode, onSubmit, onCancel, error, cooldownSeconds }: Pin
         : t('kiosk.enter_pin_title');
 
   const handleDigit = useCallback((digit: string) => {
-    setPin((prev) => {
-      if (prev.length >= PIN_LENGTH) return prev;
-      const next = prev + digit;
-      if (next.length === PIN_LENGTH) {
-        // Auto-submit when 4 digits entered
-        if (submitTimerRef.current !== null) clearTimeout(submitTimerRef.current);
-        submitTimerRef.current = setTimeout(() => onSubmit(next), KIOSK.pinAutoSubmitDelayMs);
-      }
-      return next;
-    });
-  }, [onSubmit]);
+    const prev = pinRef.current;
+    if (prev.length >= PIN_LENGTH) return;
+    const next = prev + digit;
+    setPin(next);
+    if (next.length === PIN_LENGTH) {
+      // Auto-submit when 4 digits entered, then clear: a repeated error string
+      // does not re-run the reset effect, so the pad clears itself here.
+      if (submitTimerRef.current !== null) clearTimeout(submitTimerRef.current);
+      submitTimerRef.current = setTimeout(() => {
+        onSubmit(next);
+        setPin('');
+      }, KIOSK.pinAutoSubmitDelayMs);
+    }
+  }, [onSubmit, setPin]);
 
   const handleDelete = useCallback(() => {
-    setPin((prev) => prev.slice(0, -1));
-  }, []);
+    setPin(pinRef.current.slice(0, -1));
+  }, [setPin]);
 
   const isCooling = cooldownSeconds != null && cooldownSeconds > 0;
+  // The visible countdown ticks every second; a screen reader hears the
+  // length once, when the cooldown starts (refs #643 P8-11).
+  const [announcedCooldown, setAnnouncedCooldown] = useState<number | null>(null);
+  if (isCooling && announcedCooldown === null) setAnnouncedCooldown(cooldownSeconds);
+  if (!isCooling && announcedCooldown !== null) setAnnouncedCooldown(null);
 
   // Handle keyboard input for PIN entry
   useEffect(() => {
@@ -114,14 +128,19 @@ export function PinPad({ mode, onSubmit, onCancel, error, cooldownSeconds }: Pin
 
         {/* Error message */}
         {error && (
-          <p className="text-destructive text-xs text-center mb-2">{error}</p>
+          <p role="alert" className="text-destructive text-xs text-center mb-2">{error}</p>
         )}
 
         {/* Cooldown message */}
         {isCooling && (
-          <p className="text-destructive text-xs text-center mb-2">
-            {t('kiosk.pin_cooldown', { seconds: cooldownSeconds })}
-          </p>
+          <>
+            <p aria-hidden="true" className="text-destructive text-xs text-center mb-2">
+              {t('kiosk.pin_cooldown', { seconds: cooldownSeconds })}
+            </p>
+            <p role="alert" className="sr-only">
+              {t('kiosk.pin_cooldown', { seconds: announcedCooldown ?? cooldownSeconds })}
+            </p>
+          </>
         )}
 
         {/* Number pad */}

@@ -85,4 +85,34 @@ describe('useTvKeyHandler', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
     expect(handler).not.toHaveBeenCalled();
   });
+
+  it('[A26] leaves Enter on a focused button to the button', async () => {
+    const { useTvKeyHandler } = await import('../useTvKeyHandler');
+    const enterHandler = vi.fn();
+    renderHook(() => useTvKeyHandler({ Enter: enterHandler }));
+
+    const button = document.createElement('button');
+    document.body.appendChild(button);
+    button.focus();
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    button.remove();
+
+    expect(enterHandler).not.toHaveBeenCalled();
+  });
+
+  it('[A26] leaves an arrow key in an input to the input', async () => {
+    const { useTvKeyHandler } = await import('../useTvKeyHandler');
+    const leftHandler = vi.fn();
+    renderHook(() => useTvKeyHandler({ ArrowLeft: leftHandler }));
+
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    input.focus();
+    const event = new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true });
+    input.dispatchEvent(event);
+    input.remove();
+
+    expect(leftHandler).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(false);
+  });
 });

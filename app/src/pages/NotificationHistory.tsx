@@ -34,6 +34,7 @@ import { useTranslation } from 'react-i18next';
 import { NotificationBadge } from '../components/NotificationBadge';
 import { PageContainer } from '../components/common/PageContainer';
 import { EmptyState } from '../components/ui/empty-state';
+import { eventPath } from '../lib/navigation';
 
 // Stable empty reference for the no-profile case, so the selector below does
 // not return a fresh array each render.
@@ -82,7 +83,7 @@ export default function NotificationHistory() {
       // Id 0 is a notification with no ZM event: nothing to open (issue #242).
       if (event.EventId <= 0) return;
       markEventRead(event.profileId, event.EventId);
-      navigate(isAllMode ? `/all/events/${event.profileId}/${event.EventId}` : `/events/${event.EventId}`);
+      navigate(eventPath(event.EventId, isAllMode ? event.profileId : undefined));
     },
     [markEventRead, navigate, isAllMode]
   );

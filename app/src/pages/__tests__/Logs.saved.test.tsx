@@ -135,9 +135,10 @@ describe('Logs page with saved logs', () => {
 
     await user.click(screen.getByTestId('logs-load-more'));
 
-    await waitFor(() => expect(rows()).toHaveLength(LOGGING.maxLogEntries + 10));
+    // 1010 rows can take several seconds to render under a loaded parallel run.
+    await waitFor(() => expect(rows()).toHaveLength(LOGGING.maxLogEntries + 10), { timeout: 15000 });
     expect(rows().at(-1)!.textContent).toContain('saved entry 0');
-  });
+  }, 20000);
 
   it('offers no Load more when the memory buffer holds every entry', async () => {
     await save(range(3), range(3).reverse());

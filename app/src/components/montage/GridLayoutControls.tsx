@@ -28,6 +28,7 @@ import {
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { LayoutDashboard, GripVertical, Save, Trash2, Bookmark, Lock, LockOpen } from 'lucide-react';
+import { FillEmptyCellsAction } from './FillEmptyCellsAction';
 import { toast } from 'sonner';
 import type { Layout } from 'react-grid-layout';
 import { GridColumnsMenu, CustomColumnsDialog } from '../common/GridColumnsMenu';
@@ -83,6 +84,9 @@ interface GridLayoutControlsProps {
    *  one applies locked), or on (the applied template is locked). */
   templateLock: 'off' | 'armed' | 'on';
   onToggleTemplateLock: () => void;
+  /** Puts free monitors in a locked template's empty cells. Absent when no
+   *  cell is empty or no monitor is free, which hides the action. */
+  onFillEmptyCells?: () => void;
 }
 
 export function GridLayoutControls({
@@ -97,6 +101,7 @@ export function GridLayoutControls({
   onApplyTemplate,
   templateLock,
   onToggleTemplateLock,
+  onFillEmptyCells,
 }: GridLayoutControlsProps) {
   const { t } = useTranslation();
   const [isCustomGridDialogOpen, setIsCustomGridDialogOpen] = useState(false);
@@ -128,8 +133,8 @@ export function GridLayoutControls({
     toast.success(t('montage.layout_saved', { name }));
   };
 
-  const handleDeleteLayout = (index: number, name: string, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const handleDeleteLayout = (index: number, name: string, e?: React.MouseEvent) => {
+    e?.stopPropagation();
     onDeleteLayout(index);
     toast.success(t('montage.layout_deleted', { name }));
   };
@@ -243,7 +248,10 @@ export function GridLayoutControls({
                 <LockIcon className="h-4 w-4" />
               </Button>
             </div>
-            <div className="grid grid-cols-4 gap-2">
+            {onFillEmptyCells && (
+              <FillEmptyCellsAction variant="sheet" onFill={() => { onFillEmptyCells(); closeSheet(); }} />
+            )}
+            <div role="group" aria-label={t('montage.templates')} className="grid grid-cols-4 gap-2">
               {TEMPLATE_ENTRIES.map(({ id, config, number }) => (
                 <Button
                   key={id}
@@ -272,31 +280,29 @@ export function GridLayoutControls({
                 <DropdownMenuLabel className="text-xs">
                   {t('montage.saved_layouts')}
                 </DropdownMenuLabel>
+                {/* Load and delete are sibling items: Radix moves focus
+                    between items only, so a button inside the load item was
+                    out of the keyboard's reach. */}
                 {savedLayouts.map((saved, index) => (
-                  <DropdownMenuItem
-                    key={index}
-                    onClick={() => onLoadLayout(saved)}
-                    className="flex items-center justify-between"
-                    data-testid={`montage-load-layout-menu-${index}`}
-                  >
-                    <span className="flex items-center">
-                      <Bookmark className="h-4 w-4 mr-2" />
-                      {saved.name}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      // Visible icon stays 20px (h-5 w-5); ::before expands
-                      // the hit area to the 44px WCAG target size. refs #217.
-                      className="relative h-5 w-5 text-destructive hover:text-destructive ml-2 shrink-0 before:absolute before:-inset-3 before:content-['']"
+                  <div key={index} className="flex items-center">
+                    <DropdownMenuItem
+                      onClick={() => onLoadLayout(saved)}
+                      className="min-w-0 flex-1"
+                      data-testid={`montage-load-layout-menu-${index}`}
+                    >
+                      <Bookmark className="h-4 w-4 mr-2 shrink-0" />
+                      <span className="truncate" title={saved.name}>{saved.name}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => handleDeleteLayout(index, saved.name)}
+                      className="shrink-0 text-destructive focus:text-destructive"
                       title={`${t('common.delete')}: ${saved.name}`}
                       aria-label={`${t('common.delete')}: ${saved.name}`}
-                      onClick={(e) => handleDeleteLayout(index, saved.name, e)}
                       data-testid={`montage-delete-layout-menu-${index}`}
                     >
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
-                  </DropdownMenuItem>
+                      <Trash2 className="h-4 w-4" />
+                    </DropdownMenuItem>
+                  </div>
                 ))}
               </>
             )}
@@ -330,6 +336,7 @@ export function GridLayoutControls({
                 </Button>
               </DropdownMenuItem>
             </div>
+            {onFillEmptyCells && <FillEmptyCellsAction variant="menu" onFill={onFillEmptyCells} />}
             <div role="group" aria-label={t('montage.templates')} className="grid grid-cols-2 gap-1">
               {TEMPLATE_ENTRIES.map(({ id, config, number }) => (
                 <DropdownMenuItem

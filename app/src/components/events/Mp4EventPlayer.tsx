@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import videojs from 'video.js';
 import 'video.js/dist/video-js.css';
 import 'videojs-markers';
@@ -109,6 +110,7 @@ export function Mp4EventPlayer({
 }: Mp4EventPlayerProps) {
   const videoRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<Player | null>(null);
+  const { t } = useTranslation();
   const [error, setError] = useState<string | null>(null);
 
   const { adoptForPip, reclaimFromPip, closePip, activePipEventId, enterAndroidPip, getAndroidPipPosition, isAndroid } = usePip();
@@ -323,7 +325,8 @@ export function Mp4EventPlayer({
     player.on('error', () => {
       const err = player.error();
       log.videoPlayer('VideoJS playback error', LogLevel.ERROR, err);
-      setError(err?.message || 'An unknown error occurred');
+      // An empty message means unknown; the render below says so in the user's language.
+      setError(err?.message ?? '');
       onErrorRef.current?.(err);
     });
 
@@ -585,12 +588,9 @@ export function Mp4EventPlayer({
   }, []);
 
 
-  if (error) {
-    return (
-      <div className={cn("flex items-center justify-center bg-black/10 text-destructive p-4 rounded-md", className)}>
-        <p>Error loading video: {error}</p>
-      </div>
-    );
+  if (error !== null) {
+    const message = t('video.load_error', { error: error || t('common.unknown_error') });
+    return <div className={cn("flex items-center justify-center bg-black/10 text-destructive p-4 rounded-md", className)}><p>{message}</p></div>;
   }
 
   return (

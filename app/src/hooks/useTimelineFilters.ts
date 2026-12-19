@@ -52,6 +52,8 @@ export function useTimelineFilters(): UseTimelineFiltersReturn {
   // accepted v1 scope on ids colliding across servers (useScopedTimelineEvents).
   const currentProfileId = useProfileStore((state) => state.currentProfileId);
 
+  // The `_set*` setters are raw React setters: they update state only and do
+  // NOT save. Every user-driven change goes through the wrapped `set*` below.
   const [selectedMonitorIds, _setMonitorIds] = useState<string[]>([]);
   const [startDateInput, _setStartDate] = useState('');
   const [endDateInput, _setEndDate] = useState('');
@@ -94,14 +96,18 @@ export function useTimelineFilters(): UseTimelineFiltersReturn {
 
   // Restore from persisted settings on mount / profile change
   const prevSettingsRef = useRef<string>('');
+  const prevProfileRef = useRef<string | null>(null);
   useEffect(() => {
     if (!currentProfileId) return;
     const persisted = settings.timelinePageFilters;
     const settingsKey = JSON.stringify(persisted);
-    if (settingsKey === prevSettingsRef.current) return;
-    // Only the mount restore re-anchors: later runs echo what the user just set.
-    const saved = prevSettingsRef.current === '' ? withFreshQuickRange(persisted, formatLocalDateTime) : persisted;
+    const profileChanged = currentProfileId !== prevProfileRef.current;
+    if (!profileChanged && settingsKey === prevSettingsRef.current) return;
+    // Only the mount or a profile switch re-anchors: other runs echo what the
+    // user just set.
+    const saved = profileChanged ? withFreshQuickRange(persisted, formatLocalDateTime) : persisted;
     prevSettingsRef.current = settingsKey;
+    prevProfileRef.current = currentProfileId;
 
     _setMonitorIds(saved.monitorIds);
     _setStartDate(saved.startDateTime);

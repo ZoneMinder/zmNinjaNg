@@ -10,13 +10,18 @@ export function withTimeoutSignal(timeoutMs?: number, signal?: AbortSignal): { s
     return { signal, cleanup: () => {} };
   }
 
+  // A timeout aborts with a TimeoutError reason so callers can tell it from a
+  // user cancel: isAbortError() is true only for the caller's own abort.
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  const onAbort = () => controller.abort();
+  const timeoutId = setTimeout(
+    () => controller.abort(new DOMException(`Request timed out after ${timeoutMs}ms`, 'TimeoutError')),
+    timeoutMs,
+  );
+  const onAbort = () => controller.abort(signal?.reason);
 
   if (signal) {
     if (signal.aborted) {
-      controller.abort();
+      controller.abort(signal.reason);
     } else {
       signal.addEventListener('abort', onAbort, { once: true });
     }

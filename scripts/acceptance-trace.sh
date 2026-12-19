@@ -6,8 +6,8 @@
 #   PR_BODY="$(cat body.md)" sh acceptance-trace.sh <base> <head>
 #
 # Every list line (`- ` or `* `) under `## Acceptance` carries an ID such as
-# [A1], and each ID appears literally in a unit or end-to-end test file added
-# or modified in base..head, so each promise in the PR body points at the test
+# [A1], and each ID appears literally on a line that base..head adds to a unit
+# or end-to-end test file, so each promise in the PR body points at the test
 # that checks it. A line whose behavior an existing gate already covers (P2)
 # says so with `no-test: <reason>` instead; it still needs an ID and is
 # reported as a warning, not traced.
@@ -65,11 +65,14 @@ while IFS= read -r line; do
     echo "::warning title=Acceptance line without a test::$id is excused from tracing: $line"
     excused=$((excused + 1)); continue
   fi
+  # Only lines the range adds count: every PR numbers from [A1], so an ID
+  # already in the file at the fork point belongs to an earlier PR.
   # $tests splits on whitespace on purpose, as $unit does in proven-red.sh.
-  if [ -n "$tests" ] && git grep -q -F -e "$id" "$head" -- $tests; then
+  if [ -n "$tests" ] && git diff -U0 --no-color --no-ext-diff --no-textconv "$fork" "$head" -- $tests \
+      | grep -vE '^\+\+\+ (b/|/dev/null)' | grep -E '^\+' | grep -qF -e "$id"; then
     traced=$((traced + 1))
   else
-    echo "::error title=Acceptance line not traced::No test file changed in $base..$head contains $id: $line"
+    echo "::error title=Acceptance line not traced::No line that $base..$head adds to a test file contains $id: $line"
     bad=$((bad + 1))
   fi
 done <<EOF

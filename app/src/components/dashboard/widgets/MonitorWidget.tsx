@@ -32,6 +32,7 @@ import { useTranslation } from 'react-i18next';
 import { calculateGridDimensions } from '../../../lib/grid-utils';
 import { filterEnabledMonitors } from '../../../lib/monitor/filters';
 import { activateOnEnterOrSpace } from '../../../lib/utils';
+import { monitorPath } from '../../../lib/navigation';
 
 interface MonitorWidgetProps {
     /** Single profile: monitor ids on the current profile. */
@@ -80,7 +81,7 @@ function SingleMonitor({ monitorId, objectFit, profileId }: { monitorId: string;
         return null;
     }
 
-    const monitorPath = profileId ? `/all/monitors/${profileId}/${monitor.Monitor.Id}` : `/monitors/${monitor.Monitor.Id}`;
+    const detailPath = monitorPath(monitor.Monitor.Id, profileId);
 
     return (
         <div
@@ -88,8 +89,8 @@ function SingleMonitor({ monitorId, objectFit, profileId }: { monitorId: string;
             role="button"
             tabIndex={0}
             aria-label={monitor.Monitor.Name}
-            onClick={() => navigate(monitorPath, { state: { from: '/dashboard' } })}
-            onKeyDown={activateOnEnterOrSpace(() => navigate(monitorPath, { state: { from: '/dashboard' } }))}
+            onClick={() => navigate(detailPath, { state: { from: '/dashboard' } })}
+            onKeyDown={activateOnEnterOrSpace(() => navigate(detailPath, { state: { from: '/dashboard' } }))}
         >
             {selectionSettings.hoverPreview.dashboard ? (
                 <MonitorHoverPreview monitor={monitor.Monitor} profileId={profileId}>

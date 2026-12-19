@@ -80,8 +80,14 @@ public class SSLTrustPlugin: CAPPlugin, CAPBridgedPlugin {
         }
 
         let config = URLSessionConfiguration.ephemeral
+        // Match Android's 10 s connect timeout so a silent server rejects in time.
+        config.timeoutIntervalForRequest = 10
         let session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
-        let task = session.dataTask(with: url) { _, _, _ in
+        // A refused connection, DNS failure, timeout or plain http URL brings no
+        // TLS challenge, so the delegate never runs. Settle the call here too;
+        // finish() ignores this when the challenge already answered.
+        let task = session.dataTask(with: url) { _, _, error in
+            delegate.finish(.failure(error ?? NSError(domain: "SSLTrust", code: -3, userInfo: [NSLocalizedDescriptionKey: "No certificate presented"])))
             session.invalidateAndCancel()
         }
         task.resume()
@@ -125,10 +131,21 @@ struct CertFetchInfo {
 
 class CertFetchDelegate: NSObject, URLSessionDelegate {
     private let completion: (Result<CertFetchInfo, Error>) -> Void
+    private let lock = NSLock()
     private var completed = false
 
     init(completion: @escaping (Result<CertFetchInfo, Error>) -> Void) {
         self.completion = completion
+    }
+
+    /// Settle the plugin call exactly once. The challenge handler and the
+    /// data-task closure run on different queues and can both get here.
+    func finish(_ result: Result<CertFetchInfo, Error>) {
+        lock.lock()
+        let first = !completed
+        completed = true
+        lock.unlock()
+        if first { completion(result) }
     }
 
     func urlSession(
@@ -146,10 +163,7 @@ class CertFetchDelegate: NSObject, URLSessionDelegate {
         let certCount = SecTrustGetCertificateCount(serverTrust)
         guard certCount > 0 else {
             completionHandler(.cancelAuthenticationChallenge, nil)
-            if !completed {
-                completed = true
-                completion(.failure(NSError(domain: "SSLTrust", code: -1, userInfo: [NSLocalizedDescriptionKey: "No certificates"])))
-            }
+            finish(.failure(NSError(domain: "SSLTrust", code: -1, userInfo: [NSLocalizedDescriptionKey: "No certificates"])))
             return
         }
 
@@ -165,10 +179,7 @@ class CertFetchDelegate: NSObject, URLSessionDelegate {
 
         guard let leafCert = cert else {
             completionHandler(.cancelAuthenticationChallenge, nil)
-            if !completed {
-                completed = true
-                completion(.failure(NSError(domain: "SSLTrust", code: -2, userInfo: [NSLocalizedDescriptionKey: "Cannot extract certificate"])))
-            }
+            finish(.failure(NSError(domain: "SSLTrust", code: -2, userInfo: [NSLocalizedDescriptionKey: "Cannot extract certificate"])))
             return
         }
 
@@ -184,10 +195,7 @@ class CertFetchDelegate: NSObject, URLSessionDelegate {
 
         let info = CertFetchInfo(fingerprint: fingerprint, subject: subject, issuer: issuerStr, expiry: expiryStr)
 
-        if !completed {
-            completed = true
-            completion(.success(info))
-        }
+        finish(.success(info))
 
         // Accept the cert for this one-time fetch
         completionHandler(.useCredential, URLCredential(trust: serverTrust))
@@ -280,12 +288,34 @@ class SSLTrustURLProtocol: URLProtocol, URLSessionDelegate, URLSessionDataDelega
         }
         // Mark request as handled to prevent recursion
         URLProtocol.setProperty(true, forKey: SSLTrustURLProtocol.handledKey, in: mutableRequest)
+        // A protocol sees a POST body as a stream, which can be read only once.
+        // Read it into memory so a 307/308 redirect can send the body again;
+        // the redirected request otherwise carries a spent stream and hangs.
+        if mutableRequest.httpBody == nil, let stream = mutableRequest.httpBodyStream {
+            // Setting httpBody replaces the stream: the request holds one body.
+            mutableRequest.httpBody = SSLTrustURLProtocol.readAll(stream)
+        }
 
         let config = URLSessionConfiguration.default
         let newSession = URLSession(configuration: config, delegate: self, delegateQueue: nil)
         session = newSession
         dataTask = newSession.dataTask(with: mutableRequest as URLRequest)
         dataTask?.resume()
+    }
+
+    private static func readAll(_ stream: InputStream) -> Data {
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 16384)
+        stream.open()
+        defer { stream.close() }
+        // Read until end (0) or error (-1); hasBytesAvailable can be false
+        // right after open() on a stream that still holds data.
+        while true {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 { break }
+            data.append(buffer, count: count)
+        }
+        return data
     }
 
     override func stopLoading() {
@@ -374,8 +404,16 @@ class SSLTrustURLProtocol: URLProtocol, URLSessionDelegate, URLSessionDataDelega
         newRequest request: URLRequest,
         completionHandler: @escaping (URLRequest?) -> Void
     ) {
-        // Forward redirects to the URL loading system
-        client?.urlProtocol(self, wasRedirectedTo: request, redirectResponse: response)
+        // Forward redirects to the URL loading system. The new request inherits
+        // the handled mark from startLoading; drop it so canInit takes the
+        // redirect too and self-signed trust still applies to it.
+        guard let redirected = (request as NSURLRequest).mutableCopy() as? NSMutableURLRequest else {
+            client?.urlProtocol(self, wasRedirectedTo: request, redirectResponse: response)
+            completionHandler(nil)
+            return
+        }
+        URLProtocol.removeProperty(forKey: SSLTrustURLProtocol.handledKey, in: redirected)
+        client?.urlProtocol(self, wasRedirectedTo: redirected as URLRequest, redirectResponse: response)
         completionHandler(nil)
     }
 }

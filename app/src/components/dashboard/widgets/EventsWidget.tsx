@@ -21,6 +21,7 @@ import { useQueries } from '@tanstack/react-query';
 import { getEvents } from '../../../api/events';
 import { getSession } from '../../../services/sessions';
 import { useDateTimeFormat } from '../../../hooks/useDateTimeFormat';
+import { formatCompactDuration } from '../../../lib/format-date-time';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getEventCauseIcon } from '../../../lib/event/event-icons';
@@ -42,6 +43,7 @@ import { resolveQueryError } from '../../../lib/query/query-error';
 import type { Scoped, ProfileError } from '../../../api/scoped-types';
 import type { EventData, ProfileId } from '../../../api/types';
 import type { MonitorRef } from '../../../stores/dashboard';
+import { eventPath } from '../../../lib/navigation';
 
 interface EventsWidgetProps {
     /** Single profile: optional monitor IDs to filter events */
@@ -163,9 +165,7 @@ export const EventsWidget = memo(function EventsWidget({
             {list.map((scopedEvent) => {
                 const event = scopedEvent.item;
                 const tags = eventTagMap.get(event.Event.Id) || [];
-                const detailPath = isAllMode
-                    ? `/all/events/${scopedEvent.profileId}/${event.Event.Id}`
-                    : `/events/${event.Event.Id}`;
+                const detailPath = eventPath(event.Event.Id, isAllMode ? scopedEvent.profileId : undefined);
                 return (
                     <div
                         key={`${scopedEvent.profileId}-${event.Event.Id}`}
@@ -193,7 +193,7 @@ export const EventsWidget = memo(function EventsWidget({
                                     );
                                 })()}
                                 <span className="bg-primary/10 text-primary px-1.5 py-0.5 rounded text-[10px]">
-                                    {event.Event.Length}s
+                                    {formatCompactDuration(Number(event.Event.Length))}
                                 </span>
                             </div>
                             {event.Event.Notes && (

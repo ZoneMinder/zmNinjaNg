@@ -13,14 +13,17 @@
  *     listeners actually calling saveWindowState) - the underlying
  *     isBoundsVisible/loadWindowState/saveWindowState helpers are unit
  *     tested directly in window-state.test.ts.
- *   - The did-fail-load / render-process-gone / context-menu webContents
- *     listeners and the external-link window-open handler.
+ *   - The did-fail-load / context-menu webContents listeners and the
+ *     external-link window-open handler.
  *   - Real OS keychain/libsecret/DPAPI behavior behind safeStorage (mocked
  *     here).
  * These need an Appium/Playwright-for-Electron integration harness per
  * AGENTS.md rule 27 (native/Electron changes need a manual device pass).
  */
-import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown;
 
@@ -46,6 +49,7 @@ const mockSafeStorage = {
 const browserWindowInstances: Array<Record<string, unknown>> = [];
 function makeFakeBrowserWindow() {
   const listeners: Record<string, () => void> = {};
+  const webContentsListeners: Record<string, (...args: unknown[]) => void> = {};
   const win = {
     on: vi.fn((event: string, cb: () => void) => {
       listeners[event] = cb;
@@ -62,13 +66,17 @@ function makeFakeBrowserWindow() {
     getNormalBounds: vi.fn().mockReturnValue({ x: 0, y: 0, width: 1280, height: 800 }),
     loadURL: vi.fn(),
     loadFile: vi.fn(),
+    reload: vi.fn(),
     webContents: {
-      on: vi.fn(),
+      on: vi.fn((event: string, cb: (...args: unknown[]) => void) => {
+        webContentsListeners[event] = cb;
+      }),
       once: vi.fn(),
       setWindowOpenHandler: vi.fn(),
       inspectElement: vi.fn(),
     },
     _listeners: listeners,
+    _webContentsListeners: webContentsListeners,
   };
   browserWindowInstances.push(win);
   return win;
@@ -218,7 +226,7 @@ describe('http:request handler', () => {
     });
   });
 
-  it('returns a timeout as a structured AbortError envelope', async () => {
+  it('[A16] returns a timeout as a structured TimeoutError envelope', async () => {
     vi.useFakeTimers();
     mockNetFetch.mockImplementationOnce(
       (_url: string, opts: { signal: AbortSignal }) =>
@@ -239,7 +247,7 @@ describe('http:request handler', () => {
 
     expect(result).toEqual({
       ok: false,
-      error: { name: 'AbortError', message: 'Request timed out after 5000ms' },
+      error: { name: 'TimeoutError', message: 'Request timed out after 5000ms' },
     });
     vi.useRealTimers();
   });
@@ -274,7 +282,14 @@ describe('ssl:set-trust + certificate-error', () => {
     ipcHandlers['ssl:set-trust'](null, false);
   });
 
-  it('gates the main-process net stack (session cert verify proc) on the same flag', () => {
+  it('gates the main-process net stack (session cert verify proc) on the same flag', async () => {
+    // Load a fresh main.cjs: other tests reload it, and the verify proc of an
+    // older copy reads that copy's trust flag, not the one ssl:set-trust sets.
+    mockSetCertificateVerifyProc.mockClear();
+    delete (require.cache as Record<string, unknown>)[require.resolve('../main.cjs')];
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('../main.cjs');
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(mockSetCertificateVerifyProc).toHaveBeenCalledTimes(1);
     const verifyProc = mockSetCertificateVerifyProc.mock.calls[0][0] as (
       request: unknown,
@@ -356,9 +371,36 @@ describe('secure:available / secure:encrypt / secure:decrypt', () => {
   });
 });
 
+describe('renderer crash recovery', () => {
+  it('[A53] reloads once when the renderer goes away, and not again within a minute', () => {
+    vi.useFakeTimers();
+    try {
+      const win = browserWindowInstances[0] as ReturnType<typeof makeFakeBrowserWindow>;
+      const gone = win._webContentsListeners['render-process-gone'];
+
+      gone({}, { reason: 'clean-exit', exitCode: 0 });
+      expect(win.reload).not.toHaveBeenCalled();
+
+      gone({}, { reason: 'oom', exitCode: 1 });
+      expect(win.reload).toHaveBeenCalledTimes(1);
+
+      gone({}, { reason: 'crashed', exitCode: 1 });
+      expect(win.reload).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(60_001);
+      gone({}, { reason: 'crashed', exitCode: 1 });
+      expect(win.reload).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('app lifecycle wiring', () => {
-  it('sets the max-connections-per-host command line switch before startup', () => {
-    expect(mockAppendSwitch).toHaveBeenCalledWith('max-connections-per-host', '32');
+  // Electron's Chromium has no max-connections-per-host switch: with it, the
+  // server still saw at most six streams per host.
+  it('[A54] does not set the dead max-connections-per-host switch', () => {
+    expect(mockAppendSwitch).not.toHaveBeenCalledWith('max-connections-per-host', expect.anything());
   });
 
   it('creates a BrowserWindow once whenReady resolves', () => {
@@ -366,6 +408,7 @@ describe('app lifecycle wiring', () => {
   });
 
   it('quits on window-all-closed for non-macOS platforms', () => {
+    mockAppQuit.mockClear();
     const originalPlatform = process.platform;
     Object.defineProperty(process, 'platform', { value: 'win32' });
     try {
@@ -386,6 +429,64 @@ describe('app lifecycle wiring', () => {
     } finally {
       Object.defineProperty(process, 'platform', { value: originalPlatform });
     }
+  });
+});
+
+// Chromium caps each host at six connections, and every MJPEG tile holds one
+// open. ignore-connections-limit lifts the cap for listed hosts, but only when
+// set before the app is ready, so main saves the hosts the renderer sends and
+// applies them on the next launch.
+describe('stream hosts and the connection limit', () => {
+  let userData: string;
+  const hostsFile = () => path.join(userData, 'stream-hosts.json');
+  const setHosts = (hosts: unknown) => ipcHandlers['connections:set-stream-hosts'](null, hosts);
+
+  beforeEach(() => {
+    userData = fs.mkdtempSync(path.join(os.tmpdir(), 'zmng-hosts-'));
+    fakeElectron.app.getPath.mockReturnValue(userData);
+  });
+  afterEach(() => {
+    fakeElectron.app.getPath.mockReturnValue('/tmp/zmninja-ng-test-userdata');
+    fs.rmSync(userData, { recursive: true, force: true });
+  });
+
+  it('[A54] saves the hosts and applies ignore-connections-limit before ready on the next launch', async () => {
+    expect(setHosts(['zm.example.com', '192.168.1.5', 'ZM.example.com'])).toBe(true);
+    expect(JSON.parse(fs.readFileSync(hostsFile(), 'utf8'))).toEqual(['192.168.1.5', 'zm.example.com']);
+
+    mockAppendSwitch.mockClear();
+    delete (require.cache as Record<string, unknown>)[require.resolve('../main.cjs')];
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('../main.cjs');
+    // Checked before the whenReady microtask runs: the switch only works pre-ready.
+    expect(mockAppendSwitch).toHaveBeenCalledWith('ignore-connections-limit', '192.168.1.5,zm.example.com');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+
+  it('[A54] rejects host input that is not a list of plain host names', () => {
+    expect(setHosts(['zm.example.com'])).toBe(true);
+    for (const bad of [
+      'zm.example.com',
+      [42],
+      ['a.example.com,b.example.com'],
+      ['zm.example.com --no-sandbox'],
+      ['zm.example.com:8080'],
+      [''],
+      Array.from({ length: 65 }, (_, i) => `h${i}.example.com`),
+      null,
+    ]) {
+      expect(setHosts(bad)).toBe(false);
+    }
+    expect(JSON.parse(fs.readFileSync(hostsFile(), 'utf8'))).toEqual(['zm.example.com']);
+  });
+
+  it('[A54] ignores a saved hosts file that is malformed', () => {
+    fs.writeFileSync(hostsFile(), JSON.stringify(['ok.example.com', 'bad,host']));
+    mockAppendSwitch.mockClear();
+    delete (require.cache as Record<string, unknown>)[require.resolve('../main.cjs')];
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    require('../main.cjs');
+    expect(mockAppendSwitch).not.toHaveBeenCalledWith('ignore-connections-limit', expect.anything());
   });
 });
 

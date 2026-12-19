@@ -49,6 +49,7 @@ export function NotificationModeSection({
             <button
               type="button"
               onClick={() => onModeChange('es')}
+              aria-pressed={(settings.notificationMode || 'es') === 'es'}
               className={`p-3 rounded-lg border text-left transition-colors ${
                 (settings.notificationMode || 'es') === 'es'
                   ? 'border-primary bg-primary/5'
@@ -66,6 +67,7 @@ export function NotificationModeSection({
             <button
               type="button"
               onClick={() => onModeChange('direct')}
+              aria-pressed={settings.notificationMode === 'direct'}
               disabled={directModeAvailable !== true}
               className={`p-3 rounded-lg border text-left transition-colors ${
                 settings.notificationMode === 'direct'
@@ -115,7 +117,7 @@ export function NotificationModeSection({
                   onPollingIntervalRestart();
                 }}
               >
-                <SelectTrigger className="w-28" data-testid="polling-interval-select">
+                <SelectTrigger aria-label={t('notification_settings.polling_interval')} className="w-28" data-testid="polling-interval-select">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

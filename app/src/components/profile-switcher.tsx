@@ -11,6 +11,7 @@ import { useNavigate } from 'react-router-dom';
 import { useProfileStore } from '../stores/profile';
 import { useShallow } from 'zustand/react/shallow';
 import { log, LogLevel } from '../lib/logger';
+import { profileErrorMessage } from '../lib/profile/profile-error';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -81,8 +82,10 @@ export function ProfileSwitcher() {
       await switchProfile(profileId);
       if (abort.signal.aborted) return;
 
-      toast.dismiss(loadingToast);
-      toast.success(t('profiles.switched_to', { name }));
+      // Replace the loading toast by id: a dismiss(id) that reaches sonner's
+      // Toaster before the toast itself is lost, and a loading toast never
+      // times out.
+      toast.success(t('profiles.switched_to', { name }), { id: loadingToast });
       setIsLoading(false);
       // The page this profile (or group) was last on (refs #337): the app
       // remembers one per profile and reopens on it at startup, and a switch
@@ -96,10 +99,9 @@ export function ProfileSwitcher() {
     } catch (error: unknown) {
       if (abort.signal.aborted) return;
 
-      toast.dismiss(loadingToast);
-      const message = error instanceof Error ? error.message : String(error);
       toast.error(t('profiles.switch_failed'), {
-        description: message || t('common.unknown_error'),
+        id: loadingToast,
+        description: profileErrorMessage(error, t),
       });
       setIsLoading(false);
     }

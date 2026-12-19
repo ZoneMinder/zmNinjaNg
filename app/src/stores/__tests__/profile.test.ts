@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
 import { useProfileStore } from '../profile';
 import { useAuthStore, getAuthSlice } from '../auth';
@@ -11,6 +11,11 @@ import { asProfileId, ALL_PROFILES_ID } from '../../api/types';
 import { getSession, hasSession, dropAllSessions } from '../../services/sessions';
 import { useNotificationStore } from '../notifications';
 import { useDeleteSelectionStore, eventSelectionKey } from '../deleteSelection';
+import { useSettingsStore } from '../settings';
+import { useDashboardStore } from '../dashboard';
+import { useEventFavoritesStore } from '../eventFavorites';
+import { MobilePushService } from '../../services/pushNotifications';
+import { API_REQUEST } from '../../lib/zmninja-ng-constants';
 
 vi.mock('../../api/store-gates', () => ({
   createStoreApiClient: vi.fn(() => ({ mock: true })),
@@ -444,6 +449,40 @@ describe('Profile Store', () => {
     await expect(reLoginForB()).resolves.toBe(false);
   });
 
+  it('[A79] reLoginFor(id) stops logging in once the server refuses the password, until the retry window passes or the password changes', async () => {
+    const refused = Object.assign(new Error('Unauthorized'), { status: 401, host: 'w.test' });
+    const postForm = vi.fn().mockRejectedValue(refused);
+    vi.mocked(createStoreApiClient).mockImplementation(() => ({ postForm }) as never);
+    vi.mocked(getSecureValue).mockResolvedValue('wrong-secret');
+    useProfileStore.setState({
+      profiles: [
+        { id: asProfileId('w'), name: 'W', apiUrl: 'https://w.test', portalUrl: 'https://w.test', cgiUrl: 'https://w.test/cgi-bin', isDefault: true, createdAt: 1, username: 'admin-w', password: 'stored-securely' },
+      ],
+      currentProfileId: asProfileId('w'),
+    });
+    getSession(asProfileId('w'));
+    const reLogin = vi.mocked(createStoreApiClient).mock.calls[0][1] as () => Promise<boolean>;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+
+    // Every polled request calls reLogin; only the first may reach the server.
+    await expect(reLogin()).resolves.toBe(false);
+    await expect(reLogin()).resolves.toBe(false);
+    await expect(reLogin()).resolves.toBe(false);
+    expect(postForm).toHaveBeenCalledTimes(1);
+
+    now.mockReturnValue(1_000_000 + API_REQUEST.refusedLoginRetryMs);
+    await expect(reLogin()).resolves.toBe(false);
+    expect(postForm).toHaveBeenCalledTimes(2);
+
+    // A new password drops the session; its rebuilt re-login tries at once.
+    await useProfileStore.getState().updateProfile(asProfileId('w'), { password: 'right-secret' });
+    getSession(asProfileId('w'));
+    const reLoginAfterEdit = vi.mocked(createStoreApiClient).mock.calls.at(-1)![1] as () => Promise<boolean>;
+    await expect(reLoginAfterEdit()).resolves.toBe(false);
+    expect(postForm).toHaveBeenCalledTimes(3);
+    now.mockRestore();
+  });
+
   it('getFreshAccessToken(B) self-heals via B\'s own reLogin, not the current profile\'s (refs #337)', async () => {
     const postFormA = vi.fn();
     const postFormB = vi.fn().mockResolvedValue({
@@ -690,6 +729,138 @@ describe('Profile Store', () => {
 
       await expect(useProfileStore.getState().switchProfile('p2')).rejects.toThrow();
       expect(useDeleteSelectionStore.getState().selectedKeys).toEqual([eventSelectionKey(asProfileId('p1'), '5')]);
+    });
+  });
+
+  describe('deleteProfile leaves nothing of the profile behind (refs #643 P4-3)', () => {
+    const p1 = { id: asProfileId('p1'), name: 'Home', apiUrl: 'http://a', portalUrl: 'http://a', cgiUrl: 'http://a/cgi-bin', isDefault: true, createdAt: 1 };
+    const p2 = { id: asProfileId('p2'), name: 'Away', apiUrl: 'http://b', portalUrl: 'http://b', cgiUrl: 'http://b/cgi-bin', isDefault: false, createdAt: 2 };
+    const p3 = { id: asProfileId('p3'), name: 'Shed', apiUrl: 'http://c', portalUrl: 'http://c', cgiUrl: 'http://c/cgi-bin', isDefault: false, createdAt: 3 };
+
+    function seedBuckets(ids: string[]) {
+      for (const id of ids) {
+        useSettingsStore.getState().updateProfileSettings(id, { defaultEventLimit: 77 });
+        useDashboardStore.setState((s) => ({ widgets: { ...s.widgets, [id]: [] } }));
+        useEventFavoritesStore.getState().addFavorite(id, '42');
+        useNotificationStore.getState().updateProfileSettings(id, { host: `${id}.es` });
+        useNotificationStore.setState((s) => ({
+          profileEvents: { ...s.profileEvents, [id]: [{ EventId: 1 } as never] },
+        }));
+      }
+    }
+
+    it('[A46] removes the settings, dashboard, favorites and notification buckets of the deleted profile only', async () => {
+      useProfileStore.setState({ profiles: [p1, p2], currentProfileId: asProfileId('p2') });
+      seedBuckets(['p1', 'p2']);
+
+      await useProfileStore.getState().deleteProfile('p1');
+
+      expect(useSettingsStore.getState().profileSettings.p1).toBeUndefined();
+      expect(useDashboardStore.getState().widgets.p1).toBeUndefined();
+      expect(useEventFavoritesStore.getState().getFavorites('p1')).toEqual([]);
+      expect(useNotificationStore.getState().profileSettings.p1).toBeUndefined();
+      expect(useNotificationStore.getState().profileEvents.p1).toBeUndefined();
+
+      expect(useSettingsStore.getState().profileSettings.p2?.defaultEventLimit).toBe(77);
+      expect(useDashboardStore.getState().widgets.p2).toEqual([]);
+      expect(useEventFavoritesStore.getState().getFavorites('p2')).toEqual(['42']);
+      expect(useNotificationStore.getState().profileSettings.p2?.host).toBe('p2.es');
+      expect(useNotificationStore.getState().profileEvents.p2).toHaveLength(1);
+    });
+
+    it('[A46] deleteAllProfiles removes every profile\'s buckets', async () => {
+      useProfileStore.setState({ profiles: [p1, p2], currentProfileId: asProfileId('p1') });
+      seedBuckets(['p1', 'p2']);
+
+      await useProfileStore.getState().deleteAllProfiles();
+
+      for (const id of ['p1', 'p2']) {
+        expect(useSettingsStore.getState().profileSettings[id]).toBeUndefined();
+        expect(useDashboardStore.getState().widgets[id]).toBeUndefined();
+        expect(useEventFavoritesStore.getState().getFavorites(id)).toEqual([]);
+        expect(useNotificationStore.getState().profileSettings[id]).toBeUndefined();
+        expect(useNotificationStore.getState().profileEvents[id]).toBeUndefined();
+      }
+    });
+
+    it('[A46] selects the first enabled profile when the current one is deleted', async () => {
+      useProfileStore.setState({
+        profiles: [p1, { ...p2, disabled: true }, p3],
+        currentProfileId: asProfileId('p1'),
+      });
+
+      await useProfileStore.getState().deleteProfile('p1');
+
+      expect(useProfileStore.getState().currentProfileId).toBe('p3');
+    });
+
+    it('[A46] selects nothing when every remaining profile is disabled', async () => {
+      useProfileStore.setState({
+        profiles: [p1, { ...p2, disabled: true }],
+        currentProfileId: asProfileId('p1'),
+      });
+
+      await useProfileStore.getState().deleteProfile('p1');
+
+      expect(useProfileStore.getState().currentProfileId).toBeNull();
+    });
+  });
+
+  describe('deleteProfile deregisters push first (refs #643 P4-2)', () => {
+    const push = {} as { deregisterProfile: MockInstance<MobilePushService['deregisterProfile']> };
+    const p1 = { id: asProfileId('p1'), name: 'Home', apiUrl: 'http://a', portalUrl: 'http://a', cgiUrl: 'http://a/cgi-bin', isDefault: true, createdAt: 1 };
+    const p2 = { id: asProfileId('p2'), name: 'Away', apiUrl: 'http://b', portalUrl: 'http://b', cgiUrl: 'http://b/cgi-bin', isDefault: false, createdAt: 2 };
+
+    beforeEach(() => {
+      useProfileStore.setState({ profiles: [p1, p2], currentProfileId: asProfileId('p2') });
+      useNotificationStore.setState({ profileSettings: {}, profileEvents: {} });
+      push.deregisterProfile = vi.spyOn(MobilePushService.prototype, 'deregisterProfile').mockResolvedValue(undefined);
+    });
+
+    afterEach(() => {
+      push.deregisterProfile.mockRestore();
+    });
+
+    it('[A47] deregisters the profile on its server before its password and session go', async () => {
+      useNotificationStore.getState().updateProfileSettings('p1', { enabled: true });
+      getSession(asProfileId('p1'));
+      let sessionAtCall: boolean | undefined;
+      push.deregisterProfile.mockImplementationOnce(async () => {
+        sessionAtCall = hasSession(asProfileId('p1'));
+      });
+
+      await useProfileStore.getState().deleteProfile('p1');
+
+      expect(push.deregisterProfile).toHaveBeenCalledWith('p1');
+      expect(sessionAtCall).toBe(true);
+      expect(push.deregisterProfile.mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(removeSecureValue).mock.invocationCallOrder[0]
+      );
+    });
+
+    it('[A47] skips deregistration when the profile never enabled notifications', async () => {
+      await useProfileStore.getState().deleteProfile('p1');
+
+      expect(push.deregisterProfile).not.toHaveBeenCalled();
+    });
+
+    it('[A47] still deletes the profile when deregistration fails', async () => {
+      useNotificationStore.getState().updateProfileSettings('p1', { enabled: true });
+      push.deregisterProfile.mockRejectedValueOnce(new Error('Push deregistration timed out'));
+
+      await useProfileStore.getState().deleteProfile('p1');
+
+      expect(useProfileStore.getState().profiles.map((p) => p.id)).toEqual(['p2']);
+      expect(removeSecureValue).toHaveBeenCalledWith('password_p1');
+    });
+
+    it('[A47] deleteAllProfiles deregisters every profile that enabled notifications', async () => {
+      useNotificationStore.getState().updateProfileSettings('p2', { enabled: true });
+
+      await useProfileStore.getState().deleteAllProfiles();
+
+      expect(push.deregisterProfile).toHaveBeenCalledTimes(1);
+      expect(push.deregisterProfile).toHaveBeenCalledWith('p2');
     });
   });
 });

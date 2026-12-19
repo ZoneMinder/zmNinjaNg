@@ -135,6 +135,16 @@ describe('Settings Page', () => {
     expect(stored().defaultEventLimit).toBe(400);
   });
 
+  // The row label was a plain div, so a screen reader said "switch, on" with
+  // no setting name (refs #643 P8-2).
+  it('[A35] names each switch by its row label', () => {
+    renderSettings();
+    expect(screen.getByRole('switch', { name: 'monitor_detail.insomnia_label' }))
+      .toBe(screen.getByTestId('settings-insomnia-switch'));
+    expect(screen.getByRole('switch', { name: 'settings.appearance.tv_mode' }))
+      .toBe(screen.getByTestId('settings-tv-mode'));
+  });
+
   it('saves the auto-refresh interval as typed and turns it off from the Off preset', () => {
     renderSettings();
     const input = screen.getByTestId('settings-auto-refresh') as HTMLInputElement;

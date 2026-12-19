@@ -141,6 +141,20 @@ describe('EventsWidget', () => {
     expect(getSessionSpy).toHaveBeenCalledWith(profileA.id);
   });
 
+  it('[A32] writes a 5400-second event as 1.5hr', async () => {
+    seedScope([profileA]);
+    const long = event('9', 'Long Event', '2026-08-03 09:00:00');
+    vi.mocked(getEvents).mockResolvedValue({
+      events: [{ Event: { ...long.Event, Length: '5400' } }],
+      pagination: { totalCount: 1 },
+    } as never);
+
+    const { container } = renderWidget();
+
+    await waitFor(() => expect(container).toHaveTextContent('Long Event'));
+    expect(container).toHaveTextContent('1.5hr');
+  });
+
   it('does not throw when rendered under the All-mode sentinel with zero events yet', () => {
     seedScope([profileA, profileB]);
     vi.mocked(getEvents).mockResolvedValue({ events: [] } as never);

@@ -163,14 +163,14 @@ function NotificationHistoryItemComponent({ event, showProfileChip, onView, onMa
             </>
           )}
         </div>
-        <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground/70 mt-0.5 flex-wrap">
+        <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground mt-0.5 flex-wrap">
           <span>{fmtDateTimeShort(new Date(event.receivedAt))}</span>
           <span>·</span>
           <SourceIcon source={event.source} />
           <span>{formatDistanceToNow(event.receivedAt, { addSuffix: true })}</span>
         </div>
         {canView && (
-          <div className="flex items-center gap-1.5 text-[9px] text-muted-foreground/50 mt-0.5">
+          <div className="flex items-center gap-1.5 text-[9px] text-muted-foreground mt-0.5">
             <span>{t('notification_history.event_id', { id: event.EventId })}</span>
             <span>·</span>
             <span>{t('notification_history.monitor_id', { id: event.MonitorId })}</span>

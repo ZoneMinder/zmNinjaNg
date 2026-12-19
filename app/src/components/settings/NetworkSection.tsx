@@ -192,7 +192,7 @@ export function NetworkSection({
                     </p>
                   )}
                 </div>
-                <Switch
+                <Switch aria-label={t('settings.allow_self_signed_certs')}
                   id="self-signed-certs"
                   checked={serverSettings.allowSelfSignedCerts}
                   onCheckedChange={handleSelfSignedCertsChange}
@@ -238,7 +238,7 @@ export function NetworkSection({
                   desc={t('settings.api_timeout_desc')}
                 />
                 <div className="flex flex-wrap items-center gap-3">
-                  <Input
+                  <Input aria-label={t('settings.api_timeout')}
                     id="api-timeout"
                     type="number"
                     min={API_REQUEST.minTimeoutSeconds}

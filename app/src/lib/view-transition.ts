@@ -25,6 +25,14 @@ export function prefersReducedMotion(): boolean {
 }
 
 /**
+ * The `behavior` for a scripted scroll. A script's 'smooth' overrides the CSS
+ * reduced-motion rule, so callers ask here instead of writing 'smooth'.
+ */
+export function scrollBehavior(): ScrollBehavior {
+  return prefersReducedMotion() ? 'auto' : 'smooth';
+}
+
+/**
  * Run `apply` (a React state update, typically) inside a view transition when
  * the browser supports one, and directly otherwise.
  */

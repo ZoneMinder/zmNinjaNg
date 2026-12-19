@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useTimelineFilters } from '../useTimelineFilters';
-import { ALL_PROFILES_ID } from '../../api/types';
+import { ALL_PROFILES_ID, asProfileId } from '../../api/types';
 
 vi.mock('../../api/store-gates', () => import('../../tests/fake-store-gates'));
 vi.mock('../../lib/security/secureStorage', () => import('../../tests/fake-secure-storage'));
@@ -182,6 +182,40 @@ describe('useTimelineFilters persisted quick range (refs #556)', () => {
   });
 });
 
+
+describe('useTimelineFilters profile switch without remount', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    resetProfileFixture();
+    resetFakeStoreGates();
+  });
+
+  it('[A25] re-anchors the next profile\'s saved quick range to now, and not the user\'s own edits', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 9, 10, 12, 0, 0));
+    seedProfiles(['profile-1', 'profile-2'], {
+      current: 'profile-1',
+      settings: {
+        'profile-2': {
+          timelinePageFilters: {
+            ...DEFAULT_SETTINGS.timelinePageFilters,
+            activeQuickRange: 8,
+            startDateTime: '2026-10-01T04:00',
+            endDateTime: '2026-10-01T12:00',
+          },
+        },
+      },
+    });
+    const { result } = renderHook(() => useTimelineFilters());
+
+    act(() => { useProfileStore.setState({ currentProfileId: asProfileId('profile-2') }); });
+    expect(result.current.startDateInput).toBe('2026-10-10T04:00');
+    expect(result.current.endDateInput).toBe('2026-10-10T12:00');
+
+    act(() => { result.current.setEndDateInput('2026-10-09T12:00'); });
+    expect(result.current.endDateInput).toBe('2026-10-09T12:00');
+  });
+});
 
 describe('useTimelineFilters clearDateRange', () => {
   afterEach(() => {

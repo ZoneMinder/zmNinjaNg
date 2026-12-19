@@ -67,8 +67,9 @@ import { useFillHeight } from '../components/montage/hooks/useFillHeight';
 import { TileSwapMenu } from '../components/montage/TileSwapMenu';
 import { thumbnailTargets } from '../components/montage/swap-targets';
 import {
-  lockedLayout, placeInCell, slotsFor, swapInSlots, templateKeyOf, unlockedLayout,
+  fillEmptyCells, lockedLayout, placeInCell, slotsFor, swapInSlots, templateKeyOf, unlockedLayout,
 } from '../components/montage/template-lock';
+import { monitorPath } from '../lib/navigation';
 
 // Clears the applied template when another layout replaces it (refs #631).
 // The lock stays, so the next template applies locked.
@@ -467,7 +468,7 @@ export default function Montage() {
     const mon = cappedMonitors[focusedMonitorIndex];
     if (mon) {
       navigate(
-        mon.profileId ? `/all/monitors/${mon.profileId}/${mon.Monitor.Id}` : `/monitors/${mon.Monitor.Id}`,
+        monitorPath(mon.Monitor.Id, mon.profileId),
         { state: { from: '/montage' } }
       );
     }
@@ -552,6 +553,15 @@ export default function Montage() {
     const cell = locked?.cellIds.indexOf(cellTileId) ?? -1;
     if (!template || cell < 0) return;
     updateGroupLayout({ templateSlots: placeInCell(template.slots, cell, monitorTileId) });
+  };
+  // Free monitors into the empty cells, in montage order; offered only when
+  // there is at least one of each.
+  const canFillEmptyCells = !!locked && locked.emptyIds.length > 0 && locked.hidden.length > 0;
+  const handleFillEmptyCells = () => {
+    if (!template || !locked) return;
+    updateGroupLayout({
+      templateSlots: fillEmptyCells(template.slots, locked.cellIds, locked.hidden.map(tileIdFor)),
+    });
   };
 
   const handleFeedFitChange = (value: string) => {
@@ -729,6 +739,7 @@ export default function Montage() {
                 onApplyTemplate={handleApplyTemplate}
                 templateLock={!lockOn ? 'off' : locked ? 'on' : 'armed'}
                 onToggleTemplateLock={handleToggleTemplateLock}
+                onFillEmptyCells={canFillEmptyCells ? handleFillEmptyCells : undefined}
               />
               <Button
                 onClick={handleEditModeToggle}
@@ -829,7 +840,12 @@ export default function Montage() {
         ref={setScrollContainer}
         {...pinchZoom.bind()}
         className={cn(
-          'flex-1 overflow-auto bg-muted/10',
+          // The stable gutter keeps a desktop scrollbar from changing the
+          // grid's width as it comes and goes. At zoom 1 the grid is exactly
+          // as wide as this box, and the tiles' rounding can still poke out
+          // by a pixel, so only a zoomed grid may scroll sideways.
+          'flex-1 overflow-y-auto [scrollbar-gutter:stable] bg-muted/10',
+          pinchZoom.scale > 1 ? 'overflow-x-auto' : 'overflow-x-hidden',
           isFullscreen
             ? 'pt-[calc(var(--fullscreen-toolbar-h)+var(--sai-top,env(safe-area-inset-top)))] overscroll-contain'
             : 'touch-pan-y'

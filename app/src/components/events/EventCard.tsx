@@ -9,6 +9,7 @@
 import { memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDateTimeFormat } from '../../hooks/useDateTimeFormat';
+import { formatCompactDuration } from '../../lib/format-date-time';
 import { Card } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { EventThumbnail } from './EventThumbnail';
@@ -25,7 +26,8 @@ import type { EventCardProps } from '../../api/types';
 import { useTranslation } from 'react-i18next';
 import { cn } from '../../lib/utils';
 import { useCurrentProfile } from '../../hooks/useCurrentProfile';
-import { resolveOwnMonitorIds } from '../../hooks/useScopedEvents';
+import { ownEventFilters } from '../../hooks/useScopedEvents';
+import { eventPath } from '../../lib/navigation';
 import { TagChipList } from './TagChip';
 import { formatEventRelative, isWithinDays } from '../../lib/relative-time';
 import { RELATIVE_TIME_LIST_WINDOW_DAYS } from '../../lib/zmninja-ng-constants';
@@ -61,21 +63,9 @@ function EventCardComponent({ event, monitorName, profileId, profileChip, monito
     s.selectedKeys.includes(eventSelectionKey(ownerProfileId, event.Id)));
   const openEvent = () => {
     markViewed(event.Id);
-    // All mode: deep route carries the owning profile so EventDetail
-    // resolves its session from it instead of the (absent) current
-    // profile (refs #337).
-    const path = profileId ? `/all/events/${profileId}/${event.Id}` : `/events/${event.Id}`;
-    // The shared eventFilters object's monitorId can carry composite
-    // `${profileId}:${monitorId}` tokens from the All-mode camera filter
-    // (refs #337 I6) - riding that into nav state sends a bogus
-    // `MonitorId:profile-b:3` segment to getAdjacentEvent, silently
-    // breaking prev/next. Strip to this row's own bare ids before
-    // navigating; a bare (single-mode) monitorId passes through unchanged
-    // (round 2).
-    const navEventFilters = eventFilters && ownerProfileId
-      ? { ...eventFilters, monitorId: resolveOwnMonitorIds(eventFilters.monitorId, ownerProfileId) }
-      : eventFilters;
-    navigate(path, { state: { from: '/events', eventFilters: navEventFilters } });
+    navigate(eventPath(event.Id, profileId), {
+      state: { from: '/events', eventFilters: ownEventFilters(eventFilters, ownerProfileId) },
+    });
   };
 
   const startTime = new Date(event.StartDateTime.replace(' ', 'T'));
@@ -216,7 +206,7 @@ function EventCardComponent({ event, monitorName, profileId, profileChip, monito
                 data-testid="event-duration"
               >
                 <Hourglass className="h-3 w-3 sm:h-4 sm:w-4" />
-                {event.Length}s
+                {formatCompactDuration(Number(event.Length))}
               </div>
             </div>
           </div>

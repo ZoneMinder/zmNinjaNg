@@ -189,7 +189,7 @@ export function LiveStreamingSection({
                   desc={t('settings.refresh_interval_desc')}
                 />
                 <div className="flex flex-wrap items-center gap-3">
-                  <Input
+                  <Input aria-label={t('settings.refresh_interval')}
                     id="refresh-interval"
                     type="number"
                     min="1"
@@ -219,7 +219,7 @@ export function LiveStreamingSection({
                 desc={t('settings.stream_fps_desc')}
               />
               <div className="flex flex-wrap items-center gap-3">
-                <Input
+                <Input aria-label={t('settings.stream_fps')}
                   id="stream-fps"
                   type="number"
                   min="1"
@@ -251,7 +251,7 @@ export function LiveStreamingSection({
                 desc={t('settings.stream_scale_desc')}
               />
               <div className="flex flex-wrap items-center gap-3">
-                <Input
+                <Input aria-label={t('settings.stream_scale')}
                   id="stream-scale"
                   type="number"
                   min="10"

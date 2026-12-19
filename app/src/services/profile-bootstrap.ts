@@ -357,8 +357,10 @@ export async function bootstrapSSLTrust(
     await applyTrustedCertificates();
 
     // Migration: self-signed certs enabled but no fingerprint stored.
-    // Fetch the cert and signal the UI to show the TOFU dialog.
-    if (!settings.trustedCertFingerprint && profile.portalUrl) {
+    // Fetch the cert and signal the UI to show the TOFU dialog. An http
+    // portal has no certificate to fetch (and the iOS fetch never settled for
+    // one, which held up login), so only https is asked.
+    if (!settings.trustedCertFingerprint && profile.portalUrl?.startsWith('https://')) {
       log.profileService('Self-signed certs enabled without fingerprint, triggering TOFU migration', LogLevel.INFO);
       const certInfo = await getServerCertFingerprint(profile.portalUrl);
       if (certInfo) {

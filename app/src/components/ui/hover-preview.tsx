@@ -302,6 +302,12 @@ export function HoverPreview({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
+  // A preview open (or about to open) when it becomes disabled closes.
+  useEffect(() => {
+    if (disabled) closePreview();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [disabled]);
+
   // Dismiss when the app is backgrounded (native only, while open).
   useCapacitorListener(
     () => import('@capacitor/app').then((m) => ({ plugin: m.App })),

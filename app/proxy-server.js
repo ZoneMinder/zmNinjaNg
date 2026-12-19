@@ -1,6 +1,7 @@
 import express from 'express';
 import { createProxyMiddleware } from 'http-proxy-middleware';
 import https from 'https';
+import { pathToFileURL } from 'url';
 
 const app = express();
 const PORT = 3001;
@@ -103,22 +104,32 @@ app.use('/proxy', (req, res, next) => {
     pathRewrite: {
       '^/proxy': '', // Remove /proxy prefix
     },
-    onProxyReq: (proxyReq) => {
-      // Remove our custom header before forwarding
-      proxyReq.removeHeader('x-target-host');
-      // Disable compression to avoid issues
-      proxyReq.removeHeader('accept-encoding');
-      proxyReq.setHeader('accept-encoding', 'identity');
-    },
-    onError: (err, req, res) => {
-      console.error('[Proxy Error]', err.message);
-      res.status(500).json({ error: err.message });
+    // http-proxy-middleware v3 reads hooks from `on` only.
+    on: {
+      proxyReq: (proxyReq) => {
+        // Remove our custom header before forwarding
+        proxyReq.removeHeader('x-target-host');
+        // Disable compression to avoid issues
+        proxyReq.removeHeader('accept-encoding');
+        proxyReq.setHeader('accept-encoding', 'identity');
+      },
+      error: (err, req, res) => {
+        console.error('[Proxy Error]', err.message);
+        res.status(500).json({ error: err.message });
+      },
     },
   });
 
   proxy(req, res, next);
 });
 
-app.listen(PORT, () => {
-  console.log(`Proxy server running on http://localhost:${PORT}`);
-});
+export function startProxyServer(port = PORT) {
+  // Loopback only.
+  return app.listen(port, '127.0.0.1', () => {
+    console.log(`Proxy server running on http://localhost:${port}`);
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  startProxyServer();
+}

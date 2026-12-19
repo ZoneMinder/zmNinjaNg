@@ -8,7 +8,7 @@
  * wrong host.
  */
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 
 vi.mock('../../../api/store-gates', () => import('../../../tests/fake-store-gates'));
 vi.mock('../../../lib/security/secureStorage', () => import('../../../tests/fake-secure-storage'));
@@ -107,5 +107,43 @@ describe('MonitorRecentEvents thumbnail-chain profile scoping (refs #337 I2)', (
     const { getByTestId } = render(<MonitorRecentEvents monitor={monitor} />);
 
     expect(getByTestId('event-row').getAttribute('data-owner-profile-id')).toBe('current-profile');
+  });
+});
+
+describe('MonitorRecentEvents error state (refs #643 P3-8)', () => {
+  const failWith = (error: unknown) =>
+    useMonitorRecentEventsMock.mockReturnValue({
+      events: [],
+      isLoading: false,
+      isError: true,
+      error,
+      isFetching: false,
+      hidden: false,
+      count: 5,
+      toggleHidden: vi.fn(),
+      refetch: vi.fn(),
+    });
+
+  beforeEach(() => {
+    seedProfiles([makeProfile('current-profile')], { current: 'current-profile' });
+  });
+
+  afterEach(() => {
+    resetProfileFixture();
+    resetFakeStoreGates();
+  });
+
+  it('[A51] shows the auth message for a 401, as an alert', () => {
+    failWith(Object.assign(new Error('Unauthorized'), { status: 401 }));
+    render(<MonitorRecentEvents monitor={monitor} />);
+
+    expect(screen.getByRole('alert').textContent).toBe('common.auth_required');
+  });
+
+  it('[A51] says which host it could not reach', () => {
+    failWith(Object.assign(new Error('Network Error'), { host: 'zm.local' }));
+    render(<MonitorRecentEvents monitor={monitor} />);
+
+    expect(screen.getByRole('alert').textContent).toBe('common.cannot_reach_host');
   });
 });

@@ -467,8 +467,10 @@ function MontageMonitorComponent({
           );
           // Same wrapper the monitor cards use, so the preview behaves the
           // same everywhere: desktop only, its own connkey, torn down on close.
+          // Disabled while editing rather than unwrapped, so the player stays
+          // mounted and its stream is not restarted when edit mode toggles.
           return hoverPreview ? (
-            <MonitorHoverPreview monitor={monitor} profileId={profileId}>
+            <MonitorHoverPreview monitor={monitor} profileId={profileId} disabled={isEditing}>
               {player}
             </MonitorHoverPreview>
           ) : (

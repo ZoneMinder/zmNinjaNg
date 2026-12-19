@@ -9,7 +9,8 @@
  * mirrors.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, fireEvent, waitFor } from '@testing-library/react';
+import { toast } from 'sonner';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import NotificationSettings from '../NotificationSettings';
@@ -26,6 +27,17 @@ const pretendNative = () => {
 import { asProfileId, ALL_PROFILES_ID } from '../../api/types';
 import type { Profile } from '../../api/types';
 
+const push = vi.hoisted(() => ({
+  deregister: vi.fn(),
+  deregisterProfile: vi.fn(),
+}));
+vi.mock('../../services/pushNotifications', () => ({
+  getPushService: () => push,
+  setPushServiceStoreGates: vi.fn(),
+}));
+vi.mock('sonner', () => ({
+  toast: { info: vi.fn(), error: vi.fn(), success: vi.fn() },
+}));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (k: string) => k }),
 }));
@@ -73,7 +85,12 @@ vi.mock('../../components/NotificationBadge', () => ({
   NotificationBadge: () => null,
 }));
 vi.mock('../../components/notifications/NotificationModeSection', () => ({
-  NotificationModeSection: () => null,
+  NotificationModeSection: ({ onModeChange }: { onModeChange: (m: 'es' | 'direct') => void }) => (
+    <>
+      <button type="button" data-testid="mode-es" onClick={() => onModeChange('es')} />
+      <button type="button" data-testid="mode-direct" onClick={() => onModeChange('direct')} />
+    </>
+  ),
 }));
 vi.mock('../../components/notifications/ServerConfigSection', () => ({
   ServerConfigSection: () => null,
@@ -222,5 +239,117 @@ describe('NotificationSettings direct-mode badge reflects registration, not inte
     renderPage();
     expect(screen.getByText('notifications.status.direct_active').textContent)
       .toBe('notifications.status.direct_active');
+  });
+});
+
+/**
+ * Turning notifications off has a server half that can fail. The page used to
+ * log that failure and still say "disabled". Refs #643 P11-2.
+ */
+describe('NotificationSettings disable reports a failed deregistration', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    pretendNative();
+    vi.mocked(useCurrentProfile).mockReturnValue({
+      currentProfile: profileA, settings: {} as never, hasProfile: true, isAllMode: false,
+    });
+    vi.mocked(useProfileById).mockImplementation(() => ({ profile: profileA, settings: {} as never }));
+    vi.mocked(useProfileScope).mockReturnValue({
+      mode: 'single', profile: profileA, profiles: [profileA], settings: {} as never,
+    });
+    useNotificationStore.getState().updateProfileSettings(profileA.id, {
+      enabled: true, notificationMode: 'direct', host: 'a.zm.local', notificationId: 7,
+    });
+  });
+
+  afterEach(() => {
+    useNotificationStore.setState({ profileSettings: {} });
+    nativeSpy?.mockRestore();
+    nativeSpy = undefined;
+  });
+
+  it('[A48] shows an error toast, not the disabled toast, when deregistration fails', async () => {
+    push.deregister.mockRejectedValue(new Error('Network Error'));
+    renderPage();
+
+    fireEvent.click(screen.getByTestId('notification-enable-toggle'));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('notification_settings.disable_failed')
+    );
+    expect(push.deregister).toHaveBeenCalledWith('profile-a');
+    expect(toast.info).not.toHaveBeenCalledWith('notification_settings.notifications_disabled');
+  });
+
+  it('[A48] shows the disabled toast when deregistration succeeds', async () => {
+    push.deregister.mockResolvedValue(undefined);
+    renderPage();
+
+    fireEvent.click(screen.getByTestId('notification-enable-toggle'));
+
+    await waitFor(() =>
+      expect(toast.info).toHaveBeenCalledWith('notification_settings.notifications_disabled')
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * A mode switch used to register with the new backend and leave the old one
+ * holding the token, so both could push the same event. Refs #643 P4-2.
+ */
+describe('NotificationSettings mode switch deregisters the outgoing backend', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    pretendNative();
+    vi.mocked(useCurrentProfile).mockReturnValue({
+      currentProfile: profileA, settings: {} as never, hasProfile: true, isAllMode: false,
+    });
+    vi.mocked(useProfileById).mockImplementation(() => ({ profile: profileA, settings: {} as never }));
+    vi.mocked(useProfileScope).mockReturnValue({
+      mode: 'single', profile: profileA, profiles: [profileA], settings: {} as never,
+    });
+  });
+
+  afterEach(() => {
+    useNotificationStore.setState({ profileSettings: {} });
+    nativeSpy?.mockRestore();
+    nativeSpy = undefined;
+  });
+
+  it.each([
+    ['es', 'direct'],
+    ['direct', 'es'],
+  ] as const)('[A47] switching from %s to %s deregisters while the old mode is still set', async (from, to) => {
+    useNotificationStore.getState().updateProfileSettings(profileA.id, {
+      enabled: true, notificationMode: from, host: 'a.zm.local',
+    });
+    let modeAtCall: string | undefined;
+    push.deregisterProfile.mockImplementation(async (id: string) => {
+      modeAtCall = useNotificationStore.getState().getProfileSettings(id).notificationMode;
+    });
+    renderPage();
+
+    fireEvent.click(screen.getByTestId(`mode-${to}`));
+
+    await waitFor(() =>
+      expect(useNotificationStore.getState().getProfileSettings(profileA.id).notificationMode).toBe(to)
+    );
+    expect(push.deregisterProfile).toHaveBeenCalledWith('profile-a');
+    expect(modeAtCall).toBe(from);
+  });
+
+  it('[A47] a failed deregistration does not stop the switch', async () => {
+    useNotificationStore.getState().updateProfileSettings(profileA.id, {
+      enabled: true, notificationMode: 'es', host: 'a.zm.local',
+    });
+    push.deregisterProfile.mockRejectedValue(new Error('Push deregistration timed out'));
+    renderPage();
+
+    fireEvent.click(screen.getByTestId('mode-direct'));
+
+    await waitFor(() =>
+      expect(useNotificationStore.getState().getProfileSettings(profileA.id).notificationMode).toBe('direct')
+    );
   });
 });

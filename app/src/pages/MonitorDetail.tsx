@@ -58,6 +58,7 @@ import { markPermissionDenied, useIsPermissionDenied } from '../stores/permissio
 import { MonitorControlsCard } from '../components/monitor-detail/MonitorControlsCard';
 import { ZoomControls } from '../components/ui/zoom-controls';
 import { ErrorBanner, DetailPageSkeleton } from '../components/ui/query-state';
+import { resolveQueryError } from '../lib/query/query-error';
 import { ZmsProbeBanner } from '../components/monitors/ZmsProbeBanner';
 import { MonitorRecentEvents } from '../components/monitors/MonitorRecentEvents';
 import { useMainScrollRestoration } from '../hooks/useMainScrollRestoration';
@@ -322,7 +323,10 @@ export default function MonitorDetail() {
   if (error || !monitor || !ownerProfile) {
     return (
       <div className="p-8">
-        <ErrorBanner icon={AlertTriangle} message={t('monitor_detail.load_error')} />
+        <ErrorBanner
+          icon={AlertTriangle}
+          message={error ? resolveQueryError(error, t, { fallbackKey: 'monitor_detail.load_error' }) : t('monitor_detail.load_error')}
+        />
         <Button onClick={goBack} className="mt-4">
           {t('common.go_back')}
         </Button>

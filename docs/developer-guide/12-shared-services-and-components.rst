@@ -24,6 +24,7 @@ Tell a wrong CGI path from an offline monitor   Stream path probe (``lib/zm/zms-
 Store a password or a PIN                       Secure storage, Crypto utilities
 Give a monitor its own streaming port           Multi-port resolution (``lib/monitor/multiport.ts``)
 Show a query error to the user                  Query error resolution (``lib/query/query-error.ts``)
+Show a failed profile add, edit or switch       Profile error message (``lib/profile/profile-error.ts``)
 Navigate from outside a React component         Navigation service (``lib/navigation.ts``)
 Save a montage layout per monitor group         Group-keyed montage settings (``stores/settings.ts``)
 Count events the user has not seen yet          Monitor seen watermarks (``stores/monitorSeen.ts``)
@@ -60,7 +61,9 @@ stored. It works mostly by field name, which is why values belong in the
 context object rather than interpolated into the message: a key named
 ``password`` is redacted wherever it appears, while the same secret pasted
 into a sentence is only found if it happens to match one of the string
-rules.
+rules. Those rules cover URLs (percent-encoded ones are decoded first),
+``key=value`` form text, and quoted keys in JSON text, such as
+``"access_token":"..."`` in a server reply that failed to parse.
 
 Pass details as the object they are. Serializing them yourself flattens away
 the keys the sanitizer matches on, and the secrets inside survive redaction.
@@ -179,13 +182,20 @@ requests and do not touch the WebView; ``isEnabled()`` reports that state;
 ``setTrustedFingerprints({ entries })`` takes one host and fingerprint pair per
 host and installs the WebView SSL handler only when the list is non-empty;
 ``getServerCertFingerprint({ url })`` returns the leaf certificate's
-fingerprint, subject, issuer, and expiry.
+fingerprint, subject, issuer, and expiry. It rejects when no certificate
+arrives: a refused connection, a DNS failure, a 10 second timeout, or an
+``http`` URL. On iOS the TLS challenge handler and the request's completion
+can both try to settle the call, so ``CertFetchDelegate.finish`` lets only the
+first one through.
 
 On Android, ``onReceivedSslError`` proceeds for a host with no stored
 fingerprint. For a host with one, it extracts the certificate via
 ``SslCertificate.saveState()``, computes SHA-256, and calls ``proceed()``
 only on a match; HTTP requests go through
-a ``TrustManager`` that validates fingerprints. On iOS, both ``URLProtocol``
+a ``TrustManager`` that validates fingerprints. Its hostname verifier
+(``hostnameAccepted``) passes a certificate whose name matches; for a host
+with a stored fingerprint whose certificate name does not match, it passes
+only the pinned certificate. On iOS, both ``URLProtocol``
 and ``WKNavigationDelegate`` validate with CommonCrypto SHA-256.
 
 Electron gets trust without pinning. ``applyTrustedCertificates`` forwards to
@@ -201,8 +211,8 @@ no-op: Chromium validates the certificate and the page cannot override it.
 ``services/profile-bootstrap.ts`` runs before ``bootstrapAuth()``, because a
 login request to a self-signed server fails if trust is not already applied.
 When ``allowSelfSignedCerts`` is true but ``trustedCertFingerprint`` is null
-(a profile created before pinning existed), it fetches the certificate and
-signals the UI through ``lib/security/cert-trust-event.ts``, which
+(a profile created before pinning existed) and the portal is ``https``, it
+fetches the certificate and signals the UI through ``lib/security/cert-trust-event.ts``, which
 ``AppLayout`` listens to in order to show the trust dialog.
 
 The pieces: ``lib/security/ssl-trust.ts`` (JS interface),
@@ -266,7 +276,10 @@ Discovery (``services/discovery.ts``)
 
 Users type a hostname. Discovery probes for the API endpoint
 and derives ``portalUrl``, ``apiUrl``, and ``cgiUrl`` from wherever it finds
-one. It tries HTTPS before HTTP for a scheme-less input, probes ``/zm/api``
+one. It tries HTTPS before HTTP for a scheme-less input (and sets
+``httpFallback`` on the result when only HTTP answered, which ``ProfileForm``
+and the ``Profiles`` edit dialog show as a warning toast once the profile is
+saved; an edit to the current profile reloads when that toast closes), probes ``/zm/api``
 then ``/api``, and skips the remaining probes on a connection error rather
 than a 404, since a refused connection means the host is wrong, not the path.
 It reads ``ZM_PATH_ZMS`` from the server config, logging in once first when
@@ -831,6 +844,20 @@ few pixels. It returns a function that removes the listeners.
 
 **Used by:** ``main.tsx``, on iOS only.
 
+Control names from the row label (``components/ui/control-label.ts``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+A ``Switch``, ``SelectTrigger`` or ``Input`` draws no text of its own, so
+without a label a screen reader says "switch, on" and nothing else. Both
+``SettingsRow`` components (``components/settings/SettingsLayout.tsx`` and
+``components/monitor-detail/SettingsRow.tsx``) make an id with ``useId`` and
+put it in ``ControlLabelContext``. ``RowLabel``, or the monitor row's
+``label``, puts that id on the label text, and the three controls use it as
+``aria-labelledby`` unless the call site gives ``aria-label`` or
+``aria-labelledby`` itself. A control outside such a row needs an
+``aria-label``, a ``title``, a ``placeholder`` or a ``<Label htmlFor>``;
+``app/src/tests/control-consistency.test.ts`` fails on one that has none.
+
 API validator (``lib/zm/api-validator.ts``)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -983,6 +1010,21 @@ to an empty array.
 
 **Used by:** ``api/monitors.ts`` and ``api/events.ts``.
 
+Profile error message (``lib/profile/profile-error.ts``)
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Discovery and the profile store throw English messages meant for the log.
+``profileErrorMessage(err, t)`` turns the ones a user can cause into locale
+text: a ``DiscoveryError`` by its ``code`` (``API_NOT_FOUND`` keeps the tried
+URLs as the ``urls`` value; ``STOPPED`` already carries a translated message),
+and a ``ProfileGuardError`` with code ``NAME_TAKEN``. Anything else goes
+through ``resolveQueryError``. The original message is logged. It matches on
+``name`` and ``code`` rather than ``instanceof``, so it imports neither the
+service nor the store.
+
+**Used by:** ``pages/ProfileForm.tsx``, ``pages/Profiles.tsx`` and
+``components/profile-switcher.tsx``.
+
 
 Watermark date math (``lib/event/watermark.ts``)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -1085,6 +1127,21 @@ weeks later straight into a transient event playback screen.
 **Used by:** ``services/pushNotifications.ts``,
 ``components/NotificationHandler.tsx``.
 
+The same file builds every route to one event or monitor.
+``eventPath(id, profileId?)`` and ``monitorPath(id, profileId?)`` return the
+``/all/events/:profileId/:id`` or ``/all/monitors/:profileId/:id`` deep route
+when given the owning profile, and the bare ``/events/:id`` or
+``/monitors/:id`` route otherwise. Pass the owning profile whenever an
+aggregate can be selected: EventDetail and MonitorDetail read their server
+from that route segment, and on a bare route they look up the aggregate,
+find no server and show the error state. ``agents-contracts.test.ts`` fails a
+hand-built ``/all/`` template outside this file and ``App.tsx``.
+
+An event opened from a list also carries the page's filters for prev/next.
+``ownEventFilters`` (``hooks/useScopedEvents.ts``) cuts the composite
+``profileId:monitorId`` tokens down to the owning profile's bare ids first,
+so the list and grid views hand EventDetail the same state.
+
 Kiosk PIN (``lib/kioskPin.ts``)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -1186,7 +1243,7 @@ free of store imports.
 Token freshness
 ~~~~~~~~~~~~~~~
 
-``useFreshAccessToken`` and ``useAuthStore.getState().getFreshAccessToken()``
+``useFreshAccessToken(profileId)`` and ``useAuthStore.getState().getFreshAccessToken(profileId)``
 gate any URL that the browser or native runtime loads directly with a token
 embedded in it. :doc:`07-api-and-data-fetching` covers the leeway window and
 the refresh-then-relogin fallthrough.

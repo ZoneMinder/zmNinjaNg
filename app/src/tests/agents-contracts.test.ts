@@ -103,6 +103,15 @@ describe('AGENTS.project.md architecture contracts', () => {
     const listed = pathLine.match(/`app\/src\/locales\/` \(([^)]+)\)/)?.[1].split(/,\s*/) ?? [];
     expect(listed.sort()).toEqual([...LANGUAGE_CODES].sort());
   });
+
+  it('[A60] Getting Started lists every bundled locale', () => {
+    // It said 7 languages and left out Persian for months after fa shipped.
+    const md = fs.readFileSync(path.join(repoRoot, 'docs/user-guide/getting-started.md'), 'utf8');
+    const row = md.split('\n').find((l) => l.startsWith('| Internationalization')) ?? '';
+    const listed = row.match(/\(([A-Z, ]+)\)/)?.[1].split(/,\s*/).map((c) => c.toLowerCase()) ?? [];
+    expect(listed.sort()).toEqual([...LANGUAGE_CODES].sort());
+    expect(row).toContain(`${LANGUAGE_CODES.length} languages`);
+  });
 });
 
 describe('AGENTS.md stays portable', () => {
@@ -177,13 +186,14 @@ describe('agent entry files load the instructions', () => {
 });
 
 describe('knowledge files stay evidence-backed and private-data-free (M5)', () => {
-  const knowledgeFiles = [
-    'agents/project/domain-context.md',
-    'agents/project/llm-models.md',
-    'agents/generic/claude-workflows.md',
-    'agents/project/glossary.md',
-    'agents/project/out-of-scope.md',
-  ];
+  // Every playbook under agents/, so a new one is checked without a list edit.
+  const knowledgeFiles = (function mdUnder(dir: string): string[] {
+    return fs.readdirSync(path.join(repoRoot, dir), { withFileTypes: true }).flatMap((entry) => {
+      const rel = `${dir}/${entry.name}`;
+      if (entry.isDirectory()) return mdUnder(rel);
+      return entry.name.endsWith('.md') ? [rel] : [];
+    });
+  })('agents');
 
   it('the PR template offers the Acceptance heading the pr-gates.yml job requires', () => {
     // This asserts the template only. It is NOT the gate on P1's
@@ -207,9 +217,14 @@ describe('knowledge files stay evidence-backed and private-data-free (M5)', () =
     }
   });
 
-  it('every commit hash cited in domain-context exists in this repo', () => {
-    const md = fs.readFileSync(path.join(repoRoot, 'agents/project/domain-context.md'), 'utf8');
-    const hashes = [...new Set([...md.matchAll(/\b[0-9a-f]{8}\b/g)].map((m) => m[0]))];
+  it('[A72] every commit hash cited under agents/ exists in this repo', () => {
+    // Git abbreviates to as few as 7 characters and to more as the repo grows,
+    // so any length counts. A hex token with no letter or no digit is a
+    // number or a word, not a hash.
+    const tokens = knowledgeFiles.flatMap((file) =>
+      [...fs.readFileSync(path.join(repoRoot, file), 'utf8').matchAll(/\b[0-9a-f]{7,40}\b/g)].map((m) => m[0]),
+    );
+    const hashes = [...new Set(tokens.filter((t) => /[a-f]/.test(t) && /\d/.test(t)))];
     expect(hashes.length).toBeGreaterThan(0);
     const results = execFileSync('git', ['cat-file', '--batch-check'], {
       cwd: repoRoot,
@@ -220,7 +235,7 @@ describe('knowledge files stay evidence-backed and private-data-free (M5)', () =
     expect(missing, 'cited commit hashes must resolve to commits').toEqual([]);
   });
 
-  it('agent knowledge files contain no emails or IP addresses', () => {
+  it('[A72] agent knowledge files contain no emails or IP addresses', () => {
     for (const file of knowledgeFiles) {
       const text = fs.readFileSync(path.join(repoRoot, file), 'utf8');
       expect(text, `${file} contains an IP address`).not.toMatch(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/);
@@ -283,6 +298,9 @@ describe('developer docs cite symbols, not line numbers', () => {
       resetApiClient: 'resetAuthGates, or drop the session from the registry',
       registerApiClientResetHook: 'resetAuthGates',
       applySSLTrustSetting: 'applyTrustedCertificates(candidate?: TrustCandidate)',
+      // [A59] Only Ondemand monitors get frames=1 snapshots (useMonitorStream).
+      ZM_DECODING_ALWAYS: 'ZM_DECODING_ONDEMAND: only Ondemand monitors get frames=1 snapshots',
+      eventsData: 'useScopedEvents, whose pages branch on profileErrors.length',
     };
 
     // A name that comes back for real must update this list, not sit here
@@ -306,6 +324,44 @@ describe('developer docs cite symbols, not line numbers', () => {
         });
     }
     expect(offenders, `developer guide teaches symbols that do not exist:\n${offenders.join('\n')}`).toEqual([]);
+  });
+
+  it('[A59] no rst code sample uses a call shape from before per-profile sessions', () => {
+    // Samples called getMonitors() and read state.accessToken off useAuthStore
+    // long after every API function took the client first and the auth store
+    // moved to per-profile slices. A copied sample did not compile.
+    const clientFirst = new Set<string>();
+    for (const f of fs.readdirSync(path.join(appSrc, 'api')).filter((n) => n.endsWith('.ts'))) {
+      const text = read(path.join(appSrc, 'api', f));
+      for (const m of text.matchAll(/export (?:async )?function (\w+)\s*(?:<[^>]*>)?\(\s*\w+\s*:\s*ApiClient\b/g)) {
+        clientFirst.add(m[1]);
+      }
+    }
+    expect(clientFirst.has('getMonitors'), 'the API scan found no client-first functions').toBe(true);
+    const call = new RegExp(`(?<![\\w.])(${[...clientFirst].join('|')})\\(([^)]*)`, 'g');
+    const flatAuth = /useAuthStore\(\(?\s*(\w+)\s*\)?\s*=>\s*\1\.(accessToken|refreshToken|isAuthenticated|accessTokenExpires)\b/;
+
+    const offenders: string[] = [];
+    const guideDir = path.join(repoRoot, 'docs/developer-guide');
+    for (const file of fs.readdirSync(guideDir).filter((f) => f.endsWith('.rst'))) {
+      let inCode = false;
+      fs.readFileSync(path.join(guideDir, file), 'utf8')
+        .split('\n')
+        .forEach((line, i) => {
+          if (/^\s*\.\. code(-block)?::/.test(line)) return void (inCode = true);
+          if (inCode && line.trim() && !/^\s/.test(line)) inCode = false;
+          if (!inCode) return;
+          const code = line.replace(/\/\/.*$/, '').replace(/\s#\s.*$/, '');
+          if (flatAuth.test(code)) offenders.push(`${file}:${i + 1} flat auth state: ${line.trim()}`);
+          for (const m of code.matchAll(call)) {
+            if (/function\s+$/.test(code.slice(0, m.index))) continue;
+            const first = m[2].split(',')[0].trim();
+            if (/\bclient\b|(getSession|getCurrentSession|resolveClient)\(/.test(first)) continue;
+            offenders.push(`${file}:${i + 1} ${m[1]} without the client first: ${line.trim()}`);
+          }
+        });
+    }
+    expect(offenders, `old call shapes in the developer guide:\n${offenders.join('\n')}`).toEqual([]);
   });
 
   it('no source link pins a line number', () => {
@@ -405,9 +461,26 @@ describe('contract Never clauses a grep can decide', () => {
     );
   });
 
-  it('Native: Capacitor plugins are imported dynamically, never statically', () => {
-    // @capacitor/core holds Capacitor/registerPlugin themselves, not a plugin.
-    expect(offenders(/^import\s[^;]*?from\s+['"]@capacitor\/(?!core)/m)).toEqual([]);
+  // Every Capacitor plugin the app depends on, whatever its scope
+  // (@capacitor, @capacitor-community, @aparajita, @capawesome, ...), read
+  // from package.json so a new plugin is covered without a gate edit.
+  // @capacitor/core holds Capacitor/registerPlugin themselves, not a plugin.
+  const pluginSpecifier = (() => {
+    const pkg = JSON.parse(read(path.join(repoRoot, 'app/package.json'))) as {
+      dependencies: Record<string, string>;
+    };
+    const names = Object.keys(pkg.dependencies).filter(
+      (name) => /capacitor|capawesome/.test(name) && name !== '@capacitor/core',
+    );
+    return names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  })();
+
+  it('[A73] Native: Capacitor plugins are imported dynamically, never statically', () => {
+    expect(pluginSpecifier.split('|')).toContain('@aparajita/capacitor-secure-storage');
+    // A type-only import is erased and loads nothing at runtime.
+    expect(
+      offenders(new RegExp(String.raw`^import\s+(?!type\b)[^;]*?from\s+['"](?:${pluginSpecifier})['"/]`, 'm')),
+    ).toEqual([]);
   });
 
   it('Native: no promise resolves with a registerPlugin proxy', () => {
@@ -419,7 +492,7 @@ describe('contract Never clauses a grep can decide', () => {
     // Resolve with an object the plugin sits inside and destructure after the
     // await. Unit tests cannot see this - a mock plugin is a plain object,
     // which is not a thenable - so the shapes are caught here instead.
-    const plugin = String.raw`['"](?:@capacitor(?:-\w+)*\/(?!core)[^'"]+|[^'"]*\/plugins\/[^'"]+)['"]`;
+    const plugin = String.raw`['"](?:@capacitor(?:-\w+)*\/(?!core)[^'"]+|(?:${pluginSpecifier})[^'"]*|[^'"]*\/plugins\/[^'"]+)['"]`;
     const shapes = [
       // .then((m) => m.App), whether the import is inline or ref-cached.
       // A plugin export is capitalized, which keeps a data-shaped
@@ -446,6 +519,14 @@ describe('contract Never clauses a grep can decide', () => {
     ).toEqual([]);
   });
 
+  it('[A23] Aggregation: entity paths come from eventPath and monitorPath', () => {
+    // A hand-built path is how two sites lost the owning server (refs #643).
+    expect(
+      offenders(/`\/all\/(events|monitors)\/\$\{/, (f) => f === 'lib/navigation.ts' || f === 'App.tsx'),
+    ).toEqual([]);
+    expect(offenders(/navigate\(\s*`\/events\/\$\{/)).toEqual([]);
+  });
+
   it('Server queries: no inline queryKey arrays outside the key factory', () => {
     expect(offenders(/queryKey:\s*\[/, (f) => f.startsWith('lib/query/'))).toEqual([]);
   });
@@ -468,16 +549,41 @@ describe('contract Never clauses a grep can decide', () => {
     expect(offenders(/\buse[A-Z]\w*Store\(\)/)).toEqual([]);
   });
 
-  it('Polling: no literal refresh interval outside the bandwidth hook', () => {
+  it('[A74] Polling: no literal refresh interval outside the bandwidth hook', () => {
     // Users tune every interval through useBandwidthSettings; a literal
     // 30000 in a component is a bug even though it works (Polling contract).
     // Two seconds and up counts as a refresh. Faster literals are display
     // ticks (an elapsed-seconds counter runs at 1000) and cost no bandwidth.
-    const literalMs = '(?:[2-9]_?\\d{3}|\\d{2,}_?\\d{3})';
+    // A literal is a number or a product of numbers (30 * 1000).
+    const literal = String.raw`\d[\d_]*(?:\s*\*\s*\d[\d_]*)*`;
+    const ms = (expr: string) =>
+      expr.split('*').reduce((product, n) => product * Number(n.trim().replace(/_/g, '')), 1);
+    /** The literal delays in one file: option values, and setInterval's last argument. */
+    const delays = (code: string) => {
+      const found = [...code.matchAll(new RegExp(String.raw`\b(?:refetchInterval|staleTime)\s*:\s*(${literal})`, 'g'))]
+        .map((m) => m[1]);
+      // Walk each setInterval( to its closing paren, so a block body with
+      // semicolons in it still reaches the delay after `}, `.
+      for (const m of code.matchAll(/\bsetInterval\(/g)) {
+        let depth = 1;
+        let i = m.index! + m[0].length;
+        for (; i < code.length && depth > 0; i++) {
+          if (code[i] === '(') depth++;
+          else if (code[i] === ')') depth--;
+        }
+        const last = new RegExp(String.raw`,\s*(${literal})\s*,?\s*\)$`).exec(code.slice(m.index, i));
+        if (last) found.push(last[1]);
+      }
+      return found.filter((expr) => ms(expr) >= 2000);
+    };
+    // The gate's own reading of the two forms it once missed.
+    expect(delays('useQuery({ refetchInterval: 30 * 1000 })')).toEqual(['30 * 1000']);
+    expect(delays('setInterval(() => { refetch(); }, 30000)')).toEqual(['30000']);
+    expect(delays('setInterval(tick, 1000); setTimeout(() => { a(); }, 5000)')).toEqual([]);
     expect(
-      offenders(new RegExp(`\\b(?:refetchInterval|staleTime)\\s*:\\s*${literalMs}|\\bsetInterval\\([^;]*?,\\s*${literalMs}\\s*\\)`), (f) =>
-        f.startsWith('hooks/useBandwidthSettings'),
-      ),
+      codeFiles()
+        .filter(([rel, code]) => !rel.startsWith('hooks/useBandwidthSettings') && delays(code).length > 0)
+        .map(([rel]) => rel),
     ).toEqual([]);
   });
 
@@ -555,6 +661,17 @@ describe('contract Never clauses a grep can decide', () => {
     expect(
       offenders(
         /\s(?:title|placeholder|aria-label|alt|label)="[A-Z][a-z]+[^"]*"|\btoast(?:\.\w+)?\(\s*['"`][A-Z]|<[a-z]\w*(?:\s[^<>]*)?>\s*[A-Z][a-z]+(?:\s+[A-Za-z]+)*[.!?:]?\s*<\//,
+      ),
+    ).toEqual([]);
+  });
+
+  // An English phrase ahead of an expression (`<p>Error loading video: {error}</p>`)
+  // slipped past the one-line pattern, as did an English fallback handed to
+  // setError (refs #643 P11-6).
+  it('[A50] Localization: no English JSX text before an expression, and no English fallback in setError(', () => {
+    expect(
+      offenders(
+        /<[a-z]\w*(?:\s[^<>]*)?>\s*[A-Z][a-z]+(?:\s+[A-Za-z]+)*[.!?:]?\s*\{|\bsetError\([^;]*?(?:\|\||\?\?|:)\s*['"`][A-Z][a-z]/,
       ),
     ).toEqual([]);
   });
@@ -688,6 +805,33 @@ describe('Native contract: no bridge URL or raw error in a native log', () => {
       offenders,
       `native log of a URL or raw error with no // log-safe: reason:\n${offenders.join('\n')}`,
     ).toEqual([]);
+  });
+});
+
+describe('Native contract: Android String.format is locale-independent', () => {
+  it('[A56] every String.format in the Android sources passes Locale.ROOT', () => {
+    // Without a Locale, %f follows the device language: German prints
+    // "960,000000" and Persian prints its own digits, so a formatted script
+    // such as TvCursorLayout's edge scroll is a JavaScript syntax error there.
+    const javaRoot = path.join(repoRoot, 'app/android/app/src/main/java');
+    const javaFiles: string[] = [];
+    const walkJava = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walkJava(full);
+        else if (entry.name.endsWith('.java')) javaFiles.push(full);
+      }
+    };
+    walkJava(javaRoot);
+    expect(javaFiles.length).toBeGreaterThan(5);
+
+    const offenders: string[] = [];
+    for (const file of javaFiles) {
+      for (const m of read(file).matchAll(/String\.format\(\s*([^,]*)/g)) {
+        if (m[1].trim() !== 'Locale.ROOT') offenders.push(`${path.relative(repoRoot, file)}: ${m[0].trim().slice(0, 40)}`);
+      }
+    }
+    expect(offenders, `String.format without Locale.ROOT:\n${offenders.join('\n')}`).toEqual([]);
   });
 });
 

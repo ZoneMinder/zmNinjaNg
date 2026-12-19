@@ -67,9 +67,9 @@ Gate: `app/src/tests/agents-contracts.test.ts` (no whole-store subscription); re
 
 ### Aggregation (virtual profile groups)
 Owns: surfaces fanning out over multiple profiles.
-Path: scope from `useProfileScope` only (filters disabled profiles; single mode is a one-element array); an aggregate id is a virtual profile id, tested with `isAggregateProfileId`; fan out via `useQueries` with `combine` (`useScopedMonitors` is the template); aggregate-keyed state uses `monitorCacheKey` composites, raw ZM ids collide across servers; stagger via `staggeredRefetchInterval`.
-Never: bare monitor/event ids as aggregate keys; new `ALL_PROFILES_ID` references beyond the rehydrate migration and existing legacy arms; any unparented current-profile read (`getCurrentSession`, `useFreshAccessToken()`, `useProfileScope().settings`) where an aggregate can be current; server-scoped prefs read from an aggregate bucket.
-Gate: the quality ratchet holds the `ALL_PROFILES_ID` count; review for the rest.
+Path: scope from `useProfileScope` only (filters disabled profiles; single mode is a one-element array); an aggregate id is a virtual profile id, tested with `isAggregateProfileId`; fan out via `useQueries` with `combine` (`useScopedMonitors` is the template); aggregate-keyed state uses `monitorCacheKey` composites, raw ZM ids collide across servers; stagger via `staggeredRefetchInterval`; routes to one event or monitor from `eventPath` / `monitorPath` (`app/src/lib/navigation.ts`) with the owning profile.
+Never: bare monitor/event ids as aggregate keys; new `ALL_PROFILES_ID` references beyond the rehydrate migration and existing legacy arms; any unparented current-profile read (`getCurrentSession`, `useFreshAccessToken()`, `useProfileScope().settings`) where an aggregate can be current; server-scoped prefs read from an aggregate bucket; a hand-built `/all/` or bare `/events/` route.
+Gate: the quality ratchet holds the `ALL_PROFILES_ID` count; `app/src/tests/agents-contracts.test.ts` (entity routes); review for the rest.
 
 ### Montage layout
 Owns: stored montage layouts and the size of template cells.
@@ -168,12 +168,14 @@ doc changes). State completed checks in handoff.
 - `pr-acceptance`: `## Acceptance` lines, each with an ID such as `[A1]` that a
   changed test names, or `no-test: <reason>`; `## Spec` on a `feat`. A docs-only
   PR is exempt.
-- `docs-moved` (P10): a `feat` or `fix` that changes code changes a doc, or
-  gives a reason under `## Docs` or in a `Docs:` commit line.
+- `docs-moved` (P10): a `feat` or `fix` that changes code changes a user,
+  developer, or building doc or a README (not `docs/superpowers/` or
+  `agents/`), or gives a reason under `## Docs` or in a `Docs:` commit line.
 - `dependencies` (C1): a manifest that gains a line needs a reason under
   `## Dependencies` or in a `Dependency:` commit line.
-- `tamper`: fails a changed gate, baseline, config, or rule file, a deleted or
-  skipped test, and a weaker assertion. Never apply its
+- `tamper` (own workflow, `tamper.yml`, on `pull_request_target`; runs the
+  base copy, never a head file): fails a changed gate, baseline, config, or
+  rule file, a deleted or skipped test, and a weaker assertion. Never apply its
   `gate-change-approved` label unasked; it records the maintainer's approval.
 
 ## Playbooks

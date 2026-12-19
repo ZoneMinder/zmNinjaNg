@@ -6,7 +6,7 @@
  * Shows welcome messaging when this is the user's first profile.
  */
 
-import { ZMS_PROBE } from '../lib/zmninja-ng-constants';
+import { HTTP_FALLBACK_TOAST_MS, ZMS_PROBE } from '../lib/zmninja-ng-constants';
 import { useState, useRef, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Button, HintButton } from '../components/ui/button';
@@ -23,11 +23,13 @@ import { Switch } from '../components/ui/switch';
 import { Video, Server, ShieldCheck, ArrowRight, Loader2, Eye, EyeOff, ArrowLeft, QrCode, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { log, LogLevel } from '../lib/logger';
+import { profileErrorMessage } from '../lib/profile/profile-error';
 import { fetchGo2RTCPath } from '../api/auth';
 import { QRScanner } from '../components/QRScanner';
 import { parseQRProfile } from '../services/qr-profile';
 import { toast } from 'sonner';
 import { CertTrustDialog } from '../components/CertTrustDialog';
+import { ErrorBanner } from '../components/ui/query-state';
 import { Platform } from '../lib/platform';
 import type { CertInfo } from '../lib/security/ssl-trust';
 
@@ -93,7 +95,8 @@ export default function ProfileForm() {
   const abortControllerRef = useRef<AbortController | null>(null);
 
   // The URLs the last attempt worked out before it failed, for Save anyway (refs #613).
-  const attemptUrlsRef = useRef<{ portalUrl: string; apiUrl: string; cgiUrl: string } | null>(null);
+  // httpFallback rides along so Save anyway still warns about the http downgrade.
+  const attemptUrlsRef = useRef<{ portalUrl: string; apiUrl: string; cgiUrl: string; httpFallback: boolean } | null>(null);
 
   // Handle QR code scan result
   const handleQRScan = (data: string) => {
@@ -142,7 +145,7 @@ export default function ProfileForm() {
   // (refs #613). The Profiles page then shows what fails.
   const handleSaveAnyway = async () => {
     const typed = (/^https?:\/\//.test(portalUrl) ? portalUrl : `https://${portalUrl}`).replace(/\/+$/, '');
-    const urls = attemptUrlsRef.current ?? (showManualUrls && manualApiUrl && manualCgiUrl
+    const { httpFallback = false, ...urls } = attemptUrlsRef.current ?? (showManualUrls && manualApiUrl && manualCgiUrl
       ? { portalUrl: typed, apiUrl: manualApiUrl, cgiUrl: manualCgiUrl }
       : { portalUrl: typed, apiUrl: `${typed}/api`, cgiUrl: `${typed}/cgi-bin/nph-zms` });
     try {
@@ -160,9 +163,12 @@ export default function ProfileForm() {
         useSettingsStore.getState().updateProfileSettings(id, { allowSelfSignedCerts: true, trustedCertFingerprint: null });
       }
       log.profileForm('Profile saved without a working connection', LogLevel.INFO, { profileId: id });
+      if (httpFallback) {
+        toast.warning(t('setup.http_fallback'), { duration: HTTP_FALLBACK_TOAST_MS, closeButton: true });
+      }
       navigate(isFirstProfile ? returnTo : '/profiles');
     } catch (err: unknown) {
-      setError((err as Error).message || t('setup.connection_failed'));
+      setError(profileErrorMessage(err, t));
     }
   };
 
@@ -217,6 +223,7 @@ export default function ProfileForm() {
       // No frame confirmed the stream path (refs #603, #613).
       let cgiUrlGuessed = false;
       let cgiUrlUnverified = false;
+      let httpFallback = false;
 
       // TOFU: read the server's certificate, ask the user to trust it, and pin
       // it, so the WebView loads this server's images too (refs #629). Ends
@@ -294,10 +301,11 @@ export default function ProfileForm() {
         discoveredLogin = discovered.loginResponse;
         cgiUrlGuessed = streamUrlUnconfirmed(discovered);
         cgiUrlUnverified = discovered.cgiUrlVerified === false;
+        httpFallback = discovered.httpFallback === true;
         log.profileForm('URLs discovered', LogLevel.INFO, { portalUrl: confirmedPortalUrl, apiUrl, cgiUrl });
       }
 
-      attemptUrlsRef.current = { portalUrl: confirmedPortalUrl, apiUrl, cgiUrl };
+      attemptUrlsRef.current = { portalUrl: confirmedPortalUrl, apiUrl, cgiUrl, httpFallback };
 
       // Manual URLs skip discovery, so their trust question comes here.
       if (askTrust && !acceptedFingerprint) await pinServerCert(confirmedPortalUrl);
@@ -344,7 +352,11 @@ export default function ProfileForm() {
           }
         } catch (loginError: unknown) {
           log.profileForm('Login failed', LogLevel.ERROR, loginError);
-          throw new Error(t('setup.login_failed', { error: (loginError as Error).message || 'Unknown error' }));
+          // STOPPED carries a message already written for the user.
+          throw new DiscoveryError(
+            t('setup.login_failed', { error: (loginError as Error).message || t('common.unknown_error') }),
+            'STOPPED'
+          );
         }
       }
 
@@ -395,6 +407,9 @@ export default function ProfileForm() {
         const key = cgiUrlUnverified ? 'setup.cgi_url_unverified' : 'setup.cgi_url_guessed';
         toast.warning(t(key, { cgiUrl }), { duration: ZMS_PROBE.guessedToastMs, closeButton: true });
       }
+      if (httpFallback) {
+        toast.warning(t('setup.http_fallback'), { duration: HTTP_FALLBACK_TOAST_MS, closeButton: true });
+      }
       navigate(returnTo);
     } catch (err: unknown) {
       // The failed/cancelled attempt may have landed real tokens under this
@@ -421,7 +436,7 @@ export default function ProfileForm() {
         log.profileForm('Discovery cancelled by user', LogLevel.INFO);
         return;
       }
-      const message = (err as Error).message || t('setup.connection_failed');
+      const message = profileErrorMessage(err, t);
       // An untrusted self-signed certificate fails every probe, so it reads as
       // "API not found". Plain http has no certificate, so no hint there.
       const maybeCert = !allowSelfSignedCerts && !portalUrl.startsWith('http://')
@@ -629,9 +644,7 @@ export default function ProfileForm() {
           )}
 
           {error && (
-            <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-3 text-sm text-destructive">
-              {error}
-            </div>
+            <ErrorBanner message={error} className="border border-destructive/20 p-3 text-sm items-start" />
           )}
 
           {success && (

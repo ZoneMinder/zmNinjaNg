@@ -77,6 +77,22 @@ describe('ScrollPad', () => {
     expect(scroller.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
   });
 
+  // A script's behavior: 'smooth' overrides the CSS reduced-motion rule
+  // (refs #643 P8-10).
+  it('[A44] jumps instead of gliding when reduced motion is preferred', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    renderPad();
+    await userEvent.click(screen.getByTestId('scroll-down'));
+    expect(scroller.scrollBy).toHaveBeenCalledWith({ top: CLIENT_HEIGHT * SCROLL_PAD.stepFraction, behavior: 'auto' });
+    await userEvent.click(screen.getByTestId('scroll-bottom'));
+    expect(scroller.scrollTo).toHaveBeenCalledWith({ top: SCROLL_HEIGHT, behavior: 'auto' });
+    vi.unstubAllGlobals();
+  });
+
   it('does nothing when the grid container is not mounted', async () => {
     renderPad(null);
     await userEvent.click(screen.getByTestId('scroll-down'));

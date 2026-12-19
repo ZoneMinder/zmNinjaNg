@@ -14,6 +14,7 @@ import { log, LogLevel } from '../lib/logger';
 import type { ProfileId } from '../api/types';
 import type { EventContextHistoryState } from '../stores/eventContext';
 import { useReturnHighlightStore } from '../stores/returnHighlight';
+import { eventPath } from '../lib/navigation';
 
 interface UseEventNavigationOptions {
   currentEventId: string | undefined;
@@ -64,8 +65,7 @@ export function useEventNavigation({
   const navigateToEvent = useCallback(
     (eventId: string, direction: 'left' | 'right', continuousPlayback = false) => {
       setSlideDirection(direction);
-      const path = profileId ? `/all/events/${profileId}/${eventId}` : `/events/${eventId}`;
-      navigate(path, {
+      navigate(eventPath(eventId, profileId), {
         state: {
           from: originalFrom,
           eventFilters,

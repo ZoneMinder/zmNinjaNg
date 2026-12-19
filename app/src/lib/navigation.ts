@@ -22,6 +22,20 @@ export interface NavigationEvent {
 
 type NavigationListener = (event: NavigationEvent) => void;
 
+/**
+ * Route to an event. With the owning profile it is the `/all/` deep route, so
+ * EventDetail resolves its session from that profile instead of the current
+ * selection, which may be an aggregate (refs #337, #643).
+ */
+export function eventPath(eventId: string | number, profileId?: string | null): string {
+  return profileId ? `/all/events/${profileId}/${eventId}` : `/events/${eventId}`;
+}
+
+/** Route to a monitor; the `/all/` deep route when the owning profile is given. */
+export function monitorPath(monitorId: string | number, profileId?: string | null): string {
+  return profileId ? `/all/monitors/${profileId}/${monitorId}` : `/monitors/${monitorId}`;
+}
+
 class NavigationService {
   private listeners: NavigationListener[] = [];
 
@@ -48,15 +62,14 @@ class NavigationService {
    * notification taps (refs #337).
    */
   public navigateToEvent(eventId: string | number, state?: NavigationState, profileId?: string): void {
-    const path = profileId ? `/all/events/${profileId}/${eventId}` : `/events/${eventId}`;
-    this.navigate(path, false, state);
+    this.navigate(eventPath(eventId, profileId), false, state);
   }
 
   /**
    * Navigate to monitor detail page
    */
   public navigateToMonitor(monitorId: string | number): void {
-    this.navigate(`/monitors/${monitorId}`);
+    this.navigate(monitorPath(monitorId));
   }
 
   /**

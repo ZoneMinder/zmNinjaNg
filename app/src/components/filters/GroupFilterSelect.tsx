@@ -66,7 +66,7 @@ export function GroupFilterSelect({ className }: GroupFilterSelectProps) {
       value={selectedGroupId ?? 'all'}
       onValueChange={handleValueChange}
     >
-      <SelectTrigger
+      <SelectTrigger aria-label={t('groups.filter_by_group')}
         className={`h-8 sm:h-9 w-[140px] sm:w-[170px] ${className ?? ''}`}
         data-testid="group-filter-select"
       >
