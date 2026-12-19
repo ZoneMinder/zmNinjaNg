@@ -2,7 +2,7 @@
   {
     "id": "release-2.11.0",
     "title": "Montage templates, log date filters and fixes",
-    "body": "- Added template layouts to the montage grid\n- Logs can now be filtered by a date and time range\n- The timeline now shows alarm markers on continuous-recording events\n- Live views on iOS and Android now stream through a native MJPEG connection\n- Closing a monitor's fullscreen view now returns to the page it was opened from\n- Self-signed certificate trust now turns off after a failed connection test or a profile delete\n- Fixed \"Authentication required\" staying on screen after switching profiles when logins briefly failed\n- Filtering events by tag now loads the list faster\n- Fixed the macOS desktop app failing to connect to servers on the local network\n\n[Full changelog](https://github.com/ZoneMinder/zmNinjaNg/releases/tag/zmNinjaNg-2.11.0)",
+    "body": "- Added template layouts to the montage grid\n- Logs can now be filtered by a date and time range\n- The timeline now shows alarm markers on continuous-recording events\n- Closing a monitor's fullscreen view now returns to the page it was opened from\n- Self-signed certificate trust now turns off after a failed connection test or a profile delete\n- Fixed \"Authentication required\" staying on screen after switching profiles when logins briefly failed\n- Filtering events by tag now loads the list faster\n- Fixed the macOS desktop app failing to connect to servers on the local network\n\n[Full changelog](https://github.com/ZoneMinder/zmNinjaNg/releases/tag/zmNinjaNg-2.11.0)",
     "publishedAt": "2026-12-19T19:27:47.222Z",
     "severity": "info",
     "link": "https://github.com/ZoneMinder/zmNinjaNg/releases/tag/zmNinjaNg-2.11.0",
