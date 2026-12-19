@@ -1001,6 +1001,7 @@
     "swap_with": "Поменять {{monitor}} с…",
     "lock_template": "Закрепить шаблон",
     "unlock_template": "Открепить шаблон",
+    "fill_empty_cells": "Заполнить пустые ячейки",
     "template_locked": "Шаблон закреплён",
     "pick_monitor": "Выбрать монитор",
     "add_monitor": "Добавить монитор"

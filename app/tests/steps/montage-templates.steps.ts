@@ -141,6 +141,22 @@ Then('the montage should show all the noted tiles', async ({ page }) => {
   await expect(montageTiles(page)).toHaveCount(notedTileCount, { timeout: testConfig.timeouts.element });
 });
 
+Then('the montage should show {int} empty template cells', async ({ page }, count: number) => {
+  await expect(page.locator('[data-testid^="montage-empty-cell-"]')).toHaveCount(count, {
+    timeout: testConfig.timeouts.element,
+  });
+});
+
+// [A87] The Layout menu's Fill empty cells.
+When('I fill the empty montage template cells from the layout menu', async ({ page }) => {
+  await expect(page.getByRole('menu')).toHaveCount(0, { timeout: testConfig.timeouts.element });
+  await page.getByTestId('montage-layout-trigger').click();
+  const fill = page.getByTestId('montage-fill-empty-cells');
+  await expect(fill).toBeVisible({ timeout: testConfig.timeouts.element });
+  await fill.click();
+  await expect(fill).toBeHidden({ timeout: testConfig.timeouts.element });
+});
+
 Then('the first montage tile should have no resize handle', async ({ page }) => {
   const first = page.locator('.react-grid-item').first();
   await expect(first).toBeVisible({ timeout: testConfig.timeouts.element });

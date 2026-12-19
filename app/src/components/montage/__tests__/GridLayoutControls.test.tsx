@@ -293,6 +293,33 @@ describe('GridLayoutControls', () => {
       expect(baseProps.onToggleTemplateLock).toHaveBeenCalledTimes(1);
     });
 
+    it('[A87] fills the empty cells from the menu and closes it', async () => {
+      const user = userEvent.setup();
+      const onFillEmptyCells = vi.fn();
+      render(<GridLayoutControls {...baseProps} templateLock="on" onFillEmptyCells={onFillEmptyCells} />);
+      await user.click(screen.getByTestId('montage-layout-trigger'));
+      await user.click(screen.getByRole('menuitem', { name: 'montage.fill_empty_cells' }));
+      expect(onFillEmptyCells).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('montage-template-option-t1')).not.toBeInTheDocument();
+    });
+
+    it('[A87] fills the empty cells from the mobile sheet', async () => {
+      const user = userEvent.setup();
+      const onFillEmptyCells = vi.fn();
+      render(<GridLayoutControls {...baseProps} isMobile templateLock="on" onFillEmptyCells={onFillEmptyCells} />);
+      await user.click(screen.getByTestId('montage-layout-trigger'));
+      await user.click(await screen.findByRole('button', { name: 'montage.fill_empty_cells' }));
+      expect(onFillEmptyCells).toHaveBeenCalledTimes(1);
+    });
+
+    it('[A87] offers no fill with nothing to fill', async () => {
+      const user = userEvent.setup();
+      render(<GridLayoutControls {...baseProps} templateLock="on" />);
+      await user.click(screen.getByTestId('montage-layout-trigger'));
+      expect(screen.getByTestId('montage-template-lock')).toBeVisible();
+      expect(screen.queryByRole('menuitem', { name: 'montage.fill_empty_cells' })).not.toBeInTheDocument();
+    });
+
     it('shows the lock button in the mobile sheet before any template', async () => {
       const user = userEvent.setup();
       render(<GridLayoutControls {...baseProps} isMobile />);

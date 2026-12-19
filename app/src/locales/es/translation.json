@@ -983,6 +983,7 @@
     "swap_with": "Intercambiar {{monitor}} con…",
     "lock_template": "Bloquear plantilla",
     "unlock_template": "Desbloquear plantilla",
+    "fill_empty_cells": "Rellenar celdas vacías",
     "template_locked": "Plantilla bloqueada",
     "pick_monitor": "Elegir un monitor",
     "add_monitor": "Añadir monitor"

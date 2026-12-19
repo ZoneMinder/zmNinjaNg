@@ -983,6 +983,7 @@
     "swap_with": "{{monitor}} tauschen mit…",
     "lock_template": "Vorlage sperren",
     "unlock_template": "Vorlage entsperren",
+    "fill_empty_cells": "Leere Zellen füllen",
     "template_locked": "Vorlage gesperrt",
     "pick_monitor": "Monitor wählen",
     "add_monitor": "Monitor hinzufügen"

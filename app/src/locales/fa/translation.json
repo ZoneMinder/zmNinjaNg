@@ -983,6 +983,7 @@
     "swap_with": "جابه‌جایی {{monitor}} با…",
     "lock_template": "قفل کردن قالب",
     "unlock_template": "باز کردن قفل قالب",
+    "fill_empty_cells": "پر کردن خانه‌های خالی",
     "template_locked": "قالب قفل است",
     "pick_monitor": "انتخاب دوربین",
     "add_monitor": "افزودن دوربین"

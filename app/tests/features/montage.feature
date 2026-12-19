@@ -167,6 +167,25 @@ Feature: Montage Live Grid
     When I pick the montage template "t3" from the layout menu
     Then the montage template lock icon should be visible
 
+  # A locked cell empties when its monitor goes; Fill empty cells puts the
+  # monitors in no cell into the empty ones, in montage order.
+  @web
+  Scenario: [A87] Fill empty cells puts the free monitors into a locked template's empty cells
+    Then I should see at least 2 monitor in montage grid
+    When I note how many montage tiles there are
+    And I open the montage kebab menu
+    And I open the montage show-monitors submenu
+    And I hide every montage show-monitors entry but the first
+    And I toggle the montage template lock from the layout menu
+    And I pick the montage template "t3" from the layout menu
+    Then the montage should show 5 empty template cells
+    When I open the montage kebab menu
+    And I open the montage show-monitors submenu
+    And I show every hidden montage show-monitors entry
+    Then the montage should show 5 empty template cells
+    When I fill the empty montage template cells from the layout menu
+    Then the montage should show the noted tiles up to 6
+
   # A bottom sheet with no height cap ran off the top of a short phone, taking
   # its title, close button and first presets with it (refs #643 P8-3).
   @web

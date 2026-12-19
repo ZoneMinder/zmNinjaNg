@@ -67,6 +67,13 @@ export function placeInCell(slots: string[], cell: number, tileId: string): stri
   return next;
 }
 
+/** Gives each empty cell (see `cellTileIds`) the next of `free`, the monitors
+ *  in no cell, in their order. Cells past the last free monitor stay empty. */
+export function fillEmptyCells(slots: string[], cellIds: string[], free: string[]): string[] {
+  const queue = [...free];
+  return slots.map((id, index) => (isEmptySlotId(cellIds[index]) && queue.length ? queue.shift()! : id));
+}
+
 /** Follows an unlocked swap of two tiles' rectangles in the slots. */
 export function swapInSlots(slots: string[], a: string, b: string): string[] {
   const ia = slots.indexOf(a);

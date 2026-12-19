@@ -551,7 +551,10 @@ the fill button is hidden. ``MontageGridSections`` renders an empty cell with
 a picker and gives every swap menu the visible monitors, each with a
 ``MonitorThumbnail`` (one ``mode=single`` image, no connkey) from
 ``thumbnailTargets``. A pick updates ``templateSlots`` through
-``placeInCell``. Unlock passes ``unlockedLayout`` (the monitor cells sized in
+``placeInCell``. **Fill empty cells** in ``GridLayoutControls`` shows only
+while a cell is empty and ``locked.hidden`` (visible monitors in no cell) is
+not; it writes ``templateSlots`` through ``fillEmptyCells``, which gives each
+empty cell the next of those monitors in montage order. Unlock passes ``unlockedLayout`` (the monitor cells sized in
 ``templateRowUnits`` rows at the hook's ``gridWidth``, as ``applyTemplate`` sizes them, no
 empty ones) to ``handleLoadSavedLayout`` at the template's column count; the
 hidden monitors stay hidden.

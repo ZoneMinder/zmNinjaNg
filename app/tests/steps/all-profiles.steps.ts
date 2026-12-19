@@ -639,6 +639,29 @@ When('I show the first hidden montage show-monitors entry', async ({ page }) => 
   await page.keyboard.press('Escape');
 });
 
+// Leaves one monitor shown, so the grid never falls back to its empty state.
+When('I hide every montage show-monitors entry but the first', async ({ page }) => {
+  const entries = page.locator(VISIBILITY_ENTRY);
+  const count = await entries.count();
+  expect(count).toBeGreaterThan(1);
+  for (let i = 1; i < count; i++) {
+    const entry = entries.nth(i);
+    if ((await entry.getAttribute('data-state')) === 'checked') await entry.click();
+  }
+  await expect(entries.first()).toHaveAttribute('data-state', 'checked');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+});
+
+When('I show every hidden montage show-monitors entry', async ({ page }) => {
+  const hidden = page.locator(`${VISIBILITY_ENTRY}[data-state="unchecked"]`);
+  await expect(hidden.first()).toBeVisible({ timeout: testConfig.timeouts.element });
+  // Each entry keeps the menu open, and a shown one drops out of this list.
+  while ((await hidden.count()) > 0) await hidden.first().click();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+});
+
 Then('the montage grid should show no tiles', async ({ page }) => {
   const tiles = page.locator(
     '[data-testid^="montage-monitor-"]:not([data-testid="montage-monitor-media"])'

@@ -117,6 +117,11 @@ Any applied template shows only its cells' monitors plus `templateExtras`,
 which edit mode's Add monitor menu adds to while unlocked. The lock survives
 a column layout, so the next template applies locked.
 
+Fill empty cells (refs #643): while locked, the Layout menu's Templates
+section offers **Fill empty cells** when a cell is empty and a visible monitor
+is in no cell. `fillEmptyCells` gives each empty cell the next such monitor
+in montage order; user-hidden monitors are never used.
+
 ## Tests
 
 - `useMontageGrid.test.ts`: template layout math (cell positions, big tile

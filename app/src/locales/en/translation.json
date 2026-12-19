@@ -983,6 +983,7 @@
     "swap_with": "Swap {{monitor}} with…",
     "lock_template": "Lock template",
     "unlock_template": "Unlock template",
+    "fill_empty_cells": "Fill empty cells",
     "template_locked": "Template locked",
     "pick_monitor": "Pick a monitor",
     "add_monitor": "Add monitor"

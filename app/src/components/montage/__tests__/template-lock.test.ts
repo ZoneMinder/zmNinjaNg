@@ -4,6 +4,7 @@ import { TEMPLATES } from '../templates';
 import { COL_SUBDIVISION } from '../hooks/useMontageGrid';
 import {
   cellTileIds,
+  fillEmptyCells,
   isEmptySlotId,
   lockedLayout,
   placeInCell,
@@ -115,5 +116,20 @@ describe('locked layout', () => {
         };
       })
     );
+  });
+});
+
+describe('fillEmptyCells', () => {
+  it('[A87] gives each empty cell the next monitor outside the cells, in order', () => {
+    // Cell 1 holds a monitor that is gone (its id is stale), cell 3 none.
+    const slots = ['a', 'gone', 'c', ''];
+    const cellIds = cellTileIds(slots, new Set(['a', 'c', 'd', 'e', 'f']));
+    expect(fillEmptyCells(slots, cellIds, ['d', 'e', 'f'])).toEqual(['a', 'd', 'c', 'e']);
+  });
+
+  it('[A87] leaves the rest empty when the monitors run out', () => {
+    const slots = ['', 'b', ''];
+    const cellIds = cellTileIds(slots, new Set(['b', 'x']));
+    expect(fillEmptyCells(slots, cellIds, ['x'])).toEqual(['x', 'b', '']);
   });
 });

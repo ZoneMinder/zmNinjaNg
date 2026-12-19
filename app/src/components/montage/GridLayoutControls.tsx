@@ -28,6 +28,7 @@ import {
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { LayoutDashboard, GripVertical, Save, Trash2, Bookmark, Lock, LockOpen } from 'lucide-react';
+import { FillEmptyCellsAction } from './FillEmptyCellsAction';
 import { toast } from 'sonner';
 import type { Layout } from 'react-grid-layout';
 import { GridColumnsMenu, CustomColumnsDialog } from '../common/GridColumnsMenu';
@@ -83,6 +84,9 @@ interface GridLayoutControlsProps {
    *  one applies locked), or on (the applied template is locked). */
   templateLock: 'off' | 'armed' | 'on';
   onToggleTemplateLock: () => void;
+  /** Puts free monitors in a locked template's empty cells. Absent when no
+   *  cell is empty or no monitor is free, which hides the action. */
+  onFillEmptyCells?: () => void;
 }
 
 export function GridLayoutControls({
@@ -97,6 +101,7 @@ export function GridLayoutControls({
   onApplyTemplate,
   templateLock,
   onToggleTemplateLock,
+  onFillEmptyCells,
 }: GridLayoutControlsProps) {
   const { t } = useTranslation();
   const [isCustomGridDialogOpen, setIsCustomGridDialogOpen] = useState(false);
@@ -243,6 +248,9 @@ export function GridLayoutControls({
                 <LockIcon className="h-4 w-4" />
               </Button>
             </div>
+            {onFillEmptyCells && (
+              <FillEmptyCellsAction variant="sheet" onFill={() => { onFillEmptyCells(); closeSheet(); }} />
+            )}
             <div role="group" aria-label={t('montage.templates')} className="grid grid-cols-4 gap-2">
               {TEMPLATE_ENTRIES.map(({ id, config, number }) => (
                 <Button
@@ -328,6 +336,7 @@ export function GridLayoutControls({
                 </Button>
               </DropdownMenuItem>
             </div>
+            {onFillEmptyCells && <FillEmptyCellsAction variant="menu" onFill={onFillEmptyCells} />}
             <div role="group" aria-label={t('montage.templates')} className="grid grid-cols-2 gap-1">
               {TEMPLATE_ENTRIES.map(({ id, config, number }) => (
                 <DropdownMenuItem

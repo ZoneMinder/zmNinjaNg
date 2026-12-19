@@ -983,6 +983,7 @@
     "swap_with": "Échanger {{monitor}} avec…",
     "lock_template": "Verrouiller le modèle",
     "unlock_template": "Déverrouiller le modèle",
+    "fill_empty_cells": "Remplir les cases vides",
     "template_locked": "Modèle verrouillé",
     "pick_monitor": "Choisir un moniteur",
     "add_monitor": "Ajouter un moniteur"

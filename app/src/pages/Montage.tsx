@@ -67,7 +67,7 @@ import { useFillHeight } from '../components/montage/hooks/useFillHeight';
 import { TileSwapMenu } from '../components/montage/TileSwapMenu';
 import { thumbnailTargets } from '../components/montage/swap-targets';
 import {
-  lockedLayout, placeInCell, slotsFor, swapInSlots, templateKeyOf, unlockedLayout,
+  fillEmptyCells, lockedLayout, placeInCell, slotsFor, swapInSlots, templateKeyOf, unlockedLayout,
 } from '../components/montage/template-lock';
 import { monitorPath } from '../lib/navigation';
 
@@ -554,6 +554,15 @@ export default function Montage() {
     if (!template || cell < 0) return;
     updateGroupLayout({ templateSlots: placeInCell(template.slots, cell, monitorTileId) });
   };
+  // Free monitors into the empty cells, in montage order; offered only when
+  // there is at least one of each.
+  const canFillEmptyCells = !!locked && locked.emptyIds.length > 0 && locked.hidden.length > 0;
+  const handleFillEmptyCells = () => {
+    if (!template || !locked) return;
+    updateGroupLayout({
+      templateSlots: fillEmptyCells(template.slots, locked.cellIds, locked.hidden.map(tileIdFor)),
+    });
+  };
 
   const handleFeedFitChange = (value: string) => {
     if (!currentProfileId) return;
@@ -730,6 +739,7 @@ export default function Montage() {
                 onApplyTemplate={handleApplyTemplate}
                 templateLock={!lockOn ? 'off' : locked ? 'on' : 'armed'}
                 onToggleTemplateLock={handleToggleTemplateLock}
+                onFillEmptyCells={canFillEmptyCells ? handleFillEmptyCells : undefined}
               />
               <Button
                 onClick={handleEditModeToggle}
