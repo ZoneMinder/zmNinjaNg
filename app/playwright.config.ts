@@ -6,6 +6,14 @@ import path from 'path';
 // Load environment variables from .env file
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
+// A server behind a private CA (ZM_CA_FILE in .env) fails every direct API
+// call from the test helpers with "fetch failed". Node reads
+// NODE_EXTRA_CA_CERTS only when a process starts, and the workers and web
+// servers start after this file loads, so setting it here reaches them all.
+if (process.env.ZM_CA_FILE && !process.env.NODE_EXTRA_CA_CERTS) {
+  process.env.NODE_EXTRA_CA_CERTS = process.env.ZM_CA_FILE;
+}
+
 // Every scenario logs in to a real ZoneMinder. Without these, each one waits
 // out its timeout against the demo server with an empty login.
 const missingEnv = ['ZM_HOST_1', 'ZM_USER_1', 'ZM_PASSWORD_1'].filter((key) => !process.env[key]);

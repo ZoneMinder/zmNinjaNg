@@ -101,10 +101,9 @@ When('I change the language to a different option', async ({ page }) => {
   const heading = page.getByRole('heading', { name: /settings/i });
   previousSettingsHeading = await heading.textContent().catch(() => '') ?? '';
 
-  const langSelector = page.getByTestId('language-select')
-    .or(page.getByRole('combobox', { name: /language/i }))
-    .or(page.locator('[data-testid*="language"]').first());
-  await langSelector.click();
+  // The Settings page's own picker. A looser match also finds the header's
+  // language switcher, and two matches fail the click in strict mode.
+  await page.getByTestId('settings-language-select').click();
   await page.waitForTimeout(300);
 
   // Select a non-English option if available
