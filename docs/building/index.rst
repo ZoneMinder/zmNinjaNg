@@ -147,12 +147,15 @@ When the run has not finished yet, it waits on it with ``gh run watch`` and
 goes on if it ends green. The tag starts the build workflows, and none of them
 runs tests, so this is the only test result a release looks at.
 
-Every check runs before the script commits or pushes anything: CI, then a
-clean and fully pushed tree, then the browser e2e suite. The version menu
-comes after them, and the chosen bump is committed and pushed only once you
-answer ``y`` at the final "Proceed?". A failed check, or ``n`` at that
-prompt, leaves main as it was, so you fix the problem and run the script
-again.
+Every check runs before the script commits or pushes anything: the changelog
+tool is installed, CI is green, the tree is clean and fully pushed, and the
+browser e2e suite passes. Then comes the version menu, and a version whose tag
+already exists is refused there. After you answer ``y`` at the final
+"Proceed?", the script writes ``CHANGELOG.md`` and, if you ask for one, the
+developer notice. Only then does it commit the bump and those files and push.
+A failed check, ``n`` at that prompt, or a failure while it writes those files
+leaves main as it was (the script puts the two files back), so you fix the
+problem and run it again.
 
 Before it tags anything, ``make_release.sh`` runs the browser e2e suite
 against the ZoneMinder named in ``app/.env``, and stops without tagging if a
