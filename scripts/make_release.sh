@@ -62,8 +62,11 @@ fi
 # no tests. A run that has not finished yet is watched rather than ending the
 # script, so a release right after a push just waits.
 RELEASE_BASE=$(git rev-parse HEAD)
+# gh needs the repo named when the clone has more than one remote and no
+# `gh repo set-default`; it is the repo origin points at.
+GH_REPO_SLUG=$(git remote get-url origin | sed -E 's#^(git@[^:]+:|https?://[^/]+/)##; s#\.git$##')
 ci_run() {
-    gh run list --workflow ci.yml --commit "$RELEASE_BASE" --limit 1 \
+    gh run list --workflow ci.yml --commit "$RELEASE_BASE" --limit 1 --repo "$GH_REPO_SLUG" \
         --json databaseId,status,conclusion --jq '.[] | "\(.databaseId) \(.status) \(.conclusion)"' 2>/dev/null || true
 }
 CI_RUN=$(ci_run)
@@ -72,7 +75,7 @@ case "$CI_RUN" in
     *)
         CI_ID=${CI_RUN%% *}
         echo "⏳ ci.yml run $CI_ID has not finished on $RELEASE_BASE. Waiting for it..."
-        gh run watch "$CI_ID" --exit-status || true
+        gh run watch "$CI_ID" --repo "$GH_REPO_SLUG" --exit-status || true
         CI_RUN=$(ci_run)
         ;;
 esac

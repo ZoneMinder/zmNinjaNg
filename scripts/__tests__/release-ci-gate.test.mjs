@@ -45,6 +45,8 @@ test('[A62] refuses to release when ci.yml failed on the starting commit', () =>
   assert.equal(res.status, 1);
   assert.match(res.stdout, /ci\.yml has not passed on/);
   assert.match(res.ghCalls, new RegExp(`run list --workflow ci\\.yml --commit ${head}`));
+  // With two remotes and no gh default repo, gh refuses to guess (2026-12-19).
+  assert.match(res.ghCalls, /run list .*--repo [\w.-]+\/[\w.-]+/);
   assert.doesNotMatch(res.stdout, /How should this release be versioned/);
 });
 
