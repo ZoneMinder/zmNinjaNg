@@ -42,6 +42,11 @@ vi.mock('../profile-bootstrap', () => ({
   performBootstrap: vi.fn().mockResolvedValue(undefined),
 }));
 
+const applyTrustSpy = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+vi.mock('../../lib/security/ssl-trust', () => ({
+  applyTrustedCertificates: applyTrustSpy,
+}));
+
 describe('handleProfileRehydration', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -167,6 +172,27 @@ describe('handleProfileRehydration', () => {
     );
     expect(storeGet).not.toHaveBeenCalled();
     expect(logSpy.mock.calls.filter(([, level]) => level === 3)).toEqual([]);
+  });
+
+  // Native TLS trust is global and only a real profile's bootstrap turned it
+  // on, so an app that opened on a group refused every self-signed member
+  // until the user switched to a real profile.
+  it('[A86] turns on native certificate trust when the app opens on a group', async () => {
+    await handleProfileRehydration(
+      {
+        profiles: [],
+        currentProfileId: mintVirtualProfileId(),
+        isInitialized: false,
+        isBootstrapping: false,
+        bootstrapStep: null,
+        getDecryptedPassword: vi.fn(),
+        updateProfile: vi.fn(),
+      },
+      vi.fn(),
+      vi.fn() as never
+    );
+
+    expect(applyTrustSpy).toHaveBeenCalledTimes(1);
   });
 
   it('still logs ERROR for a real unknown-profile id (regression guard)', async () => {
