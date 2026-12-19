@@ -1,5 +1,14 @@
 [
   {
+    "id": "release-2.11.0",
+    "title": "Montage templates, log date filters and fixes",
+    "body": "- Added template layouts to the montage grid\n- Logs can now be filtered by a date and time range\n- The timeline now shows alarm markers on continuous-recording events\n- Live views on iOS and Android now stream through a native MJPEG connection\n- Closing a monitor's fullscreen view now returns to the page it was opened from\n- Self-signed certificate trust now turns off after a failed connection test or a profile delete\n- Fixed \"Authentication required\" staying on screen after switching profiles when logins briefly failed\n- Filtering events by tag now loads the list faster\n- Fixed the macOS desktop app failing to connect to servers on the local network\n\n[Full changelog](https://github.com/ZoneMinder/zmNinjaNg/releases/tag/zmNinjaNg-2.11.0)",
+    "publishedAt": "2026-12-19T19:27:47.222Z",
+    "severity": "info",
+    "link": "https://github.com/ZoneMinder/zmNinjaNg/releases/tag/zmNinjaNg-2.11.0",
+    "minAppVersion": "2.11.0"
+  },
+  {
     "id": "release-2.10.0",
     "title": "Montage hover previews and playback fixes",
     "body": "- Montage tiles now show a preview when you hover over them\n- The hover preview delay can now be changed in Settings\n- Live view now tells you when the stream fails to load\n- Profile setup now checks the streaming address, and you can still save a profile when that check fails\n- Filters set from other screens no longer replace your saved Events filter\n- Your chosen start screen now opens when the mobile app comes back from the background\n- Notifications no longer show old events or open the wrong event\n- Montage tiles no longer stay blank after switching profiles\n- Event playback no longer jumps back to the start when your login is refreshed\n- Event snapshots in notifications now load from the right server\n\n[Full changelog](https://github.com/ZoneMinder/zmNinjaNg/releases/tag/zmNinjaNg-2.10.0)",
