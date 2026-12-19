@@ -142,12 +142,19 @@ zmNinjaNg uses GitHub Actions to build release binaries automatically. See
 for the release workflow.
 
 First it checks CI. It asks ``gh run list --workflow ci.yml --commit <sha>``
-about the commit it starts from, before any version bump, and stops unless
-that run finished green. The tag starts the build workflows, and none of them
-runs tests, so this is the only test result a release looks at. Push the
-commit and wait for ``ci.yml`` before running the script.
+about the commit it starts from, and stops unless that run finished green.
+When the run has not finished yet, it waits on it with ``gh run watch`` and
+goes on if it ends green. The tag starts the build workflows, and none of them
+runs tests, so this is the only test result a release looks at.
 
-Before it tags anything, ``make_release.sh`` also runs the browser e2e suite
+Every check runs before the script commits or pushes anything: CI, then a
+clean and fully pushed tree, then the browser e2e suite. The version menu
+comes after them, and the chosen bump is committed and pushed only once you
+answer ``y`` at the final "Proceed?". A failed check, or ``n`` at that
+prompt, leaves main as it was, so you fix the problem and run the script
+again.
+
+Before it tags anything, ``make_release.sh`` runs the browser e2e suite
 against the ZoneMinder named in ``app/.env``, and stops without tagging if a
 scenario fails. This is the only automatic run those journeys get: CI's
 ``e2e-tests`` job ends green without running them, because it needs
@@ -162,10 +169,9 @@ scenario. A gate that always costs 18 minutes gets routed around, so it asks
 instead: Enter runs it, ``n`` skips with a warning. ``--skip-e2e`` skips
 without the question, for scripted runs.
 
-The release runs the suite with ``npm run test:e2e:full``, which writes the
-date to ``app/.e2e-full-pass`` (gitignored) only when the whole suite passes.
-From the repo root, ``npm run test:e2e`` with no arguments runs
-``test:e2e:full`` too, so it also writes the date. A failed run, or a run of
+The release runs the suite with ``npm run test:e2e`` from the repo root. With
+no arguments that runs the app's ``test:e2e:full``, which writes the date to
+``app/.e2e-full-pass`` (gitignored) only when the whole suite passes. A failed run, or a run of
 some features (``npm run test:e2e -- monitors.feature``), leaves the date
 alone. The prompt says when the full suite last passed on this machine,
 and recommends a run when there is no date or it is older than two weeks. It

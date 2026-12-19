@@ -39,7 +39,7 @@ function runRelease(ghAnswer) {
 }
 
 test('[A62] refuses to release when ci.yml failed on the starting commit', () => {
-  const res = runRelease('completed failure');
+  const res = runRelease('7 completed failure');
   assert.equal(res.status, 1);
   assert.match(res.stdout, /ci\.yml has not passed on/);
   assert.match(res.ghCalls, new RegExp(`run list --workflow ci\\.yml --commit ${head}`));
@@ -47,7 +47,7 @@ test('[A62] refuses to release when ci.yml failed on the starting commit', () =>
 });
 
 test('[A62] refuses when ci.yml has no finished run on the starting commit', () => {
-  for (const answer of ['', 'in_progress ']) {
+  for (const answer of ['', '7 in_progress ']) {
     const res = runRelease(answer);
     assert.equal(res.status, 1, `gh answered "${answer}"`);
     assert.match(res.stdout, /ci\.yml has not passed on/);
