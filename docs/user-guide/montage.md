@@ -127,7 +127,8 @@ While it is locked:
 - When a cell is empty and some cameras are in no cell, the **Templates**
   section of the **Layout** menu has a **Fill empty cells** button. It puts
   those cameras into the empty cells in montage order. Hidden cameras are not
-  used.
+  used. A camera that was only offline then comes back hidden, since its cell
+  now holds another camera.
 - To change the camera in a cell, turn on Edit Mode and use the swap button
   on the tile. Its menu lists every camera, the hidden ones too, each with a
   small picture. A hidden camera you pick takes the cell, and the camera that
