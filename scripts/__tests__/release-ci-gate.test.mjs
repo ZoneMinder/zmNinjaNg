@@ -27,7 +27,9 @@ function runRelease(ghAnswer) {
   // Stand-ins so a script without the gate stops early instead of calling
   // Claude: node prints nothing, and read hits end of input.
   writeFileSync(path.join(bin, 'node'), '#!/bin/sh\nexit 0\n');
-  for (const f of ['gh', 'node']) chmodSync(path.join(bin, f), 0o755);
+  // CI runners have no bundler; the changelog-tool check runs before the CI one.
+  writeFileSync(path.join(bin, 'bundle'), '#!/bin/sh\nexit 0\n');
+  for (const f of ['gh', 'node', 'bundle']) chmodSync(path.join(bin, f), 0o755);
   const res = spawnSync('bash', ['scripts/make_release.sh', '--skip-e2e'], {
     cwd: root,
     encoding: 'utf8',

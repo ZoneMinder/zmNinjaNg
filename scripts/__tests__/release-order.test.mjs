@@ -36,10 +36,14 @@ function runRelease({ args = [], input = '', before, after = before, watchExit =
   execFileSync('git', ['clone', '-q', origin, work]);
   git(work, 'config', 'user.name', 'test');
   git(work, 'config', 'user.email', 'test@example.invalid');
+  // CI checks the PR out detached, and so is a clone of it. Give the clone a
+  // branch with an upstream, as a real release has.
+  git(work, 'checkout', '-q', '-B', 'release-test');
+  git(work, 'push', '-q', '-u', 'origin', 'release-test');
   copyFileSync(path.join(root, 'scripts/make_release.sh'), path.join(work, 'scripts/make_release.sh'));
   if (git(work, 'status', '--porcelain')) {
     git(work, 'commit', '-qam', 'test: working-tree make_release.sh');
-    git(work, 'push', '-q', 'origin', 'HEAD');
+    git(work, 'push', '-q');
   }
   if (existingTag) {
     git(work, 'tag', existingTag);
@@ -64,7 +68,8 @@ esac
   writeFileSync(path.join(bin, 'bundle'), `#!/bin/sh\n${bundle}\n`);
   for (const f of ['gh', 'node', 'npm', 'bundle']) chmodSync(path.join(bin, f), 0o755);
 
-  const originHead = git(origin, 'rev-parse', 'HEAD');
+  const originRefs = () => git(origin, 'for-each-ref', '--format=%(refname) %(objectname)');
+  const refsBefore = originRefs();
   const res = spawnSync('bash', ['scripts/make_release.sh', ...args], {
     cwd: work,
     encoding: 'utf8',
@@ -75,7 +80,7 @@ esac
   return {
     ...res,
     ghCalls: existsSync(log) ? readFileSync(log, 'utf8') : '',
-    originMoved: git(origin, 'rev-parse', 'HEAD') !== originHead,
+    originMoved: originRefs() !== refsBefore,
     originTags: git(origin, 'tag'),
     dirty: git(work, 'status', '--porcelain'),
     version: JSON.parse(readFileSync(path.join(work, 'app/package.json'), 'utf8')).version,
