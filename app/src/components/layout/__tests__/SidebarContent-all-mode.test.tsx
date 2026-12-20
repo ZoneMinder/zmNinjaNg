@@ -18,9 +18,10 @@ import { SidebarContent } from '../SidebarContent';
 import { useProfileStore } from '../../../stores/profile';
 import { useSettingsStore } from '../../../stores/settings';
 import { useDeveloperNoticeStore } from '../../../stores/developerNotices';
+import { useNotificationStore } from '../../../stores/notifications';
 import { ALL_PROFILES_ID, asProfileId } from '../../../api/types';
 import type { Profile } from '../../../api/types';
-import { resetProfileFixture } from '../../../tests/profile-fixture';
+import { resetProfileFixture, seedProfiles, makeProfile } from '../../../tests/profile-fixture';
 import { resetFakeStoreGates } from '../../../tests/fake-store-gates';
 
 vi.mock('../../../../assets/logo.png', () => ({ default: 'logo.png' }));
@@ -157,5 +158,29 @@ describe('SidebarContent in All Servers mode', () => {
     expect(
       screen.getByTestId('sidebar-montage-toolbar-toggle').querySelector('.lucide-eye-off'),
     ).not.toBeNull();
+  });
+});
+
+// The dot and the text a screen reader hears come from one state mapping, so
+// the error state cannot read "Connecting..." under a red dot.
+describe('SidebarContent notification status indicator', () => {
+  beforeEach(() => {
+    const [home] = seedProfiles([makeProfile('home')], { current: 'home' });
+    useNotificationStore.setState({ profileSettings: {}, connections: { [home.id]: 'error' } });
+    useNotificationStore.getState().updateProfileSettings(home.id, { enabled: true });
+  });
+
+  afterEach(() => {
+    resetProfileFixture();
+    resetFakeStoreGates();
+  });
+
+  it('[A1] reads the error text and shows a red dot when the connection is in error', () => {
+    renderSidebar();
+
+    const indicator = screen.getByTestId('notification-status-indicator');
+    expect(indicator).toHaveAttribute('aria-label', 'notification_settings.status_error');
+    expect(indicator).toHaveAttribute('title', 'notification_settings.status_error');
+    expect(indicator.className).toContain('bg-red-500');
   });
 });
