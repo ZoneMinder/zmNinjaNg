@@ -120,7 +120,7 @@ export function KioskOverlay({ onUnlock }: KioskOverlayProps) {
     // Try biometrics first
     const biometricsAvailable = await checkBiometricAvailability();
     if (biometricsAvailable) {
-      const result = await authenticateWithBiometrics(t('kiosk.biometric_prompt'));
+      const result = await authenticateWithBiometrics(t('kiosk.biometric_prompt'), t('kiosk.biometric_use_pin'));
       if (result.success) {
         log.kiosk('Unlocked via biometrics', LogLevel.INFO);
         unlock();

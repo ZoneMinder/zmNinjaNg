@@ -109,7 +109,9 @@
     "no_monitors_selected": "No monitors selected",
     "no_monitors_available": "No monitors available",
     "offline": "Offline",
-    "no_recent_events": "No recent events"
+    "no_recent_events": "No recent events",
+    "edit_widget_desc": "Edit dashboard widget settings.",
+    "add_widget_desc": "Add a new widget to the dashboard."
   },
   "monitors": {
     "title": "Monitors",
@@ -773,7 +775,8 @@
     "range_invalid": "Start is after end",
     "range_empty": "No entries in this range. The oldest entry is from {{date}}.",
     "storage_unavailable": "Saved logs unavailable here. Showing this session only.",
-    "load_more": "Load More"
+    "load_more": "Load More",
+    "source_app": "App"
   },
   "monitor_detail": {
     "recent_events": "Recent Events",
@@ -1588,7 +1591,8 @@
     "pin_cleared": "Kiosk PIN removed",
     "pin_setting_label": "Kiosk PIN",
     "pin_setting_desc": "PIN used to lock and unlock kiosk mode",
-    "pin_backspace": "Delete last digit"
+    "pin_backspace": "Delete last digit",
+    "biometric_use_pin": "Use PIN"
   },
   "command_palette": {
     "title": "Jump to",

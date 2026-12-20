@@ -109,7 +109,9 @@
     "no_monitors_selected": "Aucun moniteur sélectionné",
     "no_monitors_available": "Aucun moniteur disponible",
     "offline": "Hors ligne",
-    "no_recent_events": "Aucun événement récent"
+    "no_recent_events": "Aucun événement récent",
+    "edit_widget_desc": "Modifier les paramètres du widget du tableau de bord.",
+    "add_widget_desc": "Ajouter un nouveau widget au tableau de bord."
   },
   "monitors": {
     "title": "Caméras",
@@ -773,7 +775,8 @@
     "range_invalid": "Le début est après la fin",
     "range_empty": "Aucune entrée dans cette plage. L'entrée la plus ancienne date du {{date}}.",
     "storage_unavailable": "Journaux enregistrés indisponibles. Session actuelle seulement.",
-    "load_more": "Charger plus"
+    "load_more": "Charger plus",
+    "source_app": "App"
   },
   "monitor_detail": {
     "recent_events": "Événements récents",
@@ -1588,7 +1591,8 @@
     "pin_cleared": "PIN kiosque supprimé",
     "pin_setting_label": "PIN kiosque",
     "pin_setting_desc": "PIN pour verrouiller et déverrouiller le mode kiosque",
-    "pin_backspace": "Supprimer le dernier chiffre"
+    "pin_backspace": "Supprimer le dernier chiffre",
+    "biometric_use_pin": "Utiliser le PIN"
   },
   "command_palette": {
     "title": "Aller à",

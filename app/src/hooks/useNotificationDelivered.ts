@@ -16,6 +16,7 @@
 import { useEffect } from 'react';
 import { Platform } from '../lib/platform';
 import { log, LogLevel } from '../lib/logger';
+import i18n from '../i18n';
 import { useNotificationStore } from '../stores/notifications';
 import { useProfileStore } from '../stores/profile';
 import { resolveProfileForNotification } from '../lib/profile/notification-profile';
@@ -56,8 +57,8 @@ function ingestDeliveredNotification(
     imageUrl = getEventImageUrl(profile.portalUrl, String(eid), 'snapshot', { width: 600 });
   }
 
-  const monitorName = data?.monitorName || data?.MonitorName || notif.title?.replace(/\s*Alarm.*$/, '') || 'Unknown';
-  const cause = data?.cause || data?.Cause || notif.body || 'Motion detected';
+  const monitorName = data?.monitorName || data?.MonitorName || notif.title?.replace(/\s*Alarm.*$/, '') || i18n.t('common.unknown');
+  const cause = data?.cause || data?.Cause || notif.body || i18n.t('timeline.cause_motion');
 
   store.addEvent(eventProfileId, {
     MonitorId: mid ? parseInt(String(mid), 10) : 0,

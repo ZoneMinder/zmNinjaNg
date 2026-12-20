@@ -45,6 +45,14 @@ describe('DashboardConfig', () => {
     useDashboardStore.setState({ widgets: {}, isEditing: false });
   });
 
+  it('[A4] describes the add-widget dialog to screen readers from a locale key', () => {
+    renderConfig();
+
+    fireEvent.click(screen.getByTestId('add-widget-trigger'));
+
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('dashboard.add_widget_desc');
+  });
+
   it('adds a monitor widget when a monitor is selected', async () => {
     renderConfig();
 

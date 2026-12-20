@@ -16,6 +16,7 @@ import { resetProfileFixture, seedProfiles, makeProfile } from '../../tests/prof
 import { useNotificationStore } from '../../stores/notifications';
 import { DeliveredNotifications } from '../../plugins/delivered-notifications';
 import { resetFakeStoreGates } from '../../tests/fake-store-gates';
+import i18n from '../../i18n';
 
 // Mock Platform (mutable so individual tests can flip isNative)
 const mockPlatform = vi.hoisted(() => ({ isDesktopOrWeb: false, isNative: true }));
@@ -172,5 +173,28 @@ describe('useNotificationDelivered', () => {
     const [event] = useNotificationStore.getState().getEvents(profile.id);
     expect(event.EventId).toBe(38085);
     expect(event.receivedAt).toBeGreaterThanOrEqual(before);
+  });
+
+  it('[A4] fills a push with no monitor name or cause from the current locale', async () => {
+    await i18n.changeLanguage('de');
+    try {
+      const [profile] = seedProfiles([makeProfile('home')], { current: 'home' });
+      useNotificationStore.setState({ profileEvents: {} });
+      vi.mocked(DeliveredNotifications.getDelivered).mockResolvedValueOnce({
+        notifications: [{ id: '1', tag: 'zmninja_38085_alarm' }],
+      });
+
+      renderHook(() => useNotificationDelivered({ currentProfile: profile }));
+      await vi.waitFor(() => {
+        expect(useNotificationStore.getState().getEvents(profile.id)).toHaveLength(1);
+      });
+
+      const [event] = useNotificationStore.getState().getEvents(profile.id);
+      expect(event.MonitorName).toBe(i18n.t('common.unknown'));
+      expect(event.Cause).toBe(i18n.t('timeline.cause_motion'));
+      expect(event.Cause).toBe('Bewegung erkannt');
+    } finally {
+      await i18n.changeLanguage('en');
+    }
   });
 });

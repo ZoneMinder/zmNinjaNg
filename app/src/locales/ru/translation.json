@@ -109,7 +109,9 @@
     "no_monitors_selected": "Мониторы не выбраны",
     "no_monitors_available": "Нет доступных мониторов",
     "offline": "Нет соединения",
-    "no_recent_events": "Нет недавних событий"
+    "no_recent_events": "Нет недавних событий",
+    "edit_widget_desc": "Изменить настройки виджета панели управления.",
+    "add_widget_desc": "Добавить новый виджет на панель управления."
   },
   "monitors": {
     "title": "Мониторы",
@@ -789,7 +791,8 @@
     "range_invalid": "Начало позже конца",
     "range_empty": "Нет записей в этом диапазоне. Самая старая запись от {{date}}.",
     "storage_unavailable": "Сохранённые журналы недоступны. Только этот сеанс.",
-    "load_more": "Загрузить ещё"
+    "load_more": "Загрузить ещё",
+    "source_app": "Приложение"
   },
   "monitor_detail": {
     "recent_events": "Недавние события",
@@ -1618,7 +1621,8 @@
     "pin_cleared": "PIN киоска удалён",
     "pin_setting_label": "PIN киоска",
     "pin_setting_desc": "PIN для блокировки и разблокировки режима киоска",
-    "pin_backspace": "Удалить последнюю цифру"
+    "pin_backspace": "Удалить последнюю цифру",
+    "biometric_use_pin": "Использовать PIN"
   },
   "command_palette": {
     "title": "Перейти к",

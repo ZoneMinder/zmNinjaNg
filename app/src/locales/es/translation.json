@@ -109,7 +109,9 @@
     "no_monitors_selected": "No hay monitores seleccionados",
     "no_monitors_available": "No hay monitores disponibles",
     "offline": "Desconectado",
-    "no_recent_events": "No hay eventos recientes"
+    "no_recent_events": "No hay eventos recientes",
+    "edit_widget_desc": "Editar la configuración del widget del panel de control.",
+    "add_widget_desc": "Agregar un nuevo widget al panel de control."
   },
   "monitors": {
     "title": "Cámaras",
@@ -773,7 +775,8 @@
     "range_invalid": "El inicio es posterior al fin",
     "range_empty": "No hay entradas en este rango. La entrada más antigua es del {{date}}.",
     "storage_unavailable": "Registros guardados no disponibles. Solo esta sesión.",
-    "load_more": "Cargar Más"
+    "load_more": "Cargar Más",
+    "source_app": "App"
   },
   "monitor_detail": {
     "recent_events": "Eventos recientes",
@@ -1588,7 +1591,8 @@
     "pin_cleared": "PIN de kiosco eliminado",
     "pin_setting_label": "PIN de kiosco",
     "pin_setting_desc": "PIN para bloquear y desbloquear el modo kiosco",
-    "pin_backspace": "Borrar último dígito"
+    "pin_backspace": "Borrar último dígito",
+    "biometric_use_pin": "Usar PIN"
   },
   "command_palette": {
     "title": "Ir a",

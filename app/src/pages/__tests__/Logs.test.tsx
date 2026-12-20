@@ -180,6 +180,12 @@ describe('Logs Page', () => {
     expect(mockClear).toHaveBeenCalled();
   });
 
+  it('[A4] labels the app log source from a locale key', () => {
+    render(<Logs />);
+
+    expect(screen.getByTestId('log-source-zmng')).toHaveTextContent(/^logs\.source_app$/);
+  });
+
   it('says saved logs are unavailable when the log database could not open', async () => {
     render(<Logs />);
     await waitFor(() => expect(screen.getByTestId('logs-status-line').textContent).toBe('logs.storage_unavailable'));

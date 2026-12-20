@@ -85,6 +85,12 @@ describe('WidgetEditDialog', () => {
 
   // Both servers' monitors list under their server's heading; ticking one
   // on each saves both, each with its owning server (refs #529).
+  it('[A4] describes the dialog to screen readers from a locale key', () => {
+    renderDialog(widget);
+
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('dashboard.edit_widget_desc');
+  });
+
   it('saves picks from two servers, each with its own server', async () => {
     const legacy = { ...widget, settings: { monitorIds: ['1'], profileId: profileB.id } };
     useDashboardStore.setState({ widgets: { [ALL_PROFILES_ID]: [legacy] } });

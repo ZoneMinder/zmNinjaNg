@@ -12,6 +12,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { KioskOverlay } from '../KioskOverlay';
 import { useKioskStore } from '../../../stores/kioskStore';
 import { KIOSK } from '../../../lib/zmninja-ng-constants';
+import { checkBiometricAvailability, authenticateWithBiometrics } from '../../../hooks/useBiometricAuth';
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -89,6 +90,19 @@ describe('KioskOverlay', () => {
 
     await waitFor(() => expect(screen.getByTestId('pin-pad')).toBeInTheDocument());
     expect(useKioskStore.getState().unlockRequested).toBe(false);
+  });
+
+  it('[A4] asks the OS biometric prompt for a translated PIN fallback label', async () => {
+    vi.mocked(checkBiometricAvailability).mockResolvedValueOnce(true);
+    render(<KioskOverlay onUnlock={vi.fn()} />);
+    act(() => useKioskStore.getState().lock(false));
+
+    act(() => useKioskStore.getState().requestUnlock());
+
+    await waitFor(() => expect(authenticateWithBiometrics).toHaveBeenCalledWith(
+      'kiosk.biometric_prompt',
+      'kiosk.biometric_use_pin',
+    ));
   });
 
   it('shows the remaining cooldown on the PIN pad once attempts are exhausted', async () => {
