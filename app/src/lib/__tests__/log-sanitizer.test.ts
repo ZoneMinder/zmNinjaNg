@@ -496,6 +496,12 @@ describe('camera credentials (refs #307)', () => {
     expect(result.Path).toBe('rtsp://admin:[REDACTED]@cam.lan:554/h264');
   });
 
+  it('[A11] redacts the whole password of a monitor Path when it contains @', () => {
+    const result = sanitizeObject({ Path: 'rtsp://admin:p@ssw0rd@cam.lan/live' }) as Record<string, string>;
+    expect(result.Path).toBe('rtsp://admin:[REDACTED]@cam.lan/live');
+    expect(sanitizeLogMessage('capture failed for rtsp://admin:p@ssw0rd@cam.lan/live')).not.toContain('ssw0rd');
+  });
+
   it('redacts a credential embedded in an ffmpeg option list', () => {
     const result = sanitizeObject({
       Options: '-rtsp_transport tcp -i rtsp://admin:S3cret@cam/live',

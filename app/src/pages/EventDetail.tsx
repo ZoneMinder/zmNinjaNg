@@ -19,7 +19,7 @@ import { getSession, tryGetCurrentSession } from '../services/sessions';
 import type { ApiClient } from '../api/client';
 import { eventHasAlarmFrame } from '../lib/event/thumbnail-chain';
 import { resolveFallbackFids } from '../lib/event/thumbnail-chain';
-import { resolveBackNavigation } from '../lib/back-navigation';
+import { useBackNavigation } from '../lib/back-navigation';
 import { getMonitor } from '../api/monitors';
 import { resolveMinStreamingPort } from '../lib/monitor/multiport';
 import { useCurrentProfile, useProfileById } from '../hooks/useCurrentProfile';
@@ -96,15 +96,9 @@ export default function EventDetail() {
   const { fmtDateTime } = useDateTimeFormat();
   const { isTvMode } = useTvMode();
 
-  // Check if user came from another page (navigation state tracking)
-  const referrer = location.state?.from as string | undefined;
-  const goBack = () => {
-    // Pop history when possible so the events list restores its scroll position;
-    // navigate(referrer) would push a new entry and lose it (refs #197).
-    const action = resolveBackNavigation({ referrer, historyLength: window.history.length });
-    if (action.type === 'pop') navigate(-1);
-    else navigate(action.to);
-  };
+  // Pop history when possible so the events list restores its scroll position;
+  // navigate(referrer) would push a new entry and lose it (refs #197).
+  const goBack = useBackNavigation('/events');
   const [useZmsFallback, setUseZmsFallback] = useState(isTvMode || Platform.isTVDevice);
 
   // Back to the baseline for every event: ZMS on TV devices (Fire Stick WebView

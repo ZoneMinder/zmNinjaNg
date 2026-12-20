@@ -37,7 +37,7 @@ export function KioskPinRow() {
   const verifyIdentity = useCallback(async (action: 'clear' | 'change'): Promise<boolean> => {
     const biometricsAvailable = await checkBiometricAvailability();
     if (biometricsAvailable) {
-      const result = await authenticateWithBiometrics(t('kiosk.biometric_prompt'));
+      const result = await authenticateWithBiometrics(t('kiosk.biometric_prompt'), t('kiosk.biometric_use_pin'));
       if (result.success) return true;
       // Biometrics failed/cancelled: fall through to PIN pad
     }

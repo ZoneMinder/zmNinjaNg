@@ -109,7 +109,9 @@
     "no_monitors_selected": "مانیتوری انتخاب نشده",
     "no_monitors_available": "مانیتوری موجود نیست",
     "offline": "آفلاین",
-    "no_recent_events": "رویداد اخیری وجود ندارد"
+    "no_recent_events": "رویداد اخیری وجود ندارد",
+    "edit_widget_desc": "ویرایش تنظیمات ویجت داشبورد.",
+    "add_widget_desc": "افزودن ویجت جدید به داشبورد."
   },
   "monitors": {
     "title": "مانیتورها",
@@ -773,7 +775,8 @@
     "range_invalid": "شروع بعد از پایان است",
     "range_empty": "هیچ ورودی در این بازه نیست. قدیمی‌ترین ورودی مربوط به {{date}} است.",
     "storage_unavailable": "لاگ‌های ذخیره‌شده در دسترس نیست. فقط این نشست.",
-    "load_more": "بارگذاری بیشتر"
+    "load_more": "بارگذاری بیشتر",
+    "source_app": "برنامه"
   },
   "monitor_detail": {
     "recent_events": "رویدادهای اخیر",
@@ -1523,7 +1526,8 @@
     "completed": "تکمیل‌شده",
     "task_in_progress": "وظیفه در حال انجام",
     "tasks_in_progress": "وظایف در حال انجام",
-    "clear_completed": "پاک کردن تکمیل‌شده‌ها"
+    "clear_completed": "پاک کردن تکمیل‌شده‌ها",
+    "opened_in_new_tab": "در زبانه‌ای جدید باز شد"
   },
   "video": {
     "streaming_webrtc": "WebRTC",
@@ -1588,7 +1592,8 @@
     "pin_cleared": "پین کیوسک حذف شد",
     "pin_setting_label": "پین کیوسک",
     "pin_setting_desc": "پین برای قفل و باز کردن حالت کیوسک",
-    "pin_backspace": "حذف رقم آخر"
+    "pin_backspace": "حذف رقم آخر",
+    "biometric_use_pin": "استفاده از پین"
   },
   "command_palette": {
     "title": "پرش به",

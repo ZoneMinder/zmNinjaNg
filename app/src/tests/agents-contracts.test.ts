@@ -665,6 +665,14 @@ describe('contract Never clauses a grep can decide', () => {
     ).toEqual([]);
   });
 
+  // JSX text on its own line, between a tag that ends one line and a tag that
+  // starts the next, slipped past the one-line pattern (refs #643 P3-1).
+  it('[A5] Localization: no English JSX text on its own line', () => {
+    expect(
+      offenders(/[^=]>[ \t]*\n[ \t]*[A-Z][a-z]+(?:[ \t]+[A-Za-z]+)*[.!?:]?[ \t]*\n[ \t]*</),
+    ).toEqual([]);
+  });
+
   // An English phrase ahead of an expression (`<p>Error loading video: {error}</p>`)
   // slipped past the one-line pattern, as did an English fallback handed to
   // setError (refs #643 P11-6).

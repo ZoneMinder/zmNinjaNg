@@ -109,7 +109,9 @@
     "no_monitors_selected": "Keine Monitore ausgewählt",
     "no_monitors_available": "Keine Monitore verfügbar",
     "offline": "Offline",
-    "no_recent_events": "Keine aktuellen Ereignisse"
+    "no_recent_events": "Keine aktuellen Ereignisse",
+    "edit_widget_desc": "Einstellungen des Dashboard-Widgets bearbeiten.",
+    "add_widget_desc": "Ein neues Widget zum Dashboard hinzufügen."
   },
   "monitors": {
     "title": "Kameras",
@@ -773,7 +775,8 @@
     "range_invalid": "Start liegt nach dem Ende",
     "range_empty": "Keine Einträge in diesem Zeitraum. Der älteste Eintrag ist vom {{date}}.",
     "storage_unavailable": "Gespeicherte Logs nicht verfügbar. Nur diese Sitzung.",
-    "load_more": "Mehr laden"
+    "load_more": "Mehr laden",
+    "source_app": "App"
   },
   "monitor_detail": {
     "recent_events": "Letzte Ereignisse",
@@ -1523,7 +1526,8 @@
     "completed": "Abgeschlossen",
     "task_in_progress": "Aufgabe läuft",
     "tasks_in_progress": "Aufgaben laufen",
-    "clear_completed": "Abgeschlossene löschen"
+    "clear_completed": "Abgeschlossene löschen",
+    "opened_in_new_tab": "In einem neuen Tab geöffnet"
   },
   "video": {
     "streaming_webrtc": "WebRTC",
@@ -1588,7 +1592,8 @@
     "pin_cleared": "Kiosk-PIN entfernt",
     "pin_setting_label": "Kiosk-PIN",
     "pin_setting_desc": "PIN zum Sperren und Entsperren des Kiosk-Modus",
-    "pin_backspace": "Letzte Ziffer löschen"
+    "pin_backspace": "Letzte Ziffer löschen",
+    "biometric_use_pin": "PIN verwenden"
   },
   "command_palette": {
     "title": "Springe zu",

@@ -61,6 +61,24 @@ describe('maskUrlCredentials', () => {
     expect(maskUrlCredentials(url)).toBe(url);
   });
 
+  it('[A11] hides the whole password when it contains @', () => {
+    expect(maskUrlCredentials('rtsp://admin:p@ssw0rd@10.0.0.5/live', '[REDACTED]')).toBe(
+      'rtsp://admin:[REDACTED]@10.0.0.5/live',
+    );
+  });
+
+  it('[A11] keeps the host of a URL with @ in its query and no path', () => {
+    expect(maskUrlCredentials('http://u:p@h?next=a@b', '[REDACTED]')).toBe(
+      'http://u:[REDACTED]@h?next=a@b',
+    );
+  });
+
+  it('[A11] stops at a quote, so a URL with no path in a JSON log line keeps the fields after it', () => {
+    expect(maskUrlCredentials('{"a":"rtsp://u:pw@cam","mail":"x@y.com"}', '[REDACTED]')).toBe(
+      '{"a":"rtsp://u:[REDACTED]@cam","mail":"x@y.com"}',
+    );
+  });
+
   it('passes through a string with no URL in it', () => {
     expect(maskUrlCredentials('nothing to see here')).toBe('nothing to see here');
   });
@@ -84,6 +102,13 @@ describe('restoreUrlCredentials', () => {
   it('takes a typed password over the original when the mask is gone', () => {
     const edited = 'rtsp://admin:brandNew@cam.lan:554/h264';
     expect(restoreUrlCredentials(edited, original)).toBe(edited);
+  });
+
+  it('[A11] round-trips a masked URL whose password contains @', () => {
+    const withAt = 'rtsp://admin:p@ssw0rd@10.0.0.5/live';
+    const maskedWithAt = maskUrlCredentials(withAt);
+    expect(maskedWithAt).toBe(`rtsp://admin:${PASSWORD_MASK}@10.0.0.5/live`);
+    expect(restoreUrlCredentials(maskedWithAt, withAt)).toBe(withAt);
   });
 
   it('leaves the value alone when the original had no password to restore', () => {

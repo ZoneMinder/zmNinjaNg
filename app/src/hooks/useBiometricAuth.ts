@@ -32,15 +32,16 @@ export async function checkBiometricAvailability(): Promise<boolean> {
 }
 
 /**
- * Attempt biometric authentication.
+ * Attempt biometric authentication. `reason` and `cancelTitle` arrive translated:
+ * this is not a hook, so it has no `t`.
  * Returns { success: true } if authenticated, { success: false, error } otherwise.
  */
-export async function authenticateWithBiometrics(reason: string): Promise<BiometricResult> {
+export async function authenticateWithBiometrics(reason: string, cancelTitle: string): Promise<BiometricResult> {
   try {
     const { BiometricAuth } = await import('@aparajita/capacitor-biometric-auth');
     await BiometricAuth.authenticate({
       reason,
-      cancelTitle: 'Use PIN',
+      cancelTitle,
       allowDeviceCredential: false,
     });
     log.auth('Capacitor biometric authentication succeeded', LogLevel.INFO);

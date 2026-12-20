@@ -1158,14 +1158,16 @@ streams a Blob with real progress. The drawer shows progress and a cancel button
 
 #. **Web: streaming Blob.** ``downloadFileWeb`` fetches a Blob with streaming
    progress and triggers a browser download via a temporary anchor. When the fetch
-   gets no answer (usually CORS) it falls back to a direct link; when the server
-   answers with an error status it throws, so the task fails.
+   gets no answer (usually CORS) it falls back to a direct link in a new tab and
+   returns ``'handed-off'`` instead of ``'saved'``; when the server answers with
+   an error status it throws, so the task fails.
    `source <https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/src/services/download.ts>`__
    · → :doc:`12-shared-services-and-components`
 
 #. **Progress feeds the store.** Each tick calls ``updateProgress`` (web has real
-   streaming progress; native emits a single 100% tick), then ``completeTask`` /
-   ``failTask`` on finish.
+   streaming progress; native emits a single 100% tick), then ``completeTask``
+   for a saved file, ``handOffTask`` for one handed to a new tab (the drawer says
+   "Opened in a new tab"), or ``failTask``.
    `source <https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/src/stores/backgroundTasks.ts>`__
    · → :doc:`03-state-management-zustand`
 
@@ -1734,8 +1736,9 @@ stream, all of which ``switchProfile`` does. The clean state comes from a
 #. **The store swaps the secret back out.** ``updateProfile`` writes any supplied
    password to secure storage with ``ProfileService.savePassword``, then replaces
    it with the ``'stored-securely'`` sentinel before the ``set()`` call. Zustand
-   persists the whole profile state to local storage with no ``partialize``, so
-   the sentinel is the only thing keeping the plaintext out of the persisted blob.
+   persists the ``profiles`` array whole (its ``partialize`` only leaves out the
+   per-launch init flags), so the sentinel is the only thing keeping the
+   plaintext out of the persisted blob.
    `source <https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/src/stores/profile.ts>`__
    · → :doc:`03-state-management-zustand`
 
@@ -1769,7 +1772,7 @@ stream, all of which ``switchProfile`` does. The clean state comes from a
    · → :doc:`02-react-fundamentals`
 
 #. **The store removes the password and the profile, then reselects if needed.** ``deleteProfile`` removes the
-   password from secure storage, filters the profile out of the array, and, if the
+   password and the assistant API key from secure storage, filters the profile out of the array, and, if the
    deleted profile was current, auto-selects ``profiles[0]`` and points the API
    client at its ``apiUrl``. The session belonging to the deleted server is still
    live in the auth store and its monitor list is still in the query cache.
@@ -1786,7 +1789,8 @@ stream, all of which ``switchProfile`` does. The clean state comes from a
    · → :doc:`04-pages-and-views`
 
 #. **Delete-all is the exception that calls the reset.**
-   ``deleteAllProfiles`` loops ``deletePassword`` over every profile, empties the
+   ``deleteAllProfiles`` loops ``deletePassword`` and ``deleteAssistantApiKey``
+   over every profile, empties the
    state, and is the only one of the three writes to call ``dropAllSessions()``,
    which clears the whole session registry and every profile's auth
    single-flight gates. Its caller navigates to ``/profiles/new``

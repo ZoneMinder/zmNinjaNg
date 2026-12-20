@@ -15,12 +15,16 @@
 /**
  * `scheme://user:password@` is the userinfo of any scheme, not just http(s).
  *
- * Username and password stop at `/` and `@` so a colon later in the path or
+ * The username stops at `/`, `@` and `:`, so a colon later in the path or
  * query (`?mail=a:b@c.com`, or a `host:port` followed by a path) cannot be
- * mistaken for a credential. The username excludes `:` as well so the capture
- * ends at the first colon, which is the separator the URL grammar defines.
+ * mistaken for a credential, and the capture ends at the first colon, the
+ * separator the URL grammar defines. The password may hold `@` (camera
+ * passwords often do, unencoded, since ffmpeg splits on the last one), so it
+ * runs to the last `@` before the path, query or fragment begins. It also
+ * stops at a quote, so a URL with no path inside a JSON log line does not run
+ * on to an `@` in a later field.
  */
-const URL_CREDENTIAL_RE = /([a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^\s/@:]+):([^\s/@]*)@/g;
+const URL_CREDENTIAL_RE = /([a-zA-Z][a-zA-Z0-9+.-]*:\/\/[^\s/@:]+):([^\s/?#"']*)@/g;
 
 /** Shown in place of a password in the UI. Distinct from the log sanitizer's
  *  `[REDACTED]`: this one has to read as a value in a text field. */

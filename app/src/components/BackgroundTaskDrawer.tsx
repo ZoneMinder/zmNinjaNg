@@ -8,8 +8,8 @@
 import * as React from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, ChevronUp, X, Download, Upload, RefreshCw, FileDown, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { useBackgroundTasks, type BackgroundTask, type TaskType } from '../stores/backgroundTasks';
+import { ChevronDown, ChevronUp, X, Download, Upload, RefreshCw, FileDown, AlertCircle, CheckCircle2, ExternalLink } from 'lucide-react';
+import { useBackgroundTasks, isTerminal, type BackgroundTask, type TaskType } from '../stores/backgroundTasks';
 import { Progress } from './ui/progress';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
@@ -63,6 +63,8 @@ function TaskItem({ task }: TaskItemProps) {
         return <AlertCircle className="h-4 w-4 text-red-500" />;
       case 'cancelled':
         return <X className="h-4 w-4 text-gray-500" />;
+      case 'handed_off':
+        return <ExternalLink className="h-4 w-4 text-muted-foreground" />;
       default:
         return <Icon className={cn('h-4 w-4', getStatusColor())} />;
     }
@@ -100,7 +102,7 @@ function TaskItem({ task }: TaskItemProps) {
               <X className="h-3 w-3" />
             </Button>
           )}
-          {(task.status === 'completed' || task.status === 'failed' || task.status === 'cancelled') && (
+          {isTerminal(task) && (
             <Button
               variant="ghost"
               size="sm"
@@ -142,6 +144,13 @@ function TaskItem({ task }: TaskItemProps) {
       {task.status === 'completed' && (
         <p className="text-xs text-green-500" role="status" aria-live="polite" data-testid="task-completed-text">
           {t('backgroundTasks.completed')}
+        </p>
+      )}
+
+      {/* Handed off: the browser opened the file in a new tab, the app saved nothing */}
+      {task.status === 'handed_off' && (
+        <p className="text-xs text-muted-foreground" role="status" aria-live="polite" data-testid="task-handed-off-text">
+          {t('backgroundTasks.opened_in_new_tab')}
         </p>
       )}
     </div>

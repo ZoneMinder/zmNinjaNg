@@ -164,7 +164,7 @@ export function DashboardConfig() {
                 <DialogHeader>
                     <DialogTitle>{t('dashboard.add_widget')}</DialogTitle>
                     <DialogDescription className="sr-only">
-                        Add a new widget to the dashboard.
+                        {t('dashboard.add_widget_desc')}
                     </DialogDescription>
                 </DialogHeader>
 

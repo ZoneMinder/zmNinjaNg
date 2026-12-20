@@ -174,7 +174,7 @@ function MonitorCardComponent({
             {isRTC && (
               <HintButton
                 type="button"
-                className="h-4 w-4 shrink-0 text-muted-foreground hover:text-foreground"
+                className="h-4 w-4 shrink-0 text-muted-foreground hover:text-foreground relative before:absolute before:-inset-1 before:content-['']"
                 onClick={(e) => { e.stopPropagation(); setMuted(!isMuted); }}
                 title={isMuted ? t('monitor_detail.unmute') : t('monitor_detail.mute')}
                 aria-label={isMuted ? t('monitor_detail.unmute') : t('monitor_detail.mute')}
@@ -183,7 +183,7 @@ function MonitorCardComponent({
                 {isMuted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
               </HintButton>
             )}
-            <MonitorInfoPopover monitor={monitor} className="h-4 w-4" iconClassName="h-3 w-3" />
+            <MonitorInfoPopover monitor={monitor} className="h-4 w-4 relative before:absolute before:-inset-1 before:content-['']" iconClassName="h-3 w-3" />
             <Badge variant="outline" className="text-[9px] px-1 py-0 h-4 shrink-0">
               {monitor.Id}
             </Badge>
@@ -287,7 +287,7 @@ function MonitorCardComponent({
                 data-testid="monitor-status"
               />
               <div className="font-semibold text-base truncate" data-testid="monitor-name">{monitor.Name}</div>
-              <MonitorInfoPopover monitor={monitor} className="h-5 w-5" />
+              <MonitorInfoPopover monitor={monitor} className="h-5 w-5 relative before:absolute before:-inset-1 before:content-['']" />
               <Badge variant="outline" className="text-[10px] px-1.5 py-0 h-5 shrink-0">
                 ID: {monitor.Id}
               </Badge>
@@ -303,7 +303,7 @@ function MonitorCardComponent({
               {isRTC && (
                 <HintButton
                   type="button"
-                  className="h-5 w-5 shrink-0 text-muted-foreground hover:text-foreground"
+                  className="h-5 w-5 shrink-0 text-muted-foreground hover:text-foreground relative before:absolute before:-inset-1 before:content-['']"
                   onClick={(e) => { e.stopPropagation(); setMuted(!isMuted); }}
                   title={isMuted ? t('monitor_detail.unmute') : t('monitor_detail.mute')}
                   aria-label={isMuted ? t('monitor_detail.unmute') : t('monitor_detail.mute')}

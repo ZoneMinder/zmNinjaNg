@@ -124,8 +124,10 @@ hook:
 
 - ``checkBiometricAvailability(): Promise<boolean>`` returns ``true`` if the
   device has enrolled biometrics and the plugin is available.
-- ``authenticateWithBiometrics(reason): Promise<{ success, error? }>`` prompts
-  the system biometric UI.
+- ``authenticateWithBiometrics(reason, cancelTitle): Promise<{ success, error? }>``
+  prompts the system biometric UI. Both strings arrive translated, since a
+  plain function has no ``t``; the callers pass ``kiosk.biometric_prompt`` and
+  ``kiosk.biometric_use_pin``.
 
 On iOS and Android it uses ``@aparajita/capacitor-biometric-auth`` (Touch ID,
 Face ID). On Electron and web it returns ``false`` / ``{ success: false }``.

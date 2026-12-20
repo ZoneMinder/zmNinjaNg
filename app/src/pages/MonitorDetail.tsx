@@ -6,7 +6,7 @@
  * controls (if applicable) and quick actions.
  */
 
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useParams, useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '../lib/query/query-keys';
 import { getMonitor, getControl, updateMonitor } from '../api/monitors';
@@ -20,7 +20,7 @@ import { useMonitorFlag } from '../hooks/useMonitorFlag';
 import { MonitorInfoPopover } from '../components/monitors/MonitorInfoPopover';
 import { FullscreenExitButton } from '../components/ui/fullscreen-exit-button';
 import { useAutoFullscreen } from '../hooks/useAutoFullscreen';
-import { resolveBackNavigation } from '../lib/back-navigation';
+import { useBackNavigation } from '../lib/back-navigation';
 import { useAuthSlice } from '../stores/auth';
 import type { ProfileId } from '../api/types';
 import { useSettingsStore } from '../stores/settings';
@@ -86,7 +86,6 @@ export default function MonitorDetail() {
   // Only one half of each pair is ever defined, depending on which matched.
   const id = params.id ?? params.monitorId;
   const routeProfileId = params.profileId as ProfileId | undefined;
-  const navigate = useNavigate();
   const location = useLocation();
   const { t } = useTranslation();
 
@@ -102,17 +101,7 @@ export default function MonitorDetail() {
   const [protocol, setProtocol] = useState('MJPEG');
   const mediaRef = useRef<HTMLImageElement | HTMLVideoElement>(null);
 
-  // Navigation state
-  const referrer = location.state?.from as string | undefined;
-  const goBack = () => {
-    // React Router numbers its own entries in history.state.idx. history.length
-    // also counts whatever the tab showed before the app, and popping to that
-    // would leave the app.
-    const historyLength = (window.history.state?.idx ?? 0) + 1;
-    const action = resolveBackNavigation({ referrer, historyLength, fallback: '/monitors' });
-    if (action.type === 'pop') navigate(-1);
-    else navigate(action.to);
-  };
+  const goBack = useBackNavigation('/monitors');
 
   // Profile and settings: routeProfileId when present (All-mode deep route),
   // else the current profile - useProfileById already implements that

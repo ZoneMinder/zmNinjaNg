@@ -175,7 +175,7 @@ export function WidgetEditDialog({ open, onOpenChange, widget, profileId }: Widg
                 <DialogHeader>
                     <DialogTitle>{t('dashboard.edit_layout')}</DialogTitle>
                     <DialogDescription className="sr-only">
-                        Edit dashboard widget settings.
+                        {t('dashboard.edit_widget_desc')}
                     </DialogDescription>
                 </DialogHeader>
 

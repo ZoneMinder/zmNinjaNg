@@ -296,6 +296,28 @@ describe('MonitorCard', () => {
     expect(screen.getByTestId('video-player')).toHaveAttribute('data-muted', 'false');
     expect(screen.getByTestId('monitor-volume-btn')).toHaveAttribute('aria-label', 'monitor_detail.mute');
   });
+  // Compact mode (index.css) renders both h-4 and h-5 icon buttons at 16px, so
+  // the ::before box has to reach the 24px touch floor on its own.
+  it.each([
+    ['card layout', true, 'h-3'],
+    ['list row', false, 'h-3.5'],
+  ])('[A8] extends the mute and info hit areas to at least 24px in the %s', (_label, compact, iconSize) => {
+    seedProfiles([makeProfile('test', { go2rtcUrl: 'https://go2rtc.test' })], {
+      current: 'test',
+      settings: { test: { viewMode: 'streaming' } },
+    });
+    const rtcMonitor = { ...monitor, Go2RTCEnabled: true } as Monitor;
+    render(<MonitorCard monitor={rtcMonitor} status={status} compact={compact} onShowSettings={vi.fn()} />);
+
+    for (const id of ['monitor-volume-btn', 'monitor-info-btn']) {
+      const classes = screen.getByTestId(id).className.split(/\s+/);
+      expect(classes).toEqual(expect.arrayContaining(['relative', 'before:absolute', "before:content-['']"]));
+      const inset = classes.map((c) => /^before:-inset-(\d+(?:\.\d+)?)$/.exec(c)?.[1]).find(Boolean);
+      // Tailwind spacing unit is 4px; the box grows by the inset on each side.
+      expect(16 + 2 * Number(inset ?? 0) * 4).toBeGreaterThanOrEqual(24);
+      expect(screen.getByTestId(id).querySelector('svg')?.getAttribute('class')).toContain(`${iconSize} `);
+    }
+  });
   it('takes hover preview from the selected group, not the owning server (refs #536)', () => {
     // hoverPreview is selection-scoped: with a group selected the card follows
     // the group's own bucket even though it streams from its owning server.

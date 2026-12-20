@@ -16,7 +16,8 @@ const mockClearCompleted = vi.fn();
 const mockCancelTask = vi.fn();
 const mockRemoveTask = vi.fn();
 
-vi.mock('../../stores/backgroundTasks', () => ({
+vi.mock('../../stores/backgroundTasks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../stores/backgroundTasks')>()),
   useBackgroundTasks: (selector?: (state: any) => any) => {
     const state = {
       tasks: mockTasks,
@@ -26,7 +27,7 @@ vi.mock('../../stores/backgroundTasks', () => ({
       cancelTask: mockCancelTask,
       removeTask: mockRemoveTask,
       activeTasks: () => mockTasks.filter(t => t.status === 'pending' || t.status === 'in_progress'),
-      completedTasks: () => mockTasks.filter(t => t.status === 'completed' || t.status === 'failed' || t.status === 'cancelled'),
+      completedTasks: () => mockTasks.filter(t => t.status === 'completed' || t.status === 'failed' || t.status === 'cancelled' || t.status === 'handed_off'),
     };
     return selector ? selector(state) : state;
   },
@@ -407,6 +408,27 @@ describe('BackgroundTaskDrawer', () => {
 
       const completedText = screen.getByTestId('task-completed-text');
       expect(completedText).toHaveTextContent('backgroundTasks.completed');
+    });
+
+    it('[A9] shows the opened-in-a-new-tab text, not completed, for a handed-off task', () => {
+      mockDrawerState = 'expanded';
+      mockTasks = [
+        {
+          id: 'task-1',
+          type: 'download',
+          status: 'handed_off',
+          progress: 100,
+          metadata: { title: 'video.mp4' },
+          createdAt: Date.now(),
+          completedAt: Date.now(),
+        },
+      ];
+
+      render(<BackgroundTaskDrawer />);
+
+      expect(screen.getByTestId('task-handed-off-text')).toHaveTextContent('backgroundTasks.opened_in_new_tab');
+      expect(screen.queryByTestId('task-completed-text')).toBeNull();
+      expect(screen.getByTestId('task-remove-button')).toHaveAttribute('aria-label', 'common.remove');
     });
 
     it('should show error message for failed tasks', () => {

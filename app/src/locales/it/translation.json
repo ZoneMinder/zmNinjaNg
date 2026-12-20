@@ -109,7 +109,9 @@
     "no_monitors_selected": "Nessun monitor selezionato",
     "no_monitors_available": "Nessun monitor disponibile",
     "offline": "Offline",
-    "no_recent_events": "Nessun evento recente"
+    "no_recent_events": "Nessun evento recente",
+    "edit_widget_desc": "Modifica le impostazioni del widget della dashboard.",
+    "add_widget_desc": "Aggiungi un nuovo widget alla dashboard."
   },
   "monitors": {
     "title": "Monitor",
@@ -773,7 +775,8 @@
     "range_invalid": "L'inizio è dopo la fine",
     "range_empty": "Nessuna voce in questo intervallo. La voce più antica è del {{date}}.",
     "storage_unavailable": "Log salvati non disponibili. Solo questa sessione.",
-    "load_more": "Carica altro"
+    "load_more": "Carica altro",
+    "source_app": "App"
   },
   "monitor_detail": {
     "recent_events": "Eventi recenti",
@@ -1523,7 +1526,8 @@
     "completed": "Completate",
     "task_in_progress": "attività in corso",
     "tasks_in_progress": "attività in corso",
-    "clear_completed": "Cancella completate"
+    "clear_completed": "Cancella completate",
+    "opened_in_new_tab": "Aperto in una nuova scheda"
   },
   "video": {
     "streaming_webrtc": "WebRTC",
@@ -1588,7 +1592,8 @@
     "pin_cleared": "PIN kiosk rimosso",
     "pin_setting_label": "PIN kiosk",
     "pin_setting_desc": "PIN usato per bloccare e sbloccare la modalità kiosk",
-    "pin_backspace": "Elimina ultima cifra"
+    "pin_backspace": "Elimina ultima cifra",
+    "biometric_use_pin": "Usa PIN"
   },
   "command_palette": {
     "title": "Vai a",

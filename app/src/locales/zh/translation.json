@@ -109,7 +109,9 @@
     "no_monitors_selected": "未选择监控",
     "no_monitors_available": "无可用监控",
     "offline": "离线",
-    "no_recent_events": "没有最近的事件"
+    "no_recent_events": "没有最近的事件",
+    "edit_widget_desc": "编辑仪表板小部件设置。",
+    "add_widget_desc": "向仪表板添加新的小部件。"
   },
   "monitors": {
     "title": "监控",
@@ -773,7 +775,8 @@
     "range_invalid": "开始时间晚于结束时间",
     "range_empty": "此范围内没有条目。最早的条目时间为 {{date}}。",
     "storage_unavailable": "无法使用已保存的日志，仅显示本次会话。",
-    "load_more": "加载更多"
+    "load_more": "加载更多",
+    "source_app": "应用"
   },
   "monitor_detail": {
     "recent_events": "最近事件",
@@ -1523,7 +1526,8 @@
     "completed": "已完成",
     "task_in_progress": "任务进行中",
     "tasks_in_progress": "任务进行中",
-    "clear_completed": "清除已完成"
+    "clear_completed": "清除已完成",
+    "opened_in_new_tab": "已在新标签页中打开"
   },
   "video": {
     "streaming_webrtc": "WebRTC",
@@ -1588,7 +1592,8 @@
     "pin_cleared": "展台PIN已移除",
     "pin_setting_label": "展台PIN",
     "pin_setting_desc": "用于锁定和解锁展台模式的PIN",
-    "pin_backspace": "删除最后一位"
+    "pin_backspace": "删除最后一位",
+    "biometric_use_pin": "使用PIN"
   },
   "command_palette": {
     "title": "跳转至",
