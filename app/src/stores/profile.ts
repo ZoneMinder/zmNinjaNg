@@ -326,8 +326,9 @@ export const useProfileStore = create<ProfileState>()(
           // before clearProfileBuckets drops them.
           await deregisterPush([id]);
 
-          // Remove password from secure storage
+          // Remove password and assistant API key from secure storage
           await ProfileService.deletePassword(id);
+          await ProfileService.deleteAssistantApiKey(id);
 
           // Drop this profile's per-monitor seen-watermarks (refs #239)
           useMonitorSeenStore.getState().clearProfile(id);
@@ -405,10 +406,11 @@ export const useProfileStore = create<ProfileState>()(
           const { profiles } = get();
           await deregisterPush(profiles.map((p) => p.id));
 
-          // Remove all passwords from secure storage, and each profile's
+          // Remove all passwords and assistant API keys from secure storage, and each profile's
           // per-monitor seen-watermarks (refs #239)
           for (const profile of profiles) {
             await ProfileService.deletePassword(profile.id);
+            await ProfileService.deleteAssistantApiKey(profile.id);
             useMonitorSeenStore.getState().clearProfile(profile.id);
           }
           // No profile left to own a queued delete (see deleteProfile).

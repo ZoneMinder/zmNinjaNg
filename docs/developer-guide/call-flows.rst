@@ -1769,7 +1769,7 @@ stream, all of which ``switchProfile`` does. The clean state comes from a
    · → :doc:`02-react-fundamentals`
 
 #. **The store removes the password and the profile, then reselects if needed.** ``deleteProfile`` removes the
-   password from secure storage, filters the profile out of the array, and, if the
+   password and the assistant API key from secure storage, filters the profile out of the array, and, if the
    deleted profile was current, auto-selects ``profiles[0]`` and points the API
    client at its ``apiUrl``. The session belonging to the deleted server is still
    live in the auth store and its monitor list is still in the query cache.
@@ -1786,7 +1786,8 @@ stream, all of which ``switchProfile`` does. The clean state comes from a
    · → :doc:`04-pages-and-views`
 
 #. **Delete-all is the exception that calls the reset.**
-   ``deleteAllProfiles`` loops ``deletePassword`` over every profile, empties the
+   ``deleteAllProfiles`` loops ``deletePassword`` and ``deleteAssistantApiKey``
+   over every profile, empties the
    state, and is the only one of the three writes to call ``dropAllSessions()``,
    which clears the whole session registry and every profile's auth
    single-flight gates. Its caller navigates to ``/profiles/new``

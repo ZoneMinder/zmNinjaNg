@@ -1,5 +1,6 @@
 import { setSecureValue, getSecureValue, removeSecureValue } from '../lib/security/secureStorage';
 import { log, LogLevel } from '../lib/logger';
+import { ASSISTANT } from '../lib/zmninja-ng-constants';
 
 export const ProfileService = {
     /**
@@ -37,6 +38,18 @@ export const ProfileService = {
             log.profile('Password removed from secure storage', LogLevel.INFO, { profileId });
         } catch (error) {
             log.profileService('Failed to remove password from secure storage', LogLevel.WARN, error);
+        }
+    },
+
+    /**
+     * Remove a profile's assistant API key from secure storage. A profile
+     * that never stored one is the common case, so a failure only warns.
+     */
+    async deleteAssistantApiKey(profileId: string): Promise<void> {
+        try {
+            await removeSecureValue(`${ASSISTANT.apiKeyStoragePrefix}${profileId}`);
+        } catch (error) {
+            log.profileService('Failed to remove assistant API key from secure storage', LogLevel.WARN, error);
         }
     },
 };

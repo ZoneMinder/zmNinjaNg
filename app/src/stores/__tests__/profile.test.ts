@@ -15,7 +15,7 @@ import { useSettingsStore } from '../settings';
 import { useDashboardStore } from '../dashboard';
 import { useEventFavoritesStore } from '../eventFavorites';
 import { MobilePushService } from '../../services/pushNotifications';
-import { API_REQUEST } from '../../lib/zmninja-ng-constants';
+import { API_REQUEST, ASSISTANT } from '../../lib/zmninja-ng-constants';
 
 vi.mock('../../api/store-gates', () => ({
   createStoreApiClient: vi.fn(() => ({ mock: true })),
@@ -215,6 +215,58 @@ describe('Profile Store', () => {
 
     expect(removeSecureValue).toHaveBeenCalledWith('password_p1');
     expect(useProfileStore.getState().profiles).toHaveLength(0);
+  });
+
+  describe('assistant API key on delete', () => {
+    const secrets = new Map<string, string>();
+    const p = (id: string, createdAt: number) => ({
+      id: asProfileId(id), name: id, apiUrl: 'http://a', portalUrl: 'http://a',
+      cgiUrl: 'http://a/cgi-bin', isDefault: createdAt === 1, createdAt,
+    });
+
+    beforeEach(() => {
+      secrets.clear();
+      vi.mocked(getSecureValue).mockImplementation(async (k: string) => secrets.get(k) ?? null);
+      vi.mocked(removeSecureValue).mockImplementation(async (k: string) => {
+        if (!secrets.delete(k)) throw new Error('no such key');
+      });
+    });
+
+    afterEach(() => {
+      vi.mocked(getSecureValue).mockResolvedValue(undefined as never);
+      vi.mocked(removeSecureValue).mockResolvedValue(undefined);
+    });
+
+    it('[A10] deleteProfile removes the deleted profile\'s assistant key, not another\'s', async () => {
+      secrets.set(`${ASSISTANT.apiKeyStoragePrefix}p1`, 'k1');
+      secrets.set(`${ASSISTANT.apiKeyStoragePrefix}p2`, 'k2');
+      useProfileStore.setState({ profiles: [p('p1', 1), p('p2', 2)], currentProfileId: asProfileId('p1') });
+
+      await useProfileStore.getState().deleteProfile('p1');
+
+      expect(await getSecureValue(`${ASSISTANT.apiKeyStoragePrefix}p1`)).toBeNull();
+      expect(await getSecureValue(`${ASSISTANT.apiKeyStoragePrefix}p2`)).toBe('k2');
+    });
+
+    it('[A10] deleteAllProfiles removes every profile\'s assistant key', async () => {
+      secrets.set(`${ASSISTANT.apiKeyStoragePrefix}p1`, 'k1');
+      secrets.set(`${ASSISTANT.apiKeyStoragePrefix}p2`, 'k2');
+      useProfileStore.setState({ profiles: [p('p1', 1), p('p2', 2)], currentProfileId: asProfileId('p1') });
+
+      await useProfileStore.getState().deleteAllProfiles();
+
+      expect(await getSecureValue(`${ASSISTANT.apiKeyStoragePrefix}p1`)).toBeNull();
+      expect(await getSecureValue(`${ASSISTANT.apiKeyStoragePrefix}p2`)).toBeNull();
+    });
+
+    it('[A10] a profile with no stored assistant key still deletes', async () => {
+      useProfileStore.setState({ profiles: [p('p1', 1), p('p2', 2)], currentProfileId: asProfileId('p1') });
+
+      await useProfileStore.getState().deleteProfile('p1');
+      await useProfileStore.getState().deleteAllProfiles();
+
+      expect(useProfileStore.getState().profiles).toEqual([]);
+    });
   });
 
   it('drops the deleted profile\'s monitor watermarks but keeps other profiles\'', async () => {
