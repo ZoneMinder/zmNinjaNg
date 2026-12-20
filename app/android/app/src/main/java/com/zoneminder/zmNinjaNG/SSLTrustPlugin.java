@@ -50,14 +50,24 @@ public class SSLTrustPlugin extends Plugin {
 
     private boolean enabled = false;
     private volatile Map<String, String> trustedFingerprints = new HashMap<>();
-    private SSLSocketFactory originalSslSocketFactory;
-    private HostnameVerifier originalHostnameVerifier;
+    /**
+     * The process defaults from before any instance changed them. Static, and
+     * captured only once, because the defaults are process-wide and the plugin
+     * is created again when the activity is recreated; a later instance would
+     * otherwise capture an earlier instance's trust manager as the original.
+     */
+    private static SSLSocketFactory originalSslSocketFactory;
+    private static HostnameVerifier originalHostnameVerifier;
 
     @Override
     public void load() {
         // Save originals so we can restore them on disable
-        originalSslSocketFactory = HttpsURLConnection.getDefaultSSLSocketFactory();
-        originalHostnameVerifier = HttpsURLConnection.getDefaultHostnameVerifier();
+        if (originalSslSocketFactory == null) {
+            originalSslSocketFactory = HttpsURLConnection.getDefaultSSLSocketFactory();
+        }
+        if (originalHostnameVerifier == null) {
+            originalHostnameVerifier = HttpsURLConnection.getDefaultHostnameVerifier();
+        }
     }
 
     @PluginMethod
@@ -200,7 +210,7 @@ public class SSLTrustPlugin extends Plugin {
      * which use HttpsURLConnection/OkHttp. X509ExtendedTrustManager is used (API 24+,
      * matching minSdkVersion) so the socket/engine handshake exposes the peer host.
      */
-    private void installFingerprintTrustManager() {
+    void installFingerprintTrustManager() {
         try {
             final X509TrustManager systemTrustManager = getSystemTrustManager();
             TrustManager[] trustManagers = new TrustManager[]{
@@ -340,7 +350,7 @@ public class SSLTrustPlugin extends Plugin {
     /**
      * Restore the original SSL socket factory and hostname verifier.
      */
-    private void restoreOriginalCerts() {
+    void restoreOriginalCerts() {
         if (originalSslSocketFactory != null) {
             HttpsURLConnection.setDefaultSSLSocketFactory(originalSslSocketFactory);
         }
