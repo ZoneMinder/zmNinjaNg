@@ -1556,7 +1556,8 @@
     "completed": "Завершено",
     "task_in_progress": "задача выполняется",
     "tasks_in_progress": "задач выполняется",
-    "clear_completed": "Очистить завершённые"
+    "clear_completed": "Очистить завершённые",
+    "opened_in_new_tab": "Открыто в новой вкладке"
   },
   "video": {
     "streaming_webrtc": "WebRTC",

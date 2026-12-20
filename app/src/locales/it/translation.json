@@ -1526,7 +1526,8 @@
     "completed": "Completate",
     "task_in_progress": "attività in corso",
     "tasks_in_progress": "attività in corso",
-    "clear_completed": "Cancella completate"
+    "clear_completed": "Cancella completate",
+    "opened_in_new_tab": "Aperto in una nuova scheda"
   },
   "video": {
     "streaming_webrtc": "WebRTC",

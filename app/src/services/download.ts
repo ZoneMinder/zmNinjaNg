@@ -103,7 +103,13 @@ export function convertToSnapshotUrl(imageUrl: string): string {
 /**
  * Platform-specific download handler type
  */
-type DownloadHandler = (url: string, filename: string, options?: DownloadOptions) => Promise<void>;
+type DownloadHandler = (url: string, filename: string, options?: DownloadOptions) => Promise<DownloadOutcome>;
+
+/**
+ * How a download ended: `saved` when the app wrote the file, `handed-off` when
+ * it could not fetch the file and opened the URL in a new tab instead (web only).
+ */
+export type DownloadOutcome = 'saved' | 'handed-off';
 
 /**
  * Platform-specific data URL snapshot handler type
@@ -137,10 +143,10 @@ function getDataUrlSnapshotHandler(): DataUrlSnapshotHandler {
  * @param filename - The target filename
  * @param options - Optional download options (progress callback, abort signal)
  */
-export async function downloadFile(url: string, filename: string, options?: DownloadOptions): Promise<void> {
+export async function downloadFile(url: string, filename: string, options?: DownloadOptions): Promise<DownloadOutcome> {
   try {
     const handler = getDownloadHandler();
-    await handler(url, filename, options);
+    return await handler(url, filename, options);
   } catch (error) {
     log.download('[Download] Failed to download file', LogLevel.ERROR, { url, error });
     throw error;
@@ -151,7 +157,7 @@ export async function downloadFile(url: string, filename: string, options?: Down
  * Mobile Implementation (Native)
  * Downloads file using native HTTP with streaming to avoid OOM
  */
-async function downloadFileNative(url: string, filename: string, options?: DownloadOptions): Promise<void> {
+async function downloadFileNative(url: string, filename: string, options?: DownloadOptions): Promise<DownloadOutcome> {
   log.download('[Download] Initiating native mobile download', LogLevel.INFO, { url, filename });
 
   // Dynamic imports for Capacitor plugins
@@ -208,13 +214,14 @@ async function downloadFileNative(url: string, filename: string, options?: Downl
   } catch (mediaError) {
     log.download('[Download] Failed to save to media library, but file is in Documents', LogLevel.WARN, { filename, error: mediaError });
   }
+  return 'saved';
 }
 
 
 /**
  * Web Implementation
  */
-async function downloadFileWeb(url: string, filename: string, options?: DownloadOptions): Promise<void> {
+async function downloadFileWeb(url: string, filename: string, options?: DownloadOptions): Promise<DownloadOutcome> {
   // Web: Use unified HTTP with auth headers to avoid CORS issues
   try {
     // Use the image proxy for cross-origin URLs in dev mode
@@ -253,6 +260,7 @@ async function downloadFileWeb(url: string, filename: string, options?: Download
     }, DOWNLOAD.webLinkCleanupDelayMs);
 
     log.download('File downloaded via browser', LogLevel.INFO, { filename });
+    return 'saved';
   } catch (fetchError) {
     // A caller-initiated cancellation (e.g. the user tapping Cancel on a
     // background download task) must propagate as a cancellation, not fall
@@ -284,6 +292,7 @@ async function downloadFileWeb(url: string, filename: string, options?: Download
     setTimeout(() => link.remove(), DOWNLOAD.webLinkCleanupDelayMs);
 
     log.download('Initiated direct download', LogLevel.INFO, { filename });
+    return 'handed-off';
   }
 }
 
@@ -441,7 +450,7 @@ export function downloadEventVideo(
   // Start download asynchronously
   (async () => {
     try {
-      await downloadFile(videoUrl, filename, {
+      const outcome = await downloadFile(videoUrl, filename, {
         signal: abortController.signal,
         onProgress: (progress) => {
           taskStore.updateProgress(taskId, progress.percentage, progress.loaded);
@@ -458,7 +467,13 @@ export function downloadEventVideo(
         },
       });
 
-      // Mark as completed
+      // A handed-off download opened in a new tab: the app has no file to
+      // show for it, so it must not report the download as completed.
+      if (outcome === 'handed-off') {
+        taskStore.handOffTask(taskId);
+        log.download('Video download handed off to a new tab', LogLevel.WARN, { eventId, filename });
+        return;
+      }
       taskStore.completeTask(taskId);
       log.download('Video download completed', LogLevel.INFO, { eventId, filename });
     } catch (error) {

@@ -494,7 +494,9 @@ is persisted, so the app always starts unlocked. The PIN itself lives in
 
 **Background tasks** (``stores/backgroundTasks.ts``) tracks downloads and
 exports for the current session. ``addTask`` returns an id you then feed to
-``updateProgress``, ``completeTask``, or ``failTask``; ``cancelTask`` invokes
+``updateProgress``, ``completeTask``, ``handOffTask`` (the browser took the
+task over, as when a web download falls back to a new tab), or ``failTask``;
+``cancelTask`` invokes
 the ``cancelFn`` you registered, which is how a download's ``AbortController``
 gets fired from the task drawer. ``activeTasks()`` and ``hasActiveTasks()``
 are functions, not fields, so they must be called.

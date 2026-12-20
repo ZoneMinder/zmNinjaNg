@@ -1526,7 +1526,8 @@
     "completed": "Abgeschlossen",
     "task_in_progress": "Aufgabe läuft",
     "tasks_in_progress": "Aufgaben laufen",
-    "clear_completed": "Abgeschlossene löschen"
+    "clear_completed": "Abgeschlossene löschen",
+    "opened_in_new_tab": "In einem neuen Tab geöffnet"
   },
   "video": {
     "streaming_webrtc": "WebRTC",

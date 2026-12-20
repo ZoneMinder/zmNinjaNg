@@ -172,7 +172,7 @@ describe('Mobile Download Logic - extended', () => {
         const { Media } = await import('@capacitor-community/media');
         vi.mocked(Media.saveVideo).mockRejectedValueOnce(new Error('permission denied'));
 
-        await expect(downloadFile('http://example.com/video.mp4', 'video.mp4')).resolves.toBeUndefined();
+        await expect(downloadFile('http://example.com/video.mp4', 'video.mp4')).resolves.toBe('saved');
     });
 
     it('reports 100% progress once the base64 payload is fetched', async () => {
@@ -255,7 +255,7 @@ describe('Web Download Logic', () => {
         const appendChildSpy = vi.spyOn(document.body, 'appendChild');
         await expect(
             downloadFile('http://zm.example.com/snapshot.jpg', 'snapshot.jpg')
-        ).resolves.toBeUndefined();
+        ).resolves.toBe('handed-off');
 
         const anchor = appendChildSpy.mock.calls.map((c) => c[0]).find((el) => el instanceof HTMLAnchorElement) as
             | HTMLAnchorElement
@@ -474,7 +474,7 @@ describe('downloadEventVideo (background task lifecycle)', () => {
         // Native has no direct-link fallback (that's web-only), so a genuine
         // HTTP failure propagates all the way to failTask. On web, downloadFileWeb
         // falls back to a direct download link on an error with no status, so
-        // the task there ends up 'completed' - see the [A20] cases below.
+        // the task there ends up 'handed_off' - see the [A20] cases below.
         (Platform as any).isNative = true;
         const { httpRequest } = await import('../../lib/http');
         vi.mocked(httpRequest).mockRejectedValueOnce(new Error('network down'));
@@ -507,10 +507,27 @@ describe('downloadEventVideo (background task lifecycle)', () => {
         expect(fallbackAnchor).toBeUndefined();
     });
 
-    it('[A20] keeps the fallback link and completes the task when the failure has no status (web)', async () => {
+    it('[A9] [A20] keeps the fallback link and ends the task handed-off when the failure has no status (web)', async () => {
         (Platform as { isNative: boolean }).isNative = false;
         const { httpRequest } = await import('../../lib/http');
         vi.mocked(httpRequest).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+        const appendChildSpy = vi.spyOn(document.body, 'appendChild');
+
+        const taskId = downloadEventVideo('https://zm.example.com', '42', 'Front Door');
+
+        await waitFor(() => {
+            expect(useBackgroundTasks.getState().tasks.find((t) => t.id === taskId)?.status).toBe('handed_off');
+        });
+        const fallbackAnchor = appendChildSpy.mock.calls
+            .map((c) => c[0])
+            .find((el) => el instanceof HTMLAnchorElement && el.target === '_blank') as HTMLAnchorElement | undefined;
+        expect(fallbackAnchor?.rel).toBe('noopener noreferrer');
+    });
+
+    it('[A9] ends the task completed and opens no new tab when the web download saves the file', async () => {
+        (Platform as { isNative: boolean }).isNative = false;
+        const { httpRequest } = await import('../../lib/http');
+        vi.mocked(httpRequest).mockResolvedValueOnce({ status: 200, data: new Blob(['x']), headers: {}, statusText: 'OK' } as never);
         const appendChildSpy = vi.spyOn(document.body, 'appendChild');
 
         const taskId = downloadEventVideo('https://zm.example.com', '42', 'Front Door');
@@ -520,8 +537,8 @@ describe('downloadEventVideo (background task lifecycle)', () => {
         });
         const fallbackAnchor = appendChildSpy.mock.calls
             .map((c) => c[0])
-            .find((el) => el instanceof HTMLAnchorElement && el.target === '_blank') as HTMLAnchorElement | undefined;
-        expect(fallbackAnchor?.rel).toBe('noopener noreferrer');
+            .find((el) => el instanceof HTMLAnchorElement && el.target === '_blank');
+        expect(fallbackAnchor).toBeUndefined();
     });
 
     it('keeps status=cancelled and does not open a fallback direct-download tab when cancelled mid-flight (web)', async () => {

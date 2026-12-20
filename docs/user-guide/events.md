@@ -268,6 +268,8 @@ You can download event recordings:
 
 On mobile, downloads go to the device's Documents or Downloads folder. A progress indicator shows status.
 
+In a web browser, if the app can't fetch the video itself (the server may not allow it), it opens the video in a new tab instead. The download then shows "Opened in a new tab" rather than "Completed", and you save the file from that tab.
+
 :::{note}
 Downloads run in the background, you can continue using the app.
 :::

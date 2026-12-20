@@ -244,6 +244,25 @@ describe('Background Tasks Store', () => {
     });
   });
 
+  describe('Handing Off Tasks', () => {
+    it('[A9] ends a task handed-off as a terminal task that Clear Completed removes', () => {
+      const { addTask, handOffTask } = useBackgroundTasks.getState();
+      const taskId = addTask({ type: 'download', metadata: { title: 'test.mp4' } });
+
+      handOffTask(taskId);
+
+      const state = useBackgroundTasks.getState();
+      expect(state.tasks[0].status).toBe('handed_off');
+      expect(state.tasks[0].completedAt).toBeGreaterThan(0);
+      expect(state.activeTasks()).toHaveLength(0);
+      expect(state.completedTasks().map((t) => t.id)).toEqual([taskId]);
+      expect(state.drawerState).toBe('badge');
+
+      state.clearCompleted();
+      expect(useBackgroundTasks.getState().tasks).toEqual([]);
+    });
+  });
+
   describe('Cancelling Tasks', () => {
     it('should mark task as cancelled', () => {
       const { addTask, cancelTask } = useBackgroundTasks.getState();

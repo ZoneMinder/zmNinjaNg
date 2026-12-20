@@ -1,10 +1,12 @@
-import { create } from 'zustand';
+import { create, type StoreApi } from 'zustand';
 import { setDownloadTaskStoreGate } from '../services/download';
 import { BACKGROUND_TASKS } from '../lib/zmninja-ng-constants';
 
 export type TaskType = 'download' | 'upload' | 'sync' | 'export';
 
-export type TaskStatus = 'pending' | 'in_progress' | 'completed' | 'failed' | 'cancelled';
+/** `handed_off`: the app could not finish the task itself and passed it to the
+ *  browser (a web download opened in a new tab), so it cannot claim success. */
+export type TaskStatus = 'pending' | 'in_progress' | 'completed' | 'failed' | 'cancelled' | 'handed_off';
 
 export interface BackgroundTask {
   id: string;
@@ -41,6 +43,7 @@ export interface BackgroundTasksState {
   updateProgress: (taskId: string, progress: number, bytesProcessed?: number) => void;
   updateTaskMetadata: (taskId: string, metadata: Partial<BackgroundTask['metadata']>) => void;
   completeTask: (taskId: string) => void;
+  handOffTask: (taskId: string) => void;
   failTask: (taskId: string, error: Error) => void;
   cancelTask: (taskId: string) => void;
   removeTask: (taskId: string) => void;
@@ -55,7 +58,7 @@ export interface BackgroundTasksState {
 
 let taskIdCounter = 0;
 
-const TERMINAL_STATUSES: ReadonlySet<TaskStatus> = new Set(['completed', 'failed', 'cancelled']);
+const TERMINAL_STATUSES: ReadonlySet<TaskStatus> = new Set(['completed', 'failed', 'cancelled', 'handed_off']);
 
 const isTerminal = (task: BackgroundTask) => TERMINAL_STATUSES.has(task.status);
 
@@ -74,6 +77,27 @@ function trimTerminalTasks(tasks: BackgroundTask[]): BackgroundTask[] {
     }
     return true;
   });
+}
+
+// Ends a task the app finished (completed) or passed to the browser
+// (handed_off), then minimizes the drawer to its badge when nothing is left running.
+function finishTask(
+  set: StoreApi<BackgroundTasksState>['setState'],
+  get: StoreApi<BackgroundTasksState>['getState'],
+  taskId: string,
+  status: 'completed' | 'handed_off'
+) {
+  set((state) => ({
+    tasks: trimTerminalTasks(
+      state.tasks.map((task) =>
+        task.id === taskId ? { ...task, status, progress: 100, completedAt: Date.now() } : task
+      )
+    ),
+  }));
+
+  if (get().activeTasks().length === 0) {
+    set({ drawerState: 'badge' });
+  }
 }
 
 export const useBackgroundTasks = create<BackgroundTasksState>((set, get) => ({
@@ -125,28 +149,9 @@ export const useBackgroundTasks = create<BackgroundTasksState>((set, get) => ({
     }));
   },
 
-  completeTask: (taskId) => {
-    set((state) => ({
-      tasks: trimTerminalTasks(
-        state.tasks.map((task) =>
-          task.id === taskId
-            ? {
-                ...task,
-                status: 'completed' as const,
-                progress: 100,
-                completedAt: Date.now(),
-              }
-            : task
-        )
-      ),
-    }));
+  completeTask: (taskId) => finishTask(set, get, taskId, 'completed'),
 
-    // Check if all tasks are completed, minimize to badge
-    const activeTasks = get().activeTasks();
-    if (activeTasks.length === 0) {
-      set({ drawerState: 'badge' });
-    }
-  },
+  handOffTask: (taskId) => finishTask(set, get, taskId, 'handed_off'),
 
   failTask: (taskId, error) => {
     set((state) => ({
@@ -199,9 +204,7 @@ export const useBackgroundTasks = create<BackgroundTasksState>((set, get) => ({
 
   clearCompleted: () => {
     set((state) => ({
-      tasks: state.tasks.filter((task) =>
-        task.status !== 'completed' && task.status !== 'failed' && task.status !== 'cancelled'
-      ),
+      tasks: state.tasks.filter((task) => !isTerminal(task)),
     }));
 
     // Hide drawer if no tasks remain
@@ -222,9 +225,7 @@ export const useBackgroundTasks = create<BackgroundTasksState>((set, get) => ({
   },
 
   completedTasks: () => {
-    return get().tasks.filter(
-      (task) => task.status === 'completed' || task.status === 'failed' || task.status === 'cancelled'
-    );
+    return get().tasks.filter(isTerminal);
   },
 
   hasActiveTasks: () => {

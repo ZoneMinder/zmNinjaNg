@@ -1158,14 +1158,16 @@ streams a Blob with real progress. The drawer shows progress and a cancel button
 
 #. **Web: streaming Blob.** ``downloadFileWeb`` fetches a Blob with streaming
    progress and triggers a browser download via a temporary anchor. When the fetch
-   gets no answer (usually CORS) it falls back to a direct link; when the server
-   answers with an error status it throws, so the task fails.
+   gets no answer (usually CORS) it falls back to a direct link in a new tab and
+   returns ``'handed-off'`` instead of ``'saved'``; when the server answers with
+   an error status it throws, so the task fails.
    `source <https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/src/services/download.ts>`__
    · → :doc:`12-shared-services-and-components`
 
 #. **Progress feeds the store.** Each tick calls ``updateProgress`` (web has real
-   streaming progress; native emits a single 100% tick), then ``completeTask`` /
-   ``failTask`` on finish.
+   streaming progress; native emits a single 100% tick), then ``completeTask``
+   for a saved file, ``handOffTask`` for one handed to a new tab (the drawer says
+   "Opened in a new tab"), or ``failTask``.
    `source <https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/src/stores/backgroundTasks.ts>`__
    · → :doc:`03-state-management-zustand`
 

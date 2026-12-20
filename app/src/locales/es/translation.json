@@ -1526,7 +1526,8 @@
     "completed": "Completadas",
     "task_in_progress": "tarea en progreso",
     "tasks_in_progress": "tareas en progreso",
-    "clear_completed": "Limpiar completadas"
+    "clear_completed": "Limpiar completadas",
+    "opened_in_new_tab": "Abierto en una pestaña nueva"
   },
   "video": {
     "streaming_webrtc": "WebRTC",

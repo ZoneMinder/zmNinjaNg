@@ -1526,7 +1526,8 @@
     "completed": "تکمیل‌شده",
     "task_in_progress": "وظیفه در حال انجام",
     "tasks_in_progress": "وظایف در حال انجام",
-    "clear_completed": "پاک کردن تکمیل‌شده‌ها"
+    "clear_completed": "پاک کردن تکمیل‌شده‌ها",
+    "opened_in_new_tab": "در زبانه‌ای جدید باز شد"
   },
   "video": {
     "streaming_webrtc": "WebRTC",

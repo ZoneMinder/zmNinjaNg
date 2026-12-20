@@ -1526,7 +1526,8 @@
     "completed": "已完成",
     "task_in_progress": "任务进行中",
     "tasks_in_progress": "任务进行中",
-    "clear_completed": "清除已完成"
+    "clear_completed": "清除已完成",
+    "opened_in_new_tab": "已在新标签页中打开"
   },
   "video": {
     "streaming_webrtc": "WebRTC",
