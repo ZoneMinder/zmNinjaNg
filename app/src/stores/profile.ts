@@ -758,6 +758,15 @@ export const useProfileStore = create<ProfileState>()(
     },
     {
       name: STORAGE_KEYS.profilesStore,
+      // The init flags describe this launch only. Persisting them let a warm
+      // start skip the App.tsx loading gate before rehydration ran.
+      partialize: ({ profiles, virtualProfiles, currentProfileId }) => ({ profiles, virtualProfiles, currentProfileId }),
+      // Blobs written before partialize still carry the flags; drop them on read.
+      merge: (persisted, current) => {
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars -- discarded on purpose
+        const { isInitialized, isBootstrapping, bootstrapStep, ...rest } = (persisted ?? {}) as Partial<ProfileState>;
+        return { ...current, ...rest };
+      },
       // On load, ensure the current profile's session exists and authenticate
       // Complex initialization logic is extracted to services/profile-initialization.ts for maintainability
       onRehydrateStorage: () => {

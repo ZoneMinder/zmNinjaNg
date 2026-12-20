@@ -51,6 +51,9 @@ web/Electron.
 ``<RouteLoadingFallback />``, a spinner, while ``zustand/persist`` runs
 ``onRehydrateStorage`` and ``services/profile-initialization.ts`` picks up from
 there.
+The store's ``partialize`` keeps ``isInitialized``, ``isBootstrapping`` and
+``bootstrapStep`` out of the persisted blob, and its ``merge`` drops them from
+blobs older versions wrote, so every launch starts at the spinner.
 
 Profile bootstrap
 ~~~~~~~~~~~~~~~~~

@@ -1734,8 +1734,9 @@ stream, all of which ``switchProfile`` does. The clean state comes from a
 #. **The store swaps the secret back out.** ``updateProfile`` writes any supplied
    password to secure storage with ``ProfileService.savePassword``, then replaces
    it with the ``'stored-securely'`` sentinel before the ``set()`` call. Zustand
-   persists the whole profile state to local storage with no ``partialize``, so
-   the sentinel is the only thing keeping the plaintext out of the persisted blob.
+   persists the ``profiles`` array whole (its ``partialize`` only leaves out the
+   per-launch init flags), so the sentinel is the only thing keeping the
+   plaintext out of the persisted blob.
    `source <https://github.com/ZoneMinder/zmNinjaNg/blob/main/app/src/stores/profile.ts>`__
    · → :doc:`03-state-management-zustand`
 
