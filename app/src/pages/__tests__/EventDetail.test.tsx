@@ -30,6 +30,7 @@ const toastInfo = vi.fn();
 // forced ZMS monitors) now live in the real settings store, seeded per test.
 const h = vi.hoisted(() => ({
   goToNextEvent: vi.fn(),
+  navigate: vi.fn(),
   locationState: {} as Record<string, unknown>,
   routeParams: { id: '101' } as Record<string, string | undefined>,
   translate: vi.fn((key: string) => key),
@@ -61,7 +62,7 @@ vi.mock('sonner', () => ({
 
 vi.mock('react-router-dom', () => ({
   useParams: () => h.routeParams,
-  useNavigate: () => vi.fn(),
+  useNavigate: () => h.navigate,
   useLocation: () => ({ state: h.locationState }),
 }));
 
@@ -837,5 +838,44 @@ describe('EventDetail with the Nearby panel open (refs #547)', () => {
     fireEvent.click(screen.getByTestId('mp4-fire-ended'));
 
     expect(h.goToNextEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe('EventDetail back button (refs #643)', () => {
+  beforeEach(() => {
+    h.navigate.mockClear();
+    useQueryMock.mockReset();
+    useQueryMock.mockImplementation(({ queryKey }: { queryKey: readonly unknown[] }) => {
+      if (queryKey[0] === 'event') return { data: event, isLoading: false, error: null };
+      if (queryKey[0] === 'monitor') return { data: monitorData, isLoading: false, error: null };
+      return { data: null, isLoading: false, error: null };
+    });
+  });
+
+  it('[A2] goes to the referrer or /events when the app has no previous page, even if the tab has history', () => {
+    // A tab that showed another site first: the browser has history, the app has none.
+    window.history.pushState({ idx: 0 }, '');
+    window.history.pushState({ idx: 0 }, '');
+    expect(window.history.length).toBeGreaterThan(1);
+
+    const { unmount } = render(<EventDetail />);
+    fireEvent.click(screen.getByTestId('event-detail-back'));
+    expect(h.navigate.mock.calls).toEqual([['/events']]);
+    unmount();
+
+    h.navigate.mockClear();
+    h.locationState = { from: '/timeline' };
+    render(<EventDetail />);
+    fireEvent.click(screen.getByTestId('event-detail-back'));
+    expect(h.navigate.mock.calls).toEqual([['/timeline']]);
+  });
+
+  it('[A3] pops history when the event was opened from inside the app', () => {
+    window.history.replaceState({ idx: 1 }, '');
+    h.locationState = { from: '/events' };
+
+    render(<EventDetail />);
+    fireEvent.click(screen.getByTestId('event-detail-back'));
+    expect(h.navigate.mock.calls).toEqual([[-1]]);
   });
 });

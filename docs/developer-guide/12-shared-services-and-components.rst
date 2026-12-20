@@ -1698,10 +1698,13 @@ offset, and runs once per entry so a later user scroll is not clobbered.
 Because restoration is keyed by the history entry, every "back" affordance must
 **pop** history rather than push a path. Esc (``KeyboardShortcuts``) and the
 Android hardware back button (``useAndroidBackButton``) call ``navigate(-1)``.
-The event and monitor detail back arrows route through ``resolveBackNavigation``
-(``lib/back-navigation.ts``), which returns ``pop`` whenever a prior entry
-exists and pushes (to the referrer, else ``/events`` or ``/monitors``) only on a cold deep-link
-with no history behind it. A plain ``navigate(referrer)`` push would mint a new
+The event and monitor detail back arrows both call ``useBackNavigation``
+(``lib/back-navigation.ts``) with their fallback list. The hook counts the
+app's own entries from React Router's ``history.state.idx``, not
+``window.history.length``, which also counts pages the tab showed before the
+app (refs #643). ``resolveBackNavigation`` then returns ``pop`` whenever a
+prior app entry exists and pushes (to the referrer, else ``/events`` or
+``/monitors``) only when the detail page is the app's first entry. A plain ``navigate(referrer)`` push would mint a new
 key and lose the position (refs #197).
 
 **Used by:** the Events page.
