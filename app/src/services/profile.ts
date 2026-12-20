@@ -42,8 +42,8 @@ export const ProfileService = {
     },
 
     /**
-     * Remove a profile's assistant API key from secure storage. A profile
-     * that never stored one is the common case, so a failure only warns.
+     * Remove a profile's assistant API key from secure storage. A missing key
+     * is not an error; a real failure only warns, like deletePassword.
      */
     async deleteAssistantApiKey(profileId: string): Promise<void> {
         try {

@@ -1,6 +1,7 @@
 package com.zoneminder.zmNinjaNG;
 
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -58,6 +59,8 @@ public class SSLTrustPluginTest {
             SSLTrustPlugin first = new SSLTrustPlugin();
             first.load();
             first.installFingerprintTrustManager();
+            // The install swallows its errors; without this the test passes when nothing changed.
+            assertNotSame(factory, HttpsURLConnection.getDefaultSSLSocketFactory());
 
             SSLTrustPlugin second = new SSLTrustPlugin();
             second.load();

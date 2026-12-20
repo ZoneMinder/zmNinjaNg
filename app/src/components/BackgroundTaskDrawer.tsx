@@ -9,7 +9,7 @@ import * as React from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronUp, X, Download, Upload, RefreshCw, FileDown, AlertCircle, CheckCircle2, ExternalLink } from 'lucide-react';
-import { useBackgroundTasks, type BackgroundTask, type TaskType } from '../stores/backgroundTasks';
+import { useBackgroundTasks, isTerminal, type BackgroundTask, type TaskType } from '../stores/backgroundTasks';
 import { Progress } from './ui/progress';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
@@ -102,7 +102,7 @@ function TaskItem({ task }: TaskItemProps) {
               <X className="h-3 w-3" />
             </Button>
           )}
-          {(task.status === 'completed' || task.status === 'failed' || task.status === 'cancelled' || task.status === 'handed_off') && (
+          {isTerminal(task) && (
             <Button
               variant="ghost"
               size="sm"

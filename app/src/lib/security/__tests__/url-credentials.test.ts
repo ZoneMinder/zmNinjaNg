@@ -73,6 +73,12 @@ describe('maskUrlCredentials', () => {
     );
   });
 
+  it('[A11] stops at a quote, so a URL with no path in a JSON log line keeps the fields after it', () => {
+    expect(maskUrlCredentials('{"a":"rtsp://u:pw@cam","mail":"x@y.com"}', '[REDACTED]')).toBe(
+      '{"a":"rtsp://u:[REDACTED]@cam","mail":"x@y.com"}',
+    );
+  });
+
   it('passes through a string with no URL in it', () => {
     expect(maskUrlCredentials('nothing to see here')).toBe('nothing to see here');
   });

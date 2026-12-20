@@ -60,7 +60,7 @@ let taskIdCounter = 0;
 
 const TERMINAL_STATUSES: ReadonlySet<TaskStatus> = new Set(['completed', 'failed', 'cancelled', 'handed_off']);
 
-const isTerminal = (task: BackgroundTask) => TERMINAL_STATUSES.has(task.status);
+export const isTerminal = (task: BackgroundTask) => TERMINAL_STATUSES.has(task.status);
 
 // Evict the oldest terminal tasks beyond the retention cap. Tasks are stored
 // in creation order, so the first terminal entries are the oldest. Active

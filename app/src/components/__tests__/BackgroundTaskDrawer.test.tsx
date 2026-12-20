@@ -16,7 +16,8 @@ const mockClearCompleted = vi.fn();
 const mockCancelTask = vi.fn();
 const mockRemoveTask = vi.fn();
 
-vi.mock('../../stores/backgroundTasks', () => ({
+vi.mock('../../stores/backgroundTasks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../stores/backgroundTasks')>()),
   useBackgroundTasks: (selector?: (state: any) => any) => {
     const state = {
       tasks: mockTasks,
